@@ -44,6 +44,10 @@ let spacing = 0;
 let lastCall = 0;
 
 function fetchPco(path: string): Doc {
+  return JSON.parse(callPco("get", path)) as Doc;
+}
+
+function callPco(method: "get" | "post", path: string): string {
   auth ||= Utilities.base64Encode(
     `${setting("PCO_CLIENT_ID")}:${setting("PCO_CLIENT_SECRET")}`,
   );
@@ -54,6 +58,7 @@ function fetchPco(path: string): Doc {
     }
     lastCall = Date.now();
     const r = UrlFetchApp.fetch(`${PCO}${path}`, {
+      method,
       headers: { Authorization: `Basic ${auth}` },
       muteHttpExceptions: true,
     });
@@ -72,7 +77,28 @@ function fetchPco(path: string): Doc {
         `PCO ${code} on ${path}: ${r.getContentText().slice(0, 300)}`,
       );
     }
-    return JSON.parse(r.getContentText()) as Doc;
+    return r.getContentText();
+  }
+}
+
+// PCO answers with a short-lived S3 link, signed on its own, so it gets no Authorization header.
+// A file that can't be read only skips the checks on its text.
+function read(attachmentId: string): Promise<string | null> {
+  try {
+    const open = JSON.parse(
+      callPco("post", `/attachments/${attachmentId}/open`),
+    ) as { data: { attributes: { attachment_url: string } } };
+    const file = UrlFetchApp.fetch(open.data.attributes.attachment_url, {
+      headers: {},
+      muteHttpExceptions: true,
+    });
+    if (file.getResponseCode() !== 200) {
+      throw new Error(`HTTP ${file.getResponseCode()}`);
+    }
+    return Promise.resolve(file.getContentText("UTF-8"));
+  } catch (e) {
+    console.log(`attachment ${attachmentId} couldn't be read: ${String(e)}`);
+    return Promise.resolve(null);
   }
 }
 
@@ -92,7 +118,7 @@ async function checkAll(): Promise<PlanCheck[]> {
   const check = (ref: SongRef) => {
     const key = `${ref.songId}/${ref.arrangementId}`;
     if (!checked.has(key)) {
-      checked.set(key, checkPlannedSong(get, ref, title));
+      checked.set(key, checkPlannedSong(get, read, ref, title));
     }
     return checked.get(key)!;
   };

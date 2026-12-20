@@ -1,4 +1,5 @@
 import { arrangementRules } from "./arrangement.ts";
+import { bilingualRules } from "./bilingual.ts";
 import { capitalRules } from "./capitals.ts";
 import { chordRules } from "./chords.ts";
 import { lyricsRules } from "./lyrics.ts";
@@ -26,6 +27,7 @@ export function checkSong(song: Song, settings: Settings = defaults): Report {
         ...lyricsRules(a, song, settings),
         ...capitalRules(a, song, settings),
         ...chordRules(a, settings),
+        ...bilingualRules(a, song, settings),
       ];
       const open = hasError(songFindings) || hasError(findings);
       findings.push({

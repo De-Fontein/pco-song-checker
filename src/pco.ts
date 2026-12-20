@@ -1,3 +1,4 @@
+import { bilingualFileOf } from "./rules/bilingual.ts";
 import { sungText } from "./rules/chart.ts";
 import { defaults } from "./rules/settings.ts";
 import type {
@@ -46,6 +47,8 @@ type NameAttributes = { name: string };
 export type Get = (path: string) => Promise<Doc>;
 // Guesses the language of the sung lyrics; null when it can't.
 export type Detect = (text: string) => Promise<Language | null>;
+// The text of an attachment; null when it can't be read.
+export type Read = (attachmentId: string) => Promise<string | null>;
 
 const list = <A>(doc: Doc) =>
   (Array.isArray(doc.data) ? doc.data : [doc.data]) as Resource<A>[];
@@ -69,9 +72,20 @@ const attachment = (a: Resource<AttachmentAttributes>): Attachment => ({
   contentType: a.attributes.content_type,
 });
 
+async function loadBilingual(
+  read: Read,
+  files: Resource<AttachmentAttributes>[],
+): Promise<Arrangement["bilingual"]> {
+  const filename = bilingualFileOf(files.map((f) => f.attributes.filename));
+  const file =
+    filename && files.find((f) => f.attributes.filename === filename);
+  return file ? { filename, text: await read(file.id) } : null;
+}
+
 async function loadArrangement(
   get: Get,
   detect: Detect,
+  read: Read,
   songPath: string,
   groups: GroupNames,
   a: Resource<ArrangementAttributes>,
@@ -94,6 +108,7 @@ async function loadArrangement(
       ).map(attachment),
     })),
   );
+  const files = list<AttachmentAttributes>(attachments);
   const at = a.attributes;
   return {
     id: a.id,
@@ -105,8 +120,9 @@ async function loadArrangement(
     chordChartKey: at.chord_chart_key,
     controle: tagsByGroup(tags, groups).get("Controle") ?? null,
     keys: loadedKeys,
-    attachments: list<AttachmentAttributes>(attachments).map(attachment),
+    attachments: files.map(attachment),
     language,
+    bilingual: await loadBilingual(read, files),
   };
 }
 
@@ -138,11 +154,13 @@ export function tagsWithControle(
   return [...others, target.id];
 }
 
-// One song with its tags, arrangements, keys and attachments; about 4 + 4 per arrangement API calls.
+// One song with its tags, arrangements, keys and attachments; about 4 + 4 per arrangement API calls, plus a read
+// of each EN-NL file.
 // arrangementId limits the arrangements to that one (null: none), to save calls.
 export async function loadSong(
   get: Get,
   detect: Detect,
+  read: Read,
   songId: string,
   arrangementId?: string | null,
 ): Promise<Song> {
@@ -171,7 +189,7 @@ export async function loadSong(
     arrangements: await Promise.all(
       allArrangements
         .filter((a) => arrangementId === undefined || a.id === arrangementId)
-        .map((a) => loadArrangement(get, detect, path, groupNames, a)),
+        .map((a) => loadArrangement(get, detect, read, path, groupNames, a)),
     ),
   };
 }

@@ -220,6 +220,48 @@
   "ruleSequenceHeadersTitle": {
     "message": "Sequence and headers don't match"
   },
+  "ruleBilingualFile": {
+    "message": "Each arrangement of an English song has a file EN-NL.txt with the English and Dutch lyrics, for slides with the Dutch translation in ProPresenter."
+  },
+  "ruleBilingualFileTitle": {
+    "message": "No EN-NL.txt file"
+  },
+  "ruleBilingualName": {
+    "message": "The file with English and Dutch lyrics is called exactly EN-NL.txt, so it stays right when the song or arrangement is renamed."
+  },
+  "ruleBilingualNameTitle": {
+    "message": "Rename the file to EN-NL.txt"
+  },
+  "ruleBilingualPairs": {
+    "message": "In EN-NL.txt every English block is followed by a blank line and its Dutch translation, with the same number of lines."
+  },
+  "ruleBilingualPairsTitle": {
+    "message": "English and Dutch lines don't pair up in EN-NL.txt"
+  },
+  "ruleBilingualEnglish": {
+    "message": "The English lines in EN-NL.txt are the same as the lyrics of this arrangement, so the slides show what is sung. A line split in two counts as different."
+  },
+  "ruleBilingualEnglishTitle": {
+    "message": "English in EN-NL.txt differs from the lyrics"
+  },
+  "ruleBilingualHeaders": {
+    "message": "EN-NL.txt has the same headers as the lyrics, in the same order."
+  },
+  "ruleBilingualHeadersTitle": {
+    "message": "Headers in EN-NL.txt differ from the lyrics"
+  },
+  "ruleBilingualBlankLines": {
+    "message": "A blank line in EN-NL.txt is really empty. ProPresenter keeps a line with only spaces or tabs, so two slides become one."
+  },
+  "ruleBilingualBlankLinesTitle": {
+    "message": "Spaces or tabs on a blank line in EN-NL.txt"
+  },
+  "ruleBilingualUnread": {
+    "message": "EN-NL.txt couldn't be read, so its lines aren't checked. Open the song again later."
+  },
+  "ruleBilingualUnreadTitle": {
+    "message": "EN-NL.txt not checked"
+  },
   "ruleLyricsNotEmpty": {
     "message": "The lyrics are not empty."
   },
