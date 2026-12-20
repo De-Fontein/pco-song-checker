@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pageFromUrl } from "./page.ts";
+import { pageFromUrl, planIdFromUrl } from "./page.ts";
 
 const pcs = "https://services.planningcenteronline.com";
 
@@ -33,5 +33,16 @@ test("other pages", () => {
     "/plans/1",
   ]) {
     assert.equal(pageFromUrl(pcs + path), null, path);
+  }
+});
+
+test("plan page", () => {
+  assert.equal(planIdFromUrl(`${pcs}/plans/91597549`), "91597549");
+  assert.equal(planIdFromUrl(`${pcs}/plans/91597549?tab=order`), "91597549");
+});
+
+test("pages that aren't a plan", () => {
+  for (const path of ["/plans", "/plans/1/print", "/songs/29205569"]) {
+    assert.equal(planIdFromUrl(pcs + path), null, path);
   }
 });

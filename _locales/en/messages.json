@@ -847,5 +847,57 @@
   },
   "mailNoArrangement": {
     "message": "No arrangement chosen"
+  },
+  "exportButton": {
+    "message": "ProPresenter Export"
+  },
+  "exportArrangement": {
+    "message": "Download for ProPresenter"
+  },
+  "exporting": {
+    "message": "Exporting…"
+  },
+  "exportSaved": {
+    "message": "Files saved: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportNoLyrics": {
+    "message": "Not saved, no lyrics: $SONGS$",
+    "placeholders": {
+      "songs": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEnglishOnly": {
+    "message": "English only, because EN-NL.txt couldn't be read: $SONGS$",
+    "placeholders": {
+      "songs": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportRenamed": {
+    "message": "Link by hand in ProPresenter, because the file name had to change: $SONGS$",
+    "placeholders": {
+      "songs": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportFailed": {
+    "message": "Export failed: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportSignIn": {
+    "message": "Sign in to export"
   }
 }

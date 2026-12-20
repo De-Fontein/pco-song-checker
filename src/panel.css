@@ -115,6 +115,15 @@ summary:hover {
   border-top: 1px solid #eee;
 }
 
+.export {
+  padding: 4px 14px 0;
+}
+
+.export .saved {
+  margin: 2px 0 0;
+}
+
+.export button,
 .footer button,
 .footer a {
   padding: 0;

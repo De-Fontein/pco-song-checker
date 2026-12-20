@@ -1,6 +1,7 @@
 import fixCss from "./fix-button.css";
 import css from "./panel.css";
 import type { Reply, Request } from "./background.ts";
+import { runExport, watchPlanPage } from "./export-button.ts";
 import { clearMarks, replaceText, selectMark, showMarks } from "./marks.ts";
 import { pageFromUrl } from "./page.ts";
 import { checkSong, summarize } from "./rules/check.ts";
@@ -326,6 +327,40 @@ function footer(ccliNumber: number | null = null) {
   return f;
 }
 
+// On an arrangement page: saves its file for ProPresenter. The note goes under the link; the next check
+// rebuilds the menu without it.
+function exportRow(): HTMLElement[] {
+  const songId = page?.songId;
+  const arrangementId = page?.arrangementId;
+  if (!songId || !arrangementId) {
+    return [];
+  }
+  const row = el("div", { className: "export" });
+  const exportButton: HTMLButtonElement = el("button", {
+    type: "button",
+    textContent: msg("exportArrangement"),
+    onclick: async () => {
+      exportButton.disabled = true;
+      exportButton.textContent = msg("exporting");
+      row.querySelectorAll("p").forEach((p) => p.remove());
+      const lines = await runExport(ask, {
+        type: "exportArrangement",
+        songId,
+        arrangementId,
+      });
+      row.append(
+        ...lines.map((line) =>
+          el("p", { className: "saved", textContent: line }),
+        ),
+      );
+      exportButton.disabled = false;
+      exportButton.textContent = msg("exportArrangement");
+    },
+  });
+  row.append(exportButton);
+  return [row];
+}
+
 // The next sign-in picks up whichever PCO account the browser is signed in to, so this is how to switch accounts.
 async function signOut() {
   toggle(false);
@@ -408,6 +443,7 @@ function showReport(saved: Song) {
           ]
         : []),
     ]),
+    ...exportRow(),
     footer(saved.ccliNumber),
   );
 }
@@ -569,6 +605,7 @@ document.addEventListener("change", (e) => {
 
 update();
 document.addEventListener("turbo:load", update);
+watchPlanPage(ask);
 // PCS drops the button without a turbo:load: a turbo-stream swaps the header after Song Information is saved,
 // and React may re-render the lyrics editor's header. A header that comes back after a gap
 // gets the button back from the floating fallback.

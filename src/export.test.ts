@@ -1,0 +1,170 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { exportSongs, fileNameFor, proPresenterText } from "./export.ts";
+
+const invisible = "\u200E";
+
+test("a file is named exactly like the song, so ProPresenter links it", () => {
+  assert.equal(fileNameFor("Ancient Of Days", "win"), "Ancient Of Days.txt");
+  assert.equal(
+    fileNameFor("Jubel het uit (525)", "mac"),
+    "Jubel het uit (525).txt",
+  );
+});
+
+test("on Windows every character Windows forbids in a name becomes -", () => {
+  assert.equal(
+    fileNameFor('Wie is Hij? "Jezus": A/B\\C*D<E>F|G', "win"),
+    "Wie is Hij- -Jezus-- A-B-C-D-E-F-G.txt",
+  );
+});
+
+test("on Windows a title ending in a dot loses it, as Windows would drop it", () => {
+  assert.equal(fileNameFor("Amen.", "win"), "Amen.txt");
+});
+
+test("on a Mac only / and : are replaced", () => {
+  assert.equal(
+    fileNameFor('Wie is Hij? "Jezus": A/B', "mac"),
+    'Wie is Hij? "Jezus"- A-B.txt',
+  );
+});
+
+test("CRLF becomes LF", () => {
+  assert.equal(
+    proPresenterText("VERSE\r\nline 1\r\nline 2"),
+    "VERSE\nline 1\nline 2",
+  );
+});
+
+test("spaces and tabs at the end of a line go, so a tab-only line becomes blank", () => {
+  assert.equal(
+    proPresenterText("VERSE\nline 1 \t\n\t\t\nline 2\t"),
+    "VERSE\nline 1\n\nline 2",
+  );
+});
+
+test("blank lines at the start and the end go, and several in a row become one", () => {
+  assert.equal(
+    proPresenterText("\n\nVERSE\nline 1\n\n\n\nline 2\n\n"),
+    "VERSE\nline 1\n\nline 2",
+  );
+});
+
+test("a header without lyrics gets an invisible line, so ProPresenter makes an empty slide", () => {
+  assert.equal(
+    proPresenterText("INTRO\n\nVERSE 1\nline 1\n\nOUTRO"),
+    `INTRO\n${invisible}\n\nVERSE 1\nline 1\n\nOUTRO\n${invisible}`,
+  );
+});
+
+test("a one-line block of lyrics stays as it is", () => {
+  assert.equal(
+    proPresenterText("CHORUS\nline 1\n\nHalleluja"),
+    "CHORUS\nline 1\n\nHalleluja",
+  );
+});
+
+test("the invisible characters of an EN-NL file's empty slides stay", () => {
+  const empty = `INTRO\n${invisible} \n\n\u3164\n\nVERSE\nline`;
+  assert.equal(
+    proPresenterText(empty),
+    `INTRO\n${invisible}\n\n\u3164\n\nVERSE\nline`,
+  );
+});
+
+test("an arrangement with an EN-NL file is saved from that file", () => {
+  const result = exportSongs(
+    [
+      {
+        arrangementId: "1",
+        title: "Ancient Of Days",
+        lyrics: "VERSE\nThough the nations rage",
+        bilingual: { text: "VERSE\nThough the nations rage\n\nAl woedt" },
+      },
+    ],
+    "win",
+  );
+  assert.deepEqual(result.files, [
+    {
+      name: "Ancient Of Days.txt",
+      text: "VERSE\nThough the nations rage\n\nAl woedt",
+    },
+  ]);
+});
+
+test("an arrangement without an EN-NL file is saved from its lyrics", () => {
+  const result = exportSongs(
+    [
+      {
+        arrangementId: "1",
+        title: "Stille Nacht",
+        lyrics: "VERSE 1\nStille nacht",
+        bilingual: null,
+      },
+    ],
+    "win",
+  );
+  assert.deepEqual(result.files, [
+    { name: "Stille Nacht.txt", text: "VERSE 1\nStille nacht" },
+  ]);
+  assert.deepEqual(result.englishOnly, []);
+});
+
+test("an EN-NL file that can't be read falls back to the lyrics, and the note says so", () => {
+  const result = exportSongs(
+    [
+      {
+        arrangementId: "1",
+        title: "Yet Not I",
+        lyrics: "VERSE\nWhat gift of grace",
+        bilingual: { text: null },
+      },
+    ],
+    "win",
+  );
+  assert.deepEqual(result.files, [
+    { name: "Yet Not I.txt", text: "VERSE\nWhat gift of grace" },
+  ]);
+  assert.deepEqual(result.englishOnly, ["Yet Not I"]);
+});
+
+test("a song without lyrics is not saved, and the note says so", () => {
+  const result = exportSongs(
+    [{ arrangementId: "1", title: "Nieuw", lyrics: " \n", bilingual: null }],
+    "win",
+  );
+  assert.deepEqual(result.files, []);
+  assert.deepEqual(result.noLyrics, ["Nieuw"]);
+});
+
+test("an arrangement that is in the plan twice is saved once", () => {
+  const song = {
+    arrangementId: "1",
+    title: "Ancient Of Days",
+    lyrics: "VERSE\nline",
+    bilingual: null,
+  };
+  assert.equal(exportSongs([song, song], "win").files.length, 1);
+});
+
+test("a song whose name had to change is listed, to link by hand", () => {
+  const result = exportSongs(
+    [
+      {
+        arrangementId: "1",
+        title: "Wie is Hij?",
+        lyrics: "VERSE\nline",
+        bilingual: null,
+      },
+      {
+        arrangementId: "2",
+        title: "Stille Nacht",
+        lyrics: "VERSE\nline",
+        bilingual: null,
+      },
+    ],
+    "win",
+  );
+  assert.deepEqual(result.renamed, ["Wie is Hij?"]);
+});

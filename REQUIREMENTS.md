@@ -57,6 +57,18 @@ The file's format: the same headers as the lyrics. Under each header, an English
 
 Line endings and encoding are not checked: the ProPresenter export handles them.
 
+## ProPresenter export
+
+The extension saves songs as text files that ProPresenter imports. It replaces the separate export userscript and its own sign-in.
+
+- A "ProPresenter Export" button next to "Add" on a service plan saves one file for every song in the plan. A song that is in the plan twice is saved once.
+- On an arrangement page, "Download for ProPresenter" in the checker's menu saves that arrangement's file.
+- An arrangement with an `EN-NL.txt` file (or an older name the checker accepts) is saved from that file, so English songs get their Dutch translation. Other arrangements are saved from their lyrics.
+- The file is named exactly like the song, `<song title>.txt`, because ProPresenter links a presentation to the PCO song by its name. Only characters the computer's system can't store in a file name become `-`: on Windows `\ / : * ? " < > |`, on a Mac `/` and `:`. The export lists those songs, because they have to be linked by hand once.
+- The text gets LF line endings, no spaces or tabs at the end of a line, and no blank lines at the start or end. A line of only spaces or tabs so becomes a blank line, which splits the slide as intended.
+- A header with no lyrics under it gets a line with an invisible character (U+200E), so ProPresenter makes an empty slide for it.
+- After the export, a short note says how many files were saved, and which songs had no lyrics or were saved in English only because `EN-NL.txt` couldn't be read.
+
 ## Sequence rules
 
 - Every item in the sequence exists as a header in the lyrics, and every header is used in the sequence. _(must)_

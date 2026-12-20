@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupIdOf, loadSong, tagsWithControle } from "./pco.ts";
+import {
+  arrangementForExport,
+  groupIdOf,
+  loadSong,
+  planForExport,
+  tagsWithControle,
+} from "./pco.ts";
+import type { Doc } from "./pco.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
 import { fakeApi, groups, tag } from "./fake-pco.ts";
 
@@ -159,4 +166,115 @@ test("without a To Do tag in Controle nothing is swapped", () => {
 test("a tag group is found by name", () => {
   assert.equal(groupIdOf({ data: groups }, "Controle"), "4");
   assert.equal(groupIdOf({ data: groups }, "Missing"), null);
+});
+
+// A plan with a header, two songs, one of them twice, and an EN-NL file on the English one.
+const planDocs = (): Record<string, Doc> => ({
+  "/plans/7/items?per_page=100&include=song,arrangement": {
+    data: [
+      { id: "i1", type: "Item", attributes: { title: "START" } },
+      {
+        id: "i2",
+        type: "Item",
+        attributes: { title: "Ancient Of Days" },
+        relationships: {
+          song: { data: { id: "s1" } },
+          arrangement: { data: { id: "a1" } },
+        },
+      },
+      {
+        id: "i3",
+        type: "Item",
+        attributes: { title: "Stille Nacht (anders)" },
+        relationships: {
+          song: { data: { id: "s2" } },
+          arrangement: { data: { id: "a2" } },
+        },
+      },
+      {
+        id: "i4",
+        type: "Item",
+        attributes: { title: "Ancient Of Days" },
+        relationships: {
+          song: { data: { id: "s1" } },
+          arrangement: { data: { id: "a1" } },
+        },
+      },
+    ],
+    included: [
+      { id: "s1", type: "Song", attributes: { title: "Ancient Of Days" } },
+      { id: "s2", type: "Song", attributes: { title: "Stille Nacht" } },
+      { id: "a1", type: "Arrangement", attributes: { lyrics: "VERSE\nEN" } },
+      { id: "a2", type: "Arrangement", attributes: { lyrics: "VERSE\nNL" } },
+    ],
+  },
+  "/songs/s1/arrangements/a1/attachments?per_page=100": {
+    data: [
+      {
+        id: "f1",
+        type: "Attachment",
+        attributes: { filename: "EN-NL.txt", pco_type: "AttachmentS3" },
+      },
+    ],
+  },
+  "/songs/s2/arrangements/a2/attachments?per_page=100": { data: [] },
+});
+
+test("a plan gives its songs in order, with the song title and the EN-NL text", async () => {
+  const docs = planDocs(),
+    asked: string[] = [];
+  const get = async (path: string) => {
+    asked.push(path);
+    assert.ok(docs[path], `unexpected call: ${path}`);
+    return docs[path]!;
+  };
+  const read = async (id: string) => (id === "f1" ? "VERSE\nEN\n\nNL" : null);
+  const songs = await planForExport(get, read, "7");
+  assert.deepEqual(songs, [
+    {
+      arrangementId: "a1",
+      title: "Ancient Of Days",
+      lyrics: "VERSE\nEN",
+      bilingual: { text: "VERSE\nEN\n\nNL" },
+    },
+    {
+      arrangementId: "a2",
+      title: "Stille Nacht",
+      lyrics: "VERSE\nNL",
+      bilingual: null,
+    },
+  ]);
+  assert.equal(asked.length, 3, "a song in the plan twice is fetched once");
+});
+
+test("one arrangement gives its song title, lyrics and EN-NL text", async () => {
+  const docs: Record<string, Doc> = {
+    "/songs/s1": {
+      data: { id: "s1", type: "Song", attributes: { title: "Yet Not I" } },
+    },
+    "/songs/s1/arrangements/a1": {
+      data: { id: "a1", type: "Arrangement", attributes: { lyrics: "VERSE" } },
+    },
+    "/songs/s1/arrangements/a1/attachments?per_page=100": {
+      data: [
+        {
+          id: "f1",
+          type: "Attachment",
+          attributes: { filename: "Yet Not I (ENG-NL).txt" },
+        },
+      ],
+    },
+  };
+  const song = await arrangementForExport(
+    async (path) => docs[path]!,
+    async () => null,
+    "s1",
+    "a1",
+  );
+  assert.deepEqual(song, {
+    arrangementId: "a1",
+    title: "Yet Not I",
+    lyrics: "VERSE",
+    bilingual: { text: null },
+  });
 });

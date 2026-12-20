@@ -1,6 +1,9 @@
+import { exportSongs, type Exported, type Platform } from "./export.ts";
 import {
+  arrangementForExport,
   groupIdOf,
   loadSong,
+  planForExport,
   tagsWithControle,
   type Detect,
   type Doc,
@@ -36,7 +39,9 @@ export type Request =
       songId: string;
       arrangementId: string;
       oldChart: string;
-    };
+    }
+  | { type: "exportPlan"; planId: string }
+  | { type: "exportArrangement"; songId: string; arrangementId: string };
 export type Reply =
   // fixable: the findings with a Fix button (none without edit rights); saved: this request wrote a fix.
   | {
@@ -48,6 +53,8 @@ export type Reply =
     }
   | { kind: "signedOut" }
   | { kind: "signedIn" }
+  // The files for the page to save, and the songs the note after the export names.
+  | ({ kind: "exported" } & Exported)
   | { kind: "failed"; error: string };
 
 class SignedOut extends Error {}
@@ -382,6 +389,32 @@ function renameSequence(
   });
 }
 
+// The file names follow the computer that saves them, which at De Fontein is the ProPresenter computer.
+async function platform(): Promise<Platform> {
+  const { os } = await chrome.runtime.getPlatformInfo();
+  return os === "win" || os === "mac" ? os : "other";
+}
+
+async function exportFiles(
+  req: Extract<Request, { type: "exportPlan" | "exportArrangement" }>,
+): Promise<Reply> {
+  const ids =
+    req.type === "exportPlan" ? [req.planId] : [req.songId, req.arrangementId];
+  if (!ids.every((id) => /^\d+$/.test(id))) {
+    throw new Error(`export refused: ${ids.join("/")}`);
+  }
+  const songs =
+    req.type === "exportPlan"
+      ? await planForExport(get, read, req.planId)
+      : [await arrangementForExport(get, read, req.songId, req.arrangementId)];
+  const exported = exportSongs(songs, await platform());
+  console.info(
+    `${req.type}: ${exported.files.length} files, ${exported.noLyrics.length} without lyrics, ` +
+      `${exported.englishOnly.length} English only, ${exported.renamed.length} renamed`,
+  );
+  return { kind: "exported", ...exported };
+}
+
 // One write at a time: two quick clicks would both read the same chart, and the second save would undo the first fix.
 let writing: Promise<unknown> = Promise.resolve();
 function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
@@ -403,6 +436,9 @@ async function handle(req: Request): Promise<Reply> {
     }
     if (req.type === "renameSequence") {
       return await oneAtATime(() => renameSequence(req));
+    }
+    if (req.type === "exportPlan" || req.type === "exportArrangement") {
+      return await exportFiles(req);
     }
     return loaded(await loadSong(get, detect, read, req.songId));
   } catch (e) {

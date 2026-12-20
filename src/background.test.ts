@@ -22,6 +22,8 @@ let rateLimited = 0;
 // The text behind each attachment id, served from the short-lived S3 link PCO's open call answers with.
 const S3 = "https://s3.amazonaws.com/planning_center/";
 let files: Record<string, string> = {};
+// What chrome.runtime.getPlatformInfo says the computer runs.
+let os = "win";
 // A PATCH changes what the next GET returns, as in PCO.
 function savePatch(path: string, attributes: Record<string, unknown>) {
   const [, songs, songId, arrangements, arrangementId] = path.split("/");
@@ -52,6 +54,7 @@ Object.assign(globalThis, {
       detectLanguage: async () => ({ isReliable: false, languages: [] }),
     },
     runtime: {
+      getPlatformInfo: async () => ({ os }),
       onMessage: {
         addListener: (listener: typeof onMessage) => {
           onMessage = listener;
@@ -155,6 +158,7 @@ beforeEach(() => {
   writes = [];
   rateLimited = 0;
   files = {};
+  os = "win";
 });
 
 const songPath = `/songs/${amazingGrace.id}`;
@@ -450,4 +454,72 @@ test("an EN-NL file that can't be read leaves its text out, and the song still l
       text: null,
     },
   );
+});
+
+const planItems = "/plans/7/items?per_page=100&include=song,arrangement";
+const planWith = (title: string) => {
+  docs[planItems] = {
+    data: [
+      {
+        id: "i1",
+        type: "Item",
+        attributes: { title },
+        relationships: {
+          song: { data: { id: "5" } },
+          arrangement: { data: { id: "6" } },
+        },
+      },
+    ],
+    included: [
+      { id: "5", type: "Song", attributes: { title } },
+      { id: "6", type: "Arrangement", attributes: { lyrics: "VERSE\nline" } },
+    ],
+  };
+  docs["/songs/5/arrangements/6/attachments?per_page=100"] = { data: [] };
+};
+
+test("a plan export names the files for the computer's system", async () => {
+  planWith("Wie is Hij?");
+  const onWindows = await send({ type: "exportPlan", planId: "7" });
+  assert.equal(onWindows.kind, "exported");
+  assert.deepEqual(onWindows.kind === "exported" && onWindows.files, [
+    { name: "Wie is Hij-.txt", text: "VERSE\nline" },
+  ]);
+  os = "mac";
+  const onMac = await send({ type: "exportPlan", planId: "7" });
+  assert.deepEqual(onMac.kind === "exported" && onMac.files, [
+    { name: "Wie is Hij?.txt", text: "VERSE\nline" },
+  ]);
+});
+
+test("an arrangement export saves its EN-NL file", async () => {
+  docs[arrangementPath] = {
+    data: {
+      id: arrangementId,
+      type: "Arrangement",
+      attributes: { lyrics: "VERSE\nEnglish" },
+    },
+  };
+  docs[`${arrangementPath}/attachments?per_page=100`] = {
+    data: [
+      { id: "77", type: "Attachment", attributes: { filename: "EN-NL.txt" } },
+    ],
+  };
+  files["77"] = "VERSE\r\nEnglish\r\n\r\nNederlands\r\n";
+  const reply = await send({
+    type: "exportArrangement",
+    songId: amazingGrace.id,
+    arrangementId,
+  });
+  assert.deepEqual(reply.kind === "exported" && reply.files, [
+    {
+      name: `${amazingGrace.title}.txt`,
+      text: "VERSE\nEnglish\n\nNederlands",
+    },
+  ]);
+});
+
+test("an export for an id that isn't a number is refused", async () => {
+  const reply = await send({ type: "exportPlan", planId: "7/../../me" });
+  assert.equal(reply.kind, "failed");
 });

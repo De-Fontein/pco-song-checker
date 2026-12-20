@@ -1,3 +1,4 @@
+import type { ExportSong } from "./export.ts";
 import { bilingualFileOf } from "./rules/bilingual.ts";
 import { sungText } from "./rules/chart.ts";
 import { defaults } from "./rules/settings.ts";
@@ -15,7 +16,7 @@ type Resource<A = Record<string, unknown>> = {
   attributes: A;
   relationships?: Record<string, { data: { id: string } | null }>;
 };
-export type Doc = { data: Resource | Resource[] };
+export type Doc = { data: Resource | Resource[]; included?: Resource[] };
 
 // PCO's documented attributes, so a misspelt field fails to compile. Trusted as given, not checked at runtime.
 type SongAttributes = {
@@ -191,5 +192,91 @@ export async function loadSong(
         .filter((a) => arrangementId === undefined || a.id === arrangementId)
         .map((a) => loadArrangement(get, detect, read, path, groupNames, a)),
     ),
+  };
+}
+
+// The arrangement's EN-NL file for the export, with its text, or null when it has none.
+async function exportBilingual(
+  get: Get,
+  read: Read,
+  songId: string,
+  arrangementId: string,
+): Promise<ExportSong["bilingual"]> {
+  const attachments = await get(
+    `/songs/${songId}/arrangements/${arrangementId}/attachments?per_page=100`,
+  );
+  const bilingual = await loadBilingual(
+    read,
+    list<AttachmentAttributes>(attachments),
+  );
+  return bilingual && { text: bilingual.text };
+}
+
+// The songs of a service plan, in plan order, each arrangement once: 1 API call plus 1 per arrangement and a
+// read of each EN-NL file. PCO redirects /plans/<id> to the plan under its service type, on the same host.
+export async function planForExport(
+  get: Get,
+  read: Read,
+  planId: string,
+): Promise<ExportSong[]> {
+  const doc = await get(
+    `/plans/${encodeURIComponent(planId)}/items?per_page=100&include=song,arrangement`,
+  );
+  const included = new Map(
+    (doc.included ?? []).map((r) => [`${r.type}/${r.id}`, r]),
+  );
+  const songs = new Map<
+    string,
+    { songId: string; title: string; lyrics: string | null }
+  >();
+  for (const item of list(doc)) {
+    const songId = item.relationships?.song?.data?.id;
+    const arrangementId = item.relationships?.arrangement?.data?.id;
+    const song = included.get(`Song/${songId}`) as
+      Resource<{ title: string }> | undefined;
+    const arrangement = included.get(`Arrangement/${arrangementId}`) as
+      Resource<{ lyrics: string | null }> | undefined;
+    if (
+      songId &&
+      arrangementId &&
+      song &&
+      arrangement &&
+      !songs.has(arrangementId)
+    ) {
+      songs.set(arrangementId, {
+        songId,
+        title: song.attributes.title,
+        lyrics: arrangement.attributes.lyrics,
+      });
+    }
+  }
+  return Promise.all(
+    [...songs].map(async ([arrangementId, s]) => ({
+      arrangementId,
+      title: s.title,
+      lyrics: s.lyrics,
+      bilingual: await exportBilingual(get, read, s.songId, arrangementId),
+    })),
+  );
+}
+
+// One arrangement for the export: 3 API calls and a read of its EN-NL file.
+export async function arrangementForExport(
+  get: Get,
+  read: Read,
+  songId: string,
+  arrangementId: string,
+): Promise<ExportSong> {
+  const path = `/songs/${encodeURIComponent(songId)}`;
+  const [song, arrangement, bilingual] = await Promise.all([
+    get(path),
+    get(`${path}/arrangements/${encodeURIComponent(arrangementId)}`),
+    exportBilingual(get, read, songId, arrangementId),
+  ]);
+  return {
+    arrangementId,
+    title: list<{ title: string }>(song)[0]!.attributes.title,
+    lyrics: list<{ lyrics: string | null }>(arrangement)[0]!.attributes.lyrics,
+    bilingual,
   };
 }

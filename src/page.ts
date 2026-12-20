@@ -13,3 +13,8 @@ export function pageFromUrl(url: string): Page | null {
     ? { songId: m[1]!, arrangementId: m[2], editor: m[3] !== undefined }
     : null;
 }
+
+// The service plan page, where the ProPresenter export button goes.
+export function planIdFromUrl(url: string): string | null {
+  return new URL(url).pathname.match(/^\/plans\/(\d+)\/?$/)?.[1] ?? null;
+}
