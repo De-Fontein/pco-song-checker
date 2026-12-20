@@ -40,6 +40,22 @@ Mainly worship leaders and song admins. Admins know most rules but forget the sm
 - There is a sequence. _(must)_
 - The lyrics are in the song's Taal: an arrangement sung in Dutch belongs under a Dutch song, one sung in English under an English song, so the language rules and the CCLI report fit what is sung. The browser detects the language of the lyrics, without headers and chords. Only a reliable result of at least 70% Dutch for an English song, or English for a Dutch song, counts. Overig is not checked. _(should)_
 
+## Bilingual file rules
+
+Each arrangement of an English song (Taal Engels) has a text file with the English and Dutch lyrics. It is pasted into ProPresenter for slides with the Dutch translation under the English. The file is made by hand, so the checker reads it and compares it with the arrangement's lyrics.
+
+The file's format: the same headers as the lyrics. Under each header, an English block, a blank line, then its Dutch translation with the same number of lines, and so on. An empty section (intro, instrumental, outro) holds blocks with only an invisible character, so ProPresenter shows an empty slide.
+
+- The arrangement has the file. _(must)_
+- It is named exactly `EN-NL.txt`, so it never goes out of step with a renamed song or arrangement. _(should)_ An older name with EN or ENG and NL or NED in it, like `Ancient Of Days (ENG-NL).txt`, is still checked.
+- Every English block has a Dutch block with the same number of lines. _(must)_
+- The English lines are the arrangement's lyrics: in each section the same lines, ignoring spaces, tabs and curly quotes. _(must)_ A line split in two in the file counts as different, because the slides then differ from the lyrics.
+- The file has the same headers as the lyrics, in the same order. _(must)_
+- A line with only spaces or tabs, where a blank line belongs, is an error. _(must)_ ProPresenter doesn't see it as blank, so two slides become one.
+- When the file can't be read, the panel says so, and the rules about its content are skipped.
+
+Line endings and encoding are not checked: the ProPresenter export handles them.
+
 ## Sequence rules
 
 - Every item in the sequence exists as a header in the lyrics, and every header is used in the sequence. _(must)_

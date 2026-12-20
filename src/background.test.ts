@@ -19,6 +19,9 @@ let docs: Record<string, Doc> = {};
 let writes: { method: string; path: string; body: unknown }[] = [];
 // How many API calls PCO answers with 429 before it lets them through again.
 let rateLimited = 0;
+// The text behind each attachment id, served from the short-lived S3 link PCO's open call answers with.
+const S3 = "https://s3.amazonaws.com/planning_center/";
+let files: Record<string, string> = {};
 // A PATCH changes what the next GET returns, as in PCO.
 function savePatch(path: string, attributes: Record<string, unknown>) {
   const [, songs, songId, arrangements, arrangementId] = path.split("/");
@@ -86,6 +89,12 @@ Object.assign(globalThis, {
       }
       const path = url.slice(API.length);
       const method = init?.method ?? "GET";
+      const opened = path.match(/^\/attachments\/(\w+)\/open$/);
+      if (method === "POST" && opened) {
+        return Response.json({
+          data: { attributes: { attachment_url: S3 + opened[1] } },
+        });
+      }
       if (method !== "GET") {
         const body = JSON.parse(init.body as string);
         writes.push({ method, path, body });
@@ -97,6 +106,12 @@ Object.assign(globalThis, {
       return docs[path]
         ? Response.json(docs[path])
         : new Response("", { status: 404 });
+    }
+    if (url.startsWith(S3)) {
+      const text = files[url.slice(S3.length)];
+      return text === undefined
+        ? new Response("", { status: 403 })
+        : new Response(text);
     }
     refreshCalls++;
     const old = (init.body as URLSearchParams).get("refresh_token")!;
@@ -139,6 +154,7 @@ beforeEach(() => {
   docs = fakeApi();
   writes = [];
   rateLimited = 0;
+  files = {};
 });
 
 const songPath = `/songs/${amazingGrace.id}`;
@@ -407,4 +423,31 @@ test("a fix with nothing left to do says it didn't save", async () => {
   songDoc().attributes.copyright = "2010 Thankyou Music";
   const reply = await fix("ruleCopyrightClean");
   assert.equal(reply.kind === "loaded" && reply.saved, false);
+});
+
+// Amazing Grace's EN-NL file is its arrangement's third attachment, so fake-pco gives it id 2.
+test("a song comes with the text of its EN-NL file", async () => {
+  files["2"] = "VERSE 1\r\nAmazing grace how sweet the sound";
+  const reply = await send({ type: "loadSong", songId: amazingGrace.id });
+  assert.equal(reply.kind, "loaded");
+  assert.deepEqual(
+    reply.kind === "loaded" && reply.song.arrangements[0]!.bilingual,
+    {
+      filename: "Amazing Grace EN-NL.txt",
+      text: "VERSE 1\r\nAmazing grace how sweet the sound",
+    },
+  );
+  assert.deepEqual(writes, [], "opening a file is no write");
+});
+
+test("an EN-NL file that can't be read leaves its text out, and the song still loads", async () => {
+  const reply = await send({ type: "loadSong", songId: amazingGrace.id });
+  assert.equal(reply.kind, "loaded");
+  assert.deepEqual(
+    reply.kind === "loaded" && reply.song.arrangements[0]!.bilingual,
+    {
+      filename: "Amazing Grace EN-NL.txt",
+      text: null,
+    },
+  );
 });

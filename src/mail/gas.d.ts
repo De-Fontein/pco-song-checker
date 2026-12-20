@@ -2,10 +2,14 @@
 declare const UrlFetchApp: {
   fetch(
     url: string,
-    params: { headers: Record<string, string>; muteHttpExceptions: boolean },
+    params: {
+      method?: "get" | "post";
+      headers: Record<string, string>;
+      muteHttpExceptions: boolean;
+    },
   ): {
     getResponseCode(): number;
-    getContentText(): string;
+    getContentText(charset?: string): string;
     getHeaders(): Record<string, string>;
   };
 };

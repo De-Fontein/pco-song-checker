@@ -29,6 +29,8 @@ export type Arrangement = {
   attachments: Attachment[];
   // The browser's guess for the sung text (i18n.detectLanguage); null when it had nothing to go on.
   language: Language | null;
+  // The EN-NL text file, null when there is none; its text is null when reading it failed.
+  bilingual: { filename: string; text: string | null } | null;
 };
 
 export type Song = {

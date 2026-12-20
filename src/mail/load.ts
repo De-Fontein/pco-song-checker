@@ -1,4 +1,4 @@
-import { loadSong, type Doc, type Get } from "../pco.ts";
+import { loadSong, type Doc, type Get, type Read } from "../pco.ts";
 import { checkSong, summarize, type Summary } from "../rules/check.ts";
 import type { SongCheck } from "./render.ts";
 import { daysUntil } from "./schedule.ts";
@@ -138,12 +138,14 @@ const SONG_URL = "https://services.planningcenteronline.com/songs";
 // No language detection outside the browser, so ruleArrangementLanguage stays silent here.
 export async function checkPlannedSong(
   get: Get,
+  read: Read,
   ref: SongRef,
   title: (rule: string) => string,
 ): Promise<SongCheck> {
   const song = await loadSong(
     get,
     async () => null,
+    read,
     ref.songId,
     ref.arrangementId,
   );

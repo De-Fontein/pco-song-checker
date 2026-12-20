@@ -4,6 +4,7 @@ import {
   tagsWithControle,
   type Detect,
   type Doc,
+  type Read,
 } from "./pco.ts";
 import {
   apiFixes,
@@ -286,6 +287,30 @@ const detect: Detect = (text) =>
     ? chrome.i18n.detectLanguage(text).catch(() => null)
     : Promise.resolve(null);
 
+// PCO answers with a short-lived S3 link to the file. S3 allows every origin, so no extra host permission is needed.
+// A file that can't be read only skips the checks on its text, so the rest of the song still shows.
+const read: Read = async (attachmentId) => {
+  try {
+    const open = (await (
+      await call(
+        "POST",
+        `/attachments/${encodeURIComponent(attachmentId)}/open`,
+      )
+    ).json()) as { data: { attributes: { attachment_url: string } } };
+    const file = await fetch(open.data.attributes.attachment_url);
+    if (!file.ok) {
+      throw new Error(`HTTP ${file.status}`);
+    }
+    return await file.text();
+  } catch (e) {
+    if (e instanceof SignedOut) {
+      throw e;
+    }
+    console.warn(`attachment ${attachmentId} couldn't be read:`, e);
+    return null;
+  }
+};
+
 async function loaded(song: Song, saved = false): Promise<Reply> {
   const editable = await canEdit();
   return {
@@ -308,7 +333,7 @@ async function applyFix(
   if (!/^\d+$/.test(songId)) {
     throw new Error(`${label} refused: song ${songId}`);
   }
-  const song = await loadSong(get, detect, songId);
+  const song = await loadSong(get, detect, read, songId);
   if (
     arrangementId !== null &&
     !song.arrangements.some((a) => a.id === arrangementId)
@@ -322,7 +347,7 @@ async function applyFix(
   }
   await write(song, change);
   console.info(`${label} on song ${song.id}: fixed (${change.kind})`);
-  return loaded(await loadSong(get, detect, song.id), true);
+  return loaded(await loadSong(get, detect, read, song.id), true);
 }
 
 function fix(req: Extract<Request, { type: "fix" }>): Promise<Reply> {
@@ -379,7 +404,7 @@ async function handle(req: Request): Promise<Reply> {
     if (req.type === "renameSequence") {
       return await oneAtATime(() => renameSequence(req));
     }
-    return loaded(await loadSong(get, detect, req.songId));
+    return loaded(await loadSong(get, detect, read, req.songId));
   } catch (e) {
     if (e instanceof SignedOut) {
       return { kind: "signedOut" };
