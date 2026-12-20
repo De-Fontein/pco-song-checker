@@ -24,6 +24,8 @@ test("Amazing Grace as it is in PCS", () => {
     ruleMedia: "pass",
     ruleLeadSheet: "error",
     ruleSequence: "pass",
+    // The fixture's Controle is "To Do".
+    ruleControleChecked: "warning",
     ruleSheetMusicSections: "info",
     ruleSequenceHeaders: "pass",
     ruleLyricsNotEmpty: "pass",
@@ -124,12 +126,12 @@ test("summary counts the song plus the arrangement on screen", () => {
   const all = summarize(report);
   assert.deepEqual(
     [all.errors, all.warnings, all.arrangements.length],
-    [2, 4, 1],
+    [2, 5, 1],
   );
   const one = summarize(report, amazingGrace.arrangements[0]!.id);
   assert.deepEqual(
     [one.errors, one.warnings, one.arrangements.length],
-    [2, 4, 1],
+    [2, 5, 1],
   );
   const other = summarize(report, "archived-or-unknown");
   assert.deepEqual(

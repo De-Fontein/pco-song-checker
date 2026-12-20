@@ -33,6 +33,7 @@ Mainly worship leaders and song admins. Admins know most rules but forget the sm
 - The arrangement has a name, and it isn't "Default". _(must)_
 - For Opwekking, Opwekking Kids, Opwekking Tieners, Sela, Elly & Rikkert and Johannes de Heer, one of the song's arrangements has exactly the Bundel's name. _(should)_ The fix renames the arrangement only when the song has just one; with several, only a person knows which one is the Bundel's.
 - Controle isn't "Done" while errors are still open. _(must)_ The fix sets it back to "To Do".
+- While Controle is "To Do" or "In Progress", the panel says a song admin still has to check the lyrics, so worship leaders know the song isn't checked yet. _(should)_ Only a person can check them, so there is no fix.
 - There is at least one key. _(must)_ One key is called "Origineel", and it matches the "Original Key" set in the lyrics & chords editor. _(should)_
 - BPM is filled in and above 0, and the time signature is filled in. _(must)_
 - There is a YouTube link or an mp3. Spotify doesn't count, because Music Stand can't play it. _(must)_

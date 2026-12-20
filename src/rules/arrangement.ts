@@ -2,6 +2,8 @@ import { taalOf } from "./song.ts";
 
 // Chrome read a repetitive Dutch song as Japanese, so only a reliable, clear result for the other language counts.
 const minLanguagePercentage = 70;
+// A song admin sets Controle to "Done" after checking the lyrics; until then worship leaders should know.
+const unchecked = ["To Do", "In Progress"];
 import type { Arrangement, Finding, Song } from "./types.ts";
 
 export function arrangementRules(a: Arrangement, song: Song): Finding[] {
@@ -40,6 +42,10 @@ export function arrangementRules(a: Arrangement, song: Song): Finding[] {
     { rule: "ruleMedia", status: playable ? "pass" : "error" },
     { rule: "ruleLeadSheet", status: leadSheet ? "pass" : "error" },
     { rule: "ruleSequence", status: a.sequence.length > 0 ? "pass" : "error" },
+    {
+      rule: "ruleControleChecked",
+      status: unchecked.includes(a.controle ?? "") ? "warning" : "pass",
+    },
   );
   if (origineel) {
     findings.push({

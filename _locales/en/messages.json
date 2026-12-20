@@ -394,6 +394,12 @@
   "ruleControleDoneTitle": {
     "message": "Controle is \"Done\" with open errors"
   },
+  "ruleControleChecked": {
+    "message": "A song admin still has to check the lyrics of this arrangement. Until then Controle is \"To Do\" or \"In Progress\"."
+  },
+  "ruleControleCheckedTitle": {
+    "message": "Lyrics not checked yet (Controle)"
+  },
   "mailSender": {
     "message": "Song check (De Fontein)"
   },
