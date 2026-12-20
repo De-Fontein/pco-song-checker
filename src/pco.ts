@@ -32,6 +32,7 @@ type ArrangementAttributes = {
   sequence: string[];
   chord_chart: string | null;
   chord_chart_key: string | null;
+  lyrics: string | null;
 };
 type KeyAttributes = {
   name: string | null;
@@ -53,6 +54,10 @@ export type Read = (attachmentId: string) => Promise<string | null>;
 
 const list = <A>(doc: Doc) =>
   (Array.isArray(doc.data) ? doc.data : [doc.data]) as Resource<A>[];
+// The resource a relationship points to, from the document's "included" list.
+const includedOf = <A>(doc: Doc, type: string, id: string | undefined) =>
+  doc.included?.find((r) => r.type === type && r.id === id) as
+    Resource<A> | undefined;
 
 type GroupNames = Map<string, string>;
 
@@ -119,6 +124,7 @@ async function loadArrangement(
     sequence: at.sequence,
     chordChart,
     chordChartKey: at.chord_chart_key,
+    lyrics: at.lyrics ?? "",
     controle: tagsByGroup(tags, groups).get("Controle") ?? null,
     keys: loadedKeys,
     attachments: files.map(attachment),
@@ -195,23 +201,6 @@ export async function loadSong(
   };
 }
 
-// The arrangement's EN-NL file for the export, with its text, or null when it has none.
-async function exportBilingual(
-  get: Get,
-  read: Read,
-  songId: string,
-  arrangementId: string,
-): Promise<ExportSong["bilingual"]> {
-  const attachments = await get(
-    `/songs/${songId}/arrangements/${arrangementId}/attachments?per_page=100`,
-  );
-  const bilingual = await loadBilingual(
-    read,
-    list<AttachmentAttributes>(attachments),
-  );
-  return bilingual && { text: bilingual.text };
-}
-
 // The songs of a service plan, in plan order, each arrangement once: 1 API call plus 1 per arrangement and a
 // read of each EN-NL file. PCO redirects /plans/<id> to the plan under its service type, on the same host.
 export async function planForExport(
@@ -222,61 +211,34 @@ export async function planForExport(
   const doc = await get(
     `/plans/${encodeURIComponent(planId)}/items?per_page=100&include=song,arrangement`,
   );
-  const included = new Map(
-    (doc.included ?? []).map((r) => [`${r.type}/${r.id}`, r]),
-  );
-  const songs = new Map<
-    string,
-    { songId: string; title: string; lyrics: string | null }
-  >();
-  for (const item of list(doc)) {
-    const songId = item.relationships?.song?.data?.id;
-    const arrangementId = item.relationships?.arrangement?.data?.id;
-    const song = included.get(`Song/${songId}`) as
-      Resource<{ title: string }> | undefined;
-    const arrangement = included.get(`Arrangement/${arrangementId}`) as
-      Resource<{ lyrics: string | null }> | undefined;
-    if (
-      songId &&
-      arrangementId &&
-      song &&
-      arrangement &&
-      !songs.has(arrangementId)
-    ) {
-      songs.set(arrangementId, {
-        songId,
-        title: song.attributes.title,
-        lyrics: arrangement.attributes.lyrics,
-      });
-    }
-  }
+  const planned = list(doc).flatMap((item) => {
+    const song = includedOf<SongAttributes>(
+      doc,
+      "Song",
+      item.relationships?.song?.data?.id,
+    );
+    const arrangement = includedOf<ArrangementAttributes>(
+      doc,
+      "Arrangement",
+      item.relationships?.arrangement?.data?.id,
+    );
+    return song && arrangement ? [{ song, arrangement }] : [];
+  });
+  // A Map keeps the first place of a song that is planned twice.
+  const once = new Map(planned.map((p) => [p.arrangement.id, p]));
   return Promise.all(
-    [...songs].map(async ([arrangementId, s]) => ({
-      arrangementId,
-      title: s.title,
-      lyrics: s.lyrics,
-      bilingual: await exportBilingual(get, read, s.songId, arrangementId),
+    [...once.values()].map(async ({ song, arrangement }) => ({
+      id: arrangement.id,
+      title: song.attributes.title,
+      lyrics: arrangement.attributes.lyrics ?? "",
+      bilingual: await loadBilingual(
+        read,
+        list<AttachmentAttributes>(
+          await get(
+            `/songs/${song.id}/arrangements/${arrangement.id}/attachments?per_page=100`,
+          ),
+        ),
+      ),
     })),
   );
-}
-
-// One arrangement for the export: 3 API calls and a read of its EN-NL file.
-export async function arrangementForExport(
-  get: Get,
-  read: Read,
-  songId: string,
-  arrangementId: string,
-): Promise<ExportSong> {
-  const path = `/songs/${encodeURIComponent(songId)}`;
-  const [song, arrangement, bilingual] = await Promise.all([
-    get(path),
-    get(`${path}/arrangements/${encodeURIComponent(arrangementId)}`),
-    exportBilingual(get, read, songId, arrangementId),
-  ]);
-  return {
-    arrangementId,
-    title: list<{ title: string }>(song)[0]!.attributes.title,
-    lyrics: list<{ lyrics: string | null }>(arrangement)[0]!.attributes.lyrics,
-    bilingual,
-  };
 }

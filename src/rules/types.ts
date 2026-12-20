@@ -24,6 +24,8 @@ export type Arrangement = {
   sequence: string[];
   chordChart: string;
   chordChartKey: string | null;
+  // The chord chart without chords, as PCO makes it; what ProPresenter imports.
+  lyrics: string;
   controle: string | null;
   keys: Key[];
   attachments: Attachment[];

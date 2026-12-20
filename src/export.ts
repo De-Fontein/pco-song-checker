@@ -1,4 +1,5 @@
 import { headerOf } from "./rules/chart.ts";
+import type { Arrangement } from "./rules/types.ts";
 import { defaults } from "./rules/settings.ts";
 
 // Song text as ProPresenter imports it. No browser APIs, so it is tested like the rules.
@@ -36,12 +37,9 @@ export function proPresenterText(text: string): string {
     .join("\n\n");
 }
 
-// bilingual: the arrangement's EN-NL file, with null text when it couldn't be read; null when there is none.
-export type ExportSong = {
-  arrangementId: string;
+// An arrangement with its song's title, as loadSong and the plan export both give it.
+export type ExportSong = Pick<Arrangement, "id" | "lyrics" | "bilingual"> & {
   title: string;
-  lyrics: string | null;
-  bilingual: { text: string | null } | null;
 };
 export type ExportFile = { name: string; text: string };
 // The song titles behind each line of the note shown after the export.
@@ -59,14 +57,9 @@ export function exportSongs(songs: ExportSong[], platform: Platform): Exported {
     englishOnly: [],
     renamed: [],
   };
-  const done = new Set<string>();
   for (const song of songs) {
-    if (done.has(song.arrangementId)) {
-      continue;
-    }
-    done.add(song.arrangementId);
     const bilingual = proPresenterText(song.bilingual?.text ?? "");
-    const text = bilingual || proPresenterText(song.lyrics ?? "");
+    const text = bilingual || proPresenterText(song.lyrics);
     if (!text) {
       result.noLyrics.push(song.title);
       continue;

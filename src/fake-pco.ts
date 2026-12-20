@@ -61,7 +61,7 @@ export function fakeApi(): Record<string, Doc> {
           sequence: a.sequence,
           chord_chart: a.chordChart,
           chord_chart_key: a.chordChartKey,
-          lyrics: "ignored",
+          lyrics: a.lyrics,
         },
       })),
     },

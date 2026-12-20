@@ -1,13 +1,9 @@
 :host {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-}
-
-/* Fixed, placed by the script: PCS's order header scrolls its overflow, so an absolute note would be cut off. */
-.note {
   position: fixed;
   z-index: 1000;
+}
+
+.note {
   width: max-content;
   max-width: 340px;
   padding: 6px 14px;
@@ -20,10 +16,6 @@
     sans-serif;
   color: #333;
   text-align: left;
-}
-
-.note[hidden] {
-  display: none;
 }
 
 .note p {

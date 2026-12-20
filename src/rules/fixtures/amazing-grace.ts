@@ -27,6 +27,7 @@ export const amazingGrace: Song = {
       chordChart:
         "INTRO\r\n\r\nVERSE 1\r\nAmazing grace how sweet the sound\r\nThat saved a wretch like me\r\nI once was lost but now am found\r\nWas blind but now I see\r\n\r\nVERSE 2\r\n'Twas grace that taught my heart to fear\r\nAnd grace my fears relieved\r\nHow precious did that grace appear\r\nThe hour I first believed\r\n\r\nINSTRUMENTAL\r\n\r\nVERSE 3\r\nThe Lord has promised good to me\r\nHis Word my hope secures\r\nHe will my shield and portion be\r\nAs long as life endures\r\n\r\nVERSE 4\r\nWhen we've been there ten thousand years\r\nBright shining as the sun\r\nWe've no less days to sing God's praise\r\nThan when we first begun",
       chordChartKey: "G",
+      lyrics: "VERSE 1\r\nAmazing grace how sweet the sound",
       controle: "To Do",
       keys: [
         {

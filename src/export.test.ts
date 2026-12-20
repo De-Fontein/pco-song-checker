@@ -77,10 +77,13 @@ test("an arrangement with an EN-NL file is saved from that file", () => {
   const result = exportSongs(
     [
       {
-        arrangementId: "1",
+        id: "1",
         title: "Ancient Of Days",
         lyrics: "VERSE\nThough the nations rage",
-        bilingual: { text: "VERSE\nThough the nations rage\n\nAl woedt" },
+        bilingual: {
+          filename: "EN-NL.txt",
+          text: "VERSE\nThough the nations rage\n\nAl woedt",
+        },
       },
     ],
     "win",
@@ -97,7 +100,7 @@ test("an arrangement without an EN-NL file is saved from its lyrics", () => {
   const result = exportSongs(
     [
       {
-        arrangementId: "1",
+        id: "1",
         title: "Stille Nacht",
         lyrics: "VERSE 1\nStille nacht",
         bilingual: null,
@@ -115,10 +118,10 @@ test("an EN-NL file that can't be read falls back to the lyrics, and the note sa
   const result = exportSongs(
     [
       {
-        arrangementId: "1",
+        id: "1",
         title: "Yet Not I",
         lyrics: "VERSE\nWhat gift of grace",
-        bilingual: { text: null },
+        bilingual: { filename: "EN-NL.txt", text: null },
       },
     ],
     "win",
@@ -131,34 +134,24 @@ test("an EN-NL file that can't be read falls back to the lyrics, and the note sa
 
 test("a song without lyrics is not saved, and the note says so", () => {
   const result = exportSongs(
-    [{ arrangementId: "1", title: "Nieuw", lyrics: " \n", bilingual: null }],
+    [{ id: "1", title: "Nieuw", lyrics: " \n", bilingual: null }],
     "win",
   );
   assert.deepEqual(result.files, []);
   assert.deepEqual(result.noLyrics, ["Nieuw"]);
 });
 
-test("an arrangement that is in the plan twice is saved once", () => {
-  const song = {
-    arrangementId: "1",
-    title: "Ancient Of Days",
-    lyrics: "VERSE\nline",
-    bilingual: null,
-  };
-  assert.equal(exportSongs([song, song], "win").files.length, 1);
-});
-
 test("a song whose name had to change is listed, to link by hand", () => {
   const result = exportSongs(
     [
       {
-        arrangementId: "1",
+        id: "1",
         title: "Wie is Hij?",
         lyrics: "VERSE\nline",
         bilingual: null,
       },
       {
-        arrangementId: "2",
+        id: "2",
         title: "Stille Nacht",
         lyrics: "VERSE\nline",
         bilingual: null,

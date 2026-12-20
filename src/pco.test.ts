@@ -1,12 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  arrangementForExport,
-  groupIdOf,
-  loadSong,
-  planForExport,
-  tagsWithControle,
-} from "./pco.ts";
+import { groupIdOf, loadSong, planForExport, tagsWithControle } from "./pco.ts";
 import type { Doc } from "./pco.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
 import { fakeApi, groups, tag } from "./fake-pco.ts";
@@ -232,49 +226,21 @@ test("a plan gives its songs in order, with the song title and the EN-NL text", 
   const songs = await planForExport(get, read, "7");
   assert.deepEqual(songs, [
     {
-      arrangementId: "a1",
+      id: "a1",
       title: "Ancient Of Days",
       lyrics: "VERSE\nEN",
-      bilingual: { text: "VERSE\nEN\n\nNL" },
+      bilingual: { filename: "EN-NL.txt", text: "VERSE\nEN\n\nNL" },
     },
     {
-      arrangementId: "a2",
+      id: "a2",
       title: "Stille Nacht",
       lyrics: "VERSE\nNL",
       bilingual: null,
     },
   ]);
-  assert.equal(asked.length, 3, "a song in the plan twice is fetched once");
-});
-
-test("one arrangement gives its song title, lyrics and EN-NL text", async () => {
-  const docs: Record<string, Doc> = {
-    "/songs/s1": {
-      data: { id: "s1", type: "Song", attributes: { title: "Yet Not I" } },
-    },
-    "/songs/s1/arrangements/a1": {
-      data: { id: "a1", type: "Arrangement", attributes: { lyrics: "VERSE" } },
-    },
-    "/songs/s1/arrangements/a1/attachments?per_page=100": {
-      data: [
-        {
-          id: "f1",
-          type: "Attachment",
-          attributes: { filename: "Yet Not I (ENG-NL).txt" },
-        },
-      ],
-    },
-  };
-  const song = await arrangementForExport(
-    async (path) => docs[path]!,
-    async () => null,
-    "s1",
-    "a1",
+  assert.equal(
+    asked.length,
+    3,
+    "a song in the plan twice is loaded and saved once",
   );
-  assert.deepEqual(song, {
-    arrangementId: "a1",
-    title: "Yet Not I",
-    lyrics: "VERSE",
-    bilingual: { text: null },
-  });
 });

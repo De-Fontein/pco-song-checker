@@ -119,8 +119,10 @@ summary:hover {
   padding: 4px 14px 0;
 }
 
-.export .saved {
+.export p {
   margin: 2px 0 0;
+  font-size: 12px;
+  color: #2e7d32;
 }
 
 .export button,

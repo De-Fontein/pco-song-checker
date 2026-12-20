@@ -39,26 +39,26 @@ const songsLine = (name: string, songs: string[]) =>
   songs.length ? [msg(name, [songs.join(", ")])] : [];
 
 function noteOf(reply: Reply): string[] {
-  if (reply.kind === "failed") {
-    return [msg("exportFailed", [reply.error])];
+  switch (reply.kind) {
+    case "exported":
+      return [
+        msg("exportSaved", [String(reply.files.length)]),
+        ...songsLine("exportNoLyrics", reply.noLyrics),
+        ...songsLine("exportEnglishOnly", reply.englishOnly),
+        ...songsLine("exportRenamed", reply.renamed),
+      ];
+    // Still signed out after the sign-in window, for example because it was closed.
+    case "signedOut":
+      return [msg("exportSignIn")];
+    case "failed":
+      return [msg("exportFailed", [reply.error])];
+    default:
+      return [msg("exportFailed", [`unexpected answer: ${reply.kind}`])];
   }
-  if (reply.kind !== "exported") {
-    return [msg("exportSignIn")];
-  }
-  return [
-    msg("exportSaved", [String(reply.files.length)]),
-    ...songsLine("exportNoLyrics", reply.noLyrics),
-    ...songsLine("exportEnglishOnly", reply.englishOnly),
-    ...songsLine("exportRenamed", reply.renamed),
-  ];
 }
 
 // Signs in first when needed, like the checker's own button, then saves the files.
-// Returns the lines of the note to show, so the user sees what was saved and what needs a person.
-export async function runExport(
-  ask: Ask,
-  req: ExportRequest,
-): Promise<string[]> {
+async function runExport(ask: Ask, req: ExportRequest): Promise<string[]> {
   let reply = await ask(req);
   if (reply.kind === "signedOut") {
     const signedIn = await ask({ type: "signIn" });
@@ -73,63 +73,97 @@ export async function runExport(
   return noteOf(reply);
 }
 
+// One export from a button: it shows it is busy, and the note says what was saved and what needs a person.
+async function exportFrom(
+  ask: Ask,
+  button: HTMLButtonElement,
+  note: HTMLElement,
+  req: ExportRequest,
+): Promise<void> {
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = msg("exporting");
+  note.replaceChildren();
+  const lines = await runExport(ask, req);
+  note.replaceChildren(
+    ...lines.map((line) =>
+      Object.assign(document.createElement("p"), { textContent: line }),
+    ),
+  );
+  button.disabled = false;
+  button.textContent = label;
+}
+
+// The checker menu's row on an arrangement page. The next check rebuilds the menu without the note.
+export function arrangementExport(
+  ask: Ask,
+  songId: string,
+  arrangementId: string,
+): HTMLElement {
+  const note = document.createElement("div");
+  const button = Object.assign(document.createElement("button"), {
+    type: "button",
+    textContent: msg("exportArrangement"),
+  });
+  button.addEventListener(
+    "click",
+    () =>
+      void exportFrom(ask, button, note, {
+        type: "exportArrangement",
+        songId,
+        arrangementId,
+      }),
+  );
+  const row = Object.assign(document.createElement("div"), {
+    className: "export",
+  });
+  row.append(button, note);
+  return row;
+}
+
 // The plan page is React inside Turbo: the order header with "Add" renders late and again later, so a
 // MutationObserver puts the button back next to it, where the export userscript had it.
+// The note floats on <html>: inside PCS's card, which scrolls and clips its header, it would be cut off.
 export function watchPlanPage(ask: Ask): void {
-  // After an update Firefox runs the new script next to the old, dead copy, whose button would stay.
-  for (const old of document.querySelectorAll("pco-song-checker-export")) {
+  // After an update Firefox runs the new script next to the old, dead copy, whose elements would stay.
+  for (const old of document.querySelectorAll("[data-pco-song-checker]")) {
     old.remove();
   }
-  const host = document.createElement("pco-song-checker-export");
-  const root = host.attachShadow({ mode: "open" });
   const button = Object.assign(document.createElement("button"), {
     type: "button",
     textContent: msg("exportButton"),
   });
-  host.append(button);
+  button.dataset.pcoSongChecker = "export";
+  const floating = document.createElement("pco-song-checker-note");
+  floating.dataset.pcoSongChecker = "note";
+  floating.hidden = true;
   const note = Object.assign(document.createElement("div"), {
     className: "note",
-    hidden: true,
   });
-  root.append(
-    Object.assign(document.createElement("style"), { textContent: css }),
-    document.createElement("slot"),
-    note,
-  );
-
-  // PCS's card makes itself the box a fixed element is placed in, so the note is placed at 0,0 first
-  // and then moved by how far that lands from the button.
-  const showBelowButton = () => {
-    note.style.top = "0";
-    note.style.right = "0";
-    note.hidden = false;
-    const origin = note.getBoundingClientRect();
-    const below = host.getBoundingClientRect();
-    note.style.top = `${below.bottom + 6 - origin.top}px`;
-    note.style.right = `${origin.right - below.right}px`;
-  };
+  floating
+    .attachShadow({ mode: "open" })
+    .append(
+      Object.assign(document.createElement("style"), { textContent: css }),
+      note,
+    );
+  document.documentElement.append(floating);
 
   button.addEventListener("click", async () => {
     const planId = planIdFromUrl(location.href);
     if (!planId) {
       return;
     }
-    button.disabled = true;
-    button.textContent = msg("exporting");
-    note.hidden = true;
-    const lines = await runExport(ask, { type: "exportPlan", planId });
-    note.replaceChildren(
-      ...lines.map((line) =>
-        Object.assign(document.createElement("p"), { textContent: line }),
-      ),
-    );
-    showBelowButton();
-    button.disabled = false;
-    button.textContent = msg("exportButton");
+    floating.hidden = true;
+    await exportFrom(ask, button, note, { type: "exportPlan", planId });
+    const below = button.getBoundingClientRect();
+    floating.style.top = `${below.bottom + 6}px`;
+    floating.style.right = `${document.documentElement.clientWidth - below.right}px`;
+    floating.hidden = false;
   });
   document.addEventListener("click", (e) => {
-    if (!e.composedPath().includes(host)) {
-      note.hidden = true;
+    const path = e.composedPath();
+    if (!path.includes(button) && !path.includes(floating)) {
+      floating.hidden = true;
     }
   });
 
@@ -138,13 +172,14 @@ export function watchPlanPage(ask: Ask): void {
       ? document.querySelector('button[data-testid="order-add-plan-element"]')
       : null;
     if (!add?.parentElement) {
-      host.remove();
+      button.remove();
+      floating.hidden = true;
       return;
     }
-    if (host.parentElement !== add.parentElement) {
+    if (button.parentElement !== add.parentElement) {
       // PCS's own button style, read from "Add" each time, since its class names change with PCS releases.
       button.className = add.className;
-      add.parentElement.prepend(host);
+      add.parentElement.prepend(button);
     }
   };
   place();

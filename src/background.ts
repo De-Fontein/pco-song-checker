@@ -1,6 +1,10 @@
-import { exportSongs, type Exported, type Platform } from "./export.ts";
 import {
-  arrangementForExport,
+  exportSongs,
+  type Exported,
+  type ExportSong,
+  type Platform,
+} from "./export.ts";
+import {
   groupIdOf,
   loadSong,
   planForExport,
@@ -395,24 +399,38 @@ async function platform(): Promise<Platform> {
   return os === "win" || os === "mac" ? os : "other";
 }
 
-async function exportFiles(
-  req: Extract<Request, { type: "exportPlan" | "exportArrangement" }>,
-): Promise<Reply> {
-  const ids =
-    req.type === "exportPlan" ? [req.planId] : [req.songId, req.arrangementId];
-  if (!ids.every((id) => /^\d+$/.test(id))) {
-    throw new Error(`export refused: ${ids.join("/")}`);
-  }
-  const songs =
-    req.type === "exportPlan"
-      ? await planForExport(get, read, req.planId)
-      : [await arrangementForExport(get, read, req.songId, req.arrangementId)];
-  const exported = exportSongs(songs, await platform());
+async function exported(label: string, songs: ExportSong[]): Promise<Reply> {
+  const result = exportSongs(songs, await platform());
   console.info(
-    `${req.type}: ${exported.files.length} files, ${exported.noLyrics.length} without lyrics, ` +
-      `${exported.englishOnly.length} English only, ${exported.renamed.length} renamed`,
+    `${label}: ${result.files.length} files, ${result.noLyrics.length} without lyrics, ` +
+      `${result.englishOnly.length} English only, ${result.renamed.length} renamed`,
   );
-  return { kind: "exported", ...exported };
+  return { kind: "exported", ...result };
+}
+
+async function exportPlan(planId: string): Promise<Reply> {
+  if (!/^\d+$/.test(planId)) {
+    throw new Error(`export refused: plan ${planId}`);
+  }
+  return exported(`plan ${planId}`, await planForExport(get, read, planId));
+}
+
+// The same load as the checker's, limited to this arrangement.
+async function exportArrangement(
+  songId: string,
+  arrangementId: string,
+): Promise<Reply> {
+  if (!/^\d+$/.test(songId)) {
+    throw new Error(`export refused: song ${songId}`);
+  }
+  const song = await loadSong(get, detect, read, songId, arrangementId);
+  const arrangement = song.arrangements[0];
+  if (!arrangement) {
+    throw new Error(`export refused: arrangement not in song ${songId}`);
+  }
+  return exported(`arrangement ${arrangementId}`, [
+    { ...arrangement, title: song.title },
+  ]);
 }
 
 // One write at a time: two quick clicks would both read the same chart, and the second save would undo the first fix.
@@ -437,8 +455,11 @@ async function handle(req: Request): Promise<Reply> {
     if (req.type === "renameSequence") {
       return await oneAtATime(() => renameSequence(req));
     }
-    if (req.type === "exportPlan" || req.type === "exportArrangement") {
-      return await exportFiles(req);
+    if (req.type === "exportPlan") {
+      return await exportPlan(req.planId);
+    }
+    if (req.type === "exportArrangement") {
+      return await exportArrangement(req.songId, req.arrangementId);
     }
     return loaded(await loadSong(get, detect, read, req.songId));
   } catch (e) {

@@ -493,13 +493,6 @@ test("a plan export names the files for the computer's system", async () => {
 });
 
 test("an arrangement export saves its EN-NL file", async () => {
-  docs[arrangementPath] = {
-    data: {
-      id: arrangementId,
-      type: "Arrangement",
-      attributes: { lyrics: "VERSE\nEnglish" },
-    },
-  };
   docs[`${arrangementPath}/attachments?per_page=100`] = {
     data: [
       { id: "77", type: "Attachment", attributes: { filename: "EN-NL.txt" } },
@@ -517,6 +510,15 @@ test("an arrangement export saves its EN-NL file", async () => {
       text: "VERSE\nEnglish\n\nNederlands",
     },
   ]);
+});
+
+test("an arrangement export of an arrangement of another song is refused", async () => {
+  const reply = await send({
+    type: "exportArrangement",
+    songId: amazingGrace.id,
+    arrangementId: "999",
+  });
+  assert.equal(reply.kind, "failed");
 });
 
 test("an export for an id that isn't a number is refused", async () => {
