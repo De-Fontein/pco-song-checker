@@ -34,6 +34,20 @@ test("arrangement name", () => {
   assert.equal(status({ name: " " }, "ruleArrangementName"), "error");
 });
 
+test("lyrics not checked yet while Controle is To Do or In Progress", () => {
+  assert.equal(status({ controle: "To Do" }, "ruleControleChecked"), "warning");
+  assert.equal(
+    status({ controle: "In Progress" }, "ruleControleChecked"),
+    "warning",
+  );
+  assert.equal(status({ controle: "Done" }, "ruleControleChecked"), "pass");
+  assert.equal(
+    status({ controle: null }, "ruleControleChecked"),
+    "pass",
+    "a missing Controle tag is not this rule's business",
+  );
+});
+
 test("at least one key", () => {
   assert.equal(status({}, "ruleKeys"), "pass");
   assert.equal(status({ keys: [] }, "ruleKeys"), "error");
