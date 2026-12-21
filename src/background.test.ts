@@ -581,10 +581,9 @@ test("a slides fix uploads, attaches the new file, then deletes the old one", as
   ]);
   assert.deepEqual(uploads["upload-1"], slides.bytes);
   assert.ok(!attachedFiles().includes("old"));
-  assert.ok(reply.kind === "loaded");
-  assert.deepEqual(
-    reply.song.arrangements[0]!.slides,
-    { fingerprint: slides.id },
+  assert.equal(
+    reply.kind === "loaded" && reply.song.arrangements[0]!.slides?.fingerprint,
+    slides.id,
     "the song as saved has current slides",
   );
   assert.ok(

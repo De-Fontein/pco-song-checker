@@ -39,7 +39,7 @@ A few things to keep in mind:
 
 ## Song check emails
 
-`src/mail/` is a Google Apps Script that checks the songs of every plan in the next two weeks with the same rules. It emails the worship leader 14 days ahead (7 when no songs were planned yet), reminds them 2 days ahead, and sends an overview every Monday. `npm run build` puts it in `dist/mail/`. Its text is in `_locales/en/messages.json`, under the `mail…` keys.
+`src/mail/` is a Google Apps Script that checks the songs of every plan in the next two weeks with the same rules. It emails the worship leader 14 days ahead (7 when no songs were planned yet), reminds them 2 days ahead, and sends an overview every Monday. The ProPresenter slides are not in the leader's emails or the per-song lists; the overview has one line per plan with the number of songs whose slides are missing or out of date. `npm run build` puts it in `dist/mail/`. Its text is in `_locales/en/messages.json`, under the `mail…` keys.
 
 Set it up once:
 

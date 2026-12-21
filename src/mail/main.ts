@@ -126,7 +126,8 @@ async function checkAll(): Promise<PlanCheck[]> {
   const result: PlanCheck[] = [];
   for (const p of plans) {
     const songs = await Promise.all(p.songs.map(check));
-    result.push({ ...p, songs, state: readState(p.id) });
+    const slidesToFix = songs.filter((s) => s.slidesToFix).length;
+    result.push({ ...p, songs, slidesToFix, state: readState(p.id) });
   }
   console.log(
     `Checked ${result.length} plans, ${checked.size} songs in ${cache.size} PCO calls, ${spacing} ms apart`,

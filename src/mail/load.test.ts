@@ -140,7 +140,33 @@ test("must and should titles from a song's check", () => {
   );
 });
 
-test("the mailer doesn't read .pro files, so the slides get no finding", async () => {
+test("the ProPresenter slides stay out of the must and should lists", () => {
+  const summary: Summary = {
+    song: [],
+    arrangements: [
+      {
+        id: "50",
+        name: "CityAlight",
+        findings: [
+          { rule: "ruleSlidesMissing", status: "warning" },
+          { rule: "ruleSlidesOutdated", status: "warning" },
+          { rule: "ruleMedia", status: "warning" },
+        ],
+      },
+    ],
+    errors: 0,
+    warnings: 3,
+  };
+  assert.deepEqual(
+    findingTitles(summary, (rule) => rule),
+    {
+      must: [],
+      should: ["ruleMedia"],
+    },
+  );
+});
+
+test("the mailer reads the .pro file and counts a song with outdated slides", async () => {
   const api = fakeApi();
   const attachments = `/songs/${amazingGrace.id}/arrangements/${amazingGrace.arrangements[0]!.id}/attachments?per_page=100`;
   (api[attachments]!.data as unknown[]).push({
@@ -166,7 +192,8 @@ test("the mailer doesn't read .pro files, so the slides get no finding", async (
     },
     (rule) => rule,
   );
-  assert.ok(!read.includes("pro"), "the .pro file is not downloaded");
+  assert.ok(read.includes("pro"), "the .pro file is downloaded");
+  assert.equal(check.slidesToFix, true);
   assert.ok(
     ![...check.must, ...check.should].some((r) => r.startsWith("ruleSlides")),
   );

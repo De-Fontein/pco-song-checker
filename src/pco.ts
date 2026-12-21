@@ -150,7 +150,6 @@ async function loadArrangement(
   songPath: string,
   groups: GroupNames,
   a: Resource<ArrangementAttributes>,
-  withSlides: boolean,
 ): Promise<Arrangement> {
   const path = `${songPath}/arrangements/${a.id}`;
   const chordChart = a.attributes.chord_chart ?? "";
@@ -186,7 +185,7 @@ async function loadArrangement(
     attachments: files.map(attachment),
     language,
     bilingual: await loadBilingual(read, files),
-    slides: withSlides ? await loadSlides(read, files) : "unread",
+    slides: await loadSlides(read, files),
   };
 }
 
@@ -219,7 +218,7 @@ export function tagsWithControle(
 }
 
 // One song with its tags, arrangements, keys and attachments; about 4 + 4 per arrangement API calls, plus a read
-// of each EN-NL file and, unless slides is false, of the newest .pro file.
+// of each EN-NL file and of the newest .pro file.
 // arrangementId limits the arrangements to that one (null: none), to save calls.
 export async function loadSong(
   get: Get,
@@ -227,7 +226,6 @@ export async function loadSong(
   read: Read,
   songId: string,
   arrangementId?: string | null,
-  { slides = true }: { slides?: boolean } = {},
 ): Promise<Song> {
   const path = `/songs/${encodeURIComponent(songId)}`;
   const [song, tags, arrangements, tagGroups] = await Promise.all([
@@ -254,9 +252,7 @@ export async function loadSong(
     arrangements: await Promise.all(
       allArrangements
         .filter((a) => arrangementId === undefined || a.id === arrangementId)
-        .map((a) =>
-          loadArrangement(get, detect, read, path, groupNames, a, slides),
-        ),
+        .map((a) => loadArrangement(get, detect, read, path, groupNames, a)),
     ),
   };
 }

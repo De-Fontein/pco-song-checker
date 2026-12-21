@@ -857,6 +857,17 @@
       }
     }
   },
+  "mailSlides": {
+    "message": "ProPresenter slides are missing or out of date for $SONGS$. Click \"$BUTTON$\" on the plan.",
+    "placeholders": {
+      "songs": {
+        "content": "$1"
+      },
+      "button": {
+        "content": "$2"
+      }
+    }
+  },
   "mailTextNoSongs": {
     "message": "No songs yet"
   },
