@@ -1,4 +1,5 @@
 import css from "./slides-button.css";
+import fixCss from "./fix-button.css";
 import type { PlanReply, PlanRequest } from "./background.ts";
 import { ask, signInError } from "./ask.ts";
 import { planIdFromUrl } from "./page.ts";
@@ -8,11 +9,25 @@ type Answer = PlanReply | { kind: "signInFailed"; error: string };
 const msg = (name: string, subs?: string[]) =>
   chrome.i18n.getMessage(name, subs);
 
-const paragraph = (text: string) =>
-  Object.assign(document.createElement("p"), { textContent: text });
+const paragraph = (text: string, className = "") =>
+  Object.assign(document.createElement("p"), { textContent: text, className });
 
-const songsLine = (name: string, songs: string[]) =>
-  songs.length ? [paragraph(msg(name, [songs.join(", ")]))] : [];
+// Like the checker's menu: a heading per group and one song per line, since titles hold commas themselves.
+function songsGroup(name: string, songs: string[], hint?: string): Node[] {
+  if (!songs.length) {
+    return [];
+  }
+  const heading = Object.assign(document.createElement("h3"), {
+    textContent: msg(name),
+  });
+  const list = document.createElement("ul");
+  list.append(
+    ...songs.map((title) =>
+      Object.assign(document.createElement("li"), { textContent: title }),
+    ),
+  );
+  return hint ? [heading, list, paragraph(msg(hint), "hint")] : [heading, list];
+}
 
 function resultOf(reply: Extract<PlanReply, { kind: "slidesGenerated" }>) {
   const { generated, upToDate, skipped, noSlides, failed } = reply;
@@ -25,12 +40,11 @@ function resultOf(reply: Extract<PlanReply, { kind: "slidesGenerated" }>) {
     return [paragraph(msg("slidesAllUpToDate"))];
   }
   return [
-    ...songsLine("slidesGenerated", generated),
-    ...(generated.length ? [paragraph(msg("slidesRefreshHint"))] : []),
-    ...songsLine("slidesUpToDate", upToDate),
-    ...songsLine("slidesSkipped", skipped),
-    ...songsLine("slidesNoSlides", noSlides),
-    ...songsLine("slidesSongsFailed", failed),
+    ...songsGroup("slidesGenerated", generated, "slidesRefreshHint"),
+    ...songsGroup("slidesSongsFailed", failed),
+    ...songsGroup("slidesSkipped", skipped),
+    ...songsGroup("slidesNoSlides", noSlides),
+    ...songsGroup("slidesUpToDate", upToDate),
   ];
 }
 
@@ -40,21 +54,26 @@ function questionAbout(
   answer: (withErrors: "all" | "skip") => void,
   cancel: () => void,
 ) {
-  const choice = (name: string, onclick: () => void) =>
+  const choice = (name: string, className: string, onclick: () => void) =>
     Object.assign(document.createElement("button"), {
       type: "button",
       textContent: msg(name),
+      className,
       onclick,
     });
   const choices = Object.assign(document.createElement("div"), {
     className: "choice",
   });
   choices.append(
-    choice("slidesAll", () => answer("all")),
-    choice("slidesSkip", () => answer("skip")),
-    choice("slidesCancel", cancel),
+    choice("slidesAll", "fix", () => answer("all")),
+    choice("slidesSkip", "fix", () => answer("skip")),
+    choice("slidesCancel", "cancel", cancel),
   );
-  return [paragraph(msg("slidesErrorsQuestion", [titles.join(", ")])), choices];
+  return [
+    ...songsGroup("slidesErrorsHeading", titles),
+    paragraph(msg("slidesErrorsQuestion")),
+    choices,
+  ];
 }
 
 // Signs in first when needed, like the checker's own button.
@@ -132,12 +151,12 @@ export function watchPlanPage(): void {
   const note = Object.assign(document.createElement("div"), {
     className: "note",
   });
-  floating
-    .attachShadow({ mode: "open" })
-    .append(
-      Object.assign(document.createElement("style"), { textContent: css }),
-      note,
-    );
+  floating.attachShadow({ mode: "open" }).append(
+    Object.assign(document.createElement("style"), {
+      textContent: fixCss + css,
+    }),
+    note,
+  );
   document.documentElement.append(floating);
 
   button.addEventListener("click", async () => {

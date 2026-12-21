@@ -883,13 +883,11 @@
   "slidesBusy": {
     "message": "Generating…"
   },
+  "slidesErrorsHeading": {
+    "message": "Songs with errors"
+  },
   "slidesErrorsQuestion": {
-    "message": "These songs have errors: $SONGS$. Generate their slides anyway?",
-    "placeholders": {
-      "songs": {
-        "content": "$1"
-      }
-    }
+    "message": "Generate their slides anyway?"
   },
   "slidesAll": {
     "message": "Generate all"
@@ -901,47 +899,22 @@
     "message": "Cancel"
   },
   "slidesGenerated": {
-    "message": "Generated ProPresenter slides for: $SONGS$.",
-    "placeholders": {
-      "songs": {
-        "content": "$1"
-      }
-    }
+    "message": "Slides generated"
   },
   "slidesRefreshHint": {
     "message": "ProPresenter shows them after its next plan update. To see them now, click the refresh icon in the playlist."
   },
   "slidesUpToDate": {
-    "message": "Already up to date: $SONGS$",
-    "placeholders": {
-      "songs": {
-        "content": "$1"
-      }
-    }
+    "message": "Already up to date"
   },
   "slidesSkipped": {
-    "message": "Skipped because of errors: $SONGS$",
-    "placeholders": {
-      "songs": {
-        "content": "$1"
-      }
-    }
+    "message": "Skipped because of errors"
   },
   "slidesNoSlides": {
-    "message": "No slides, because the lyrics have no headers or have lines before the first header: $SONGS$",
-    "placeholders": {
-      "songs": {
-        "content": "$1"
-      }
-    }
+    "message": "No headers, or lines before the first header"
   },
   "slidesSongsFailed": {
-    "message": "Couldn't generate slides for: $SONGS$",
-    "placeholders": {
-      "songs": {
-        "content": "$1"
-      }
-    }
+    "message": "Couldn't generate slides"
   },
   "slidesAllUpToDate": {
     "message": "All ProPresenter slides are up to date."
