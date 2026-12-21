@@ -1,11 +1,17 @@
-# Keeps the pinned actions and the dev dependencies on their latest versions.
+# Keeps the pinned actions and the dev dependencies on their latest versions, in one pull request a week.
 version: 2
+
+multi-ecosystem-groups:
+  weekly:
+    schedule:
+      interval: weekly
+
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: weekly
   - package-ecosystem: npm
     directory: /
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: weekly
