@@ -67,3 +67,14 @@ test("the check includes the slides rule for each arrangement", () => {
   const findings = report.arrangements[0]!.findings;
   assert.ok(findings.some((f) => f.rule === "ruleSlidesMissing"));
 });
+
+test("slides that weren't loaded get no finding", () => {
+  assert.equal(
+    slidesState(amazingGrace, { ...base, slides: "unread" }),
+    "unread",
+  );
+  assert.deepEqual(rule({ slides: "unread" }), {
+    rule: "ruleSlides",
+    status: "pass",
+  });
+});

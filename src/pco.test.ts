@@ -339,3 +339,25 @@ test("paging that doesn't move on stops with an error", async () => {
     /doesn't advance/,
   );
 });
+
+test("a song loaded without slides leaves its .pro files unread", async () => {
+  const docs = fakeApi();
+  const files = `/songs/${amazingGrace.id}/arrangements/${amazingGrace.arrangements[0]!.id}/attachments?per_page=100`;
+  docs[files] = {
+    data: [slidesFile("1", "Amazing Grace.pro", "2026-12-05T10:00:00Z")],
+  };
+  const read: string[] = [];
+  const song = await loadSong(
+    async (path) => docs[path]!,
+    async () => null,
+    async (id) => {
+      read.push(id);
+      return null;
+    },
+    amazingGrace.id,
+    undefined,
+    { slides: false },
+  );
+  assert.equal(song.arrangements[0]!.slides, "unread");
+  assert.deepEqual(read, []);
+});

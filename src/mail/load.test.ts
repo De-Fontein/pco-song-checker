@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Doc } from "../pco.ts";
 import type { Summary } from "../rules/check.ts";
-import { findingTitles, loadPlans } from "./load.ts";
+import { fakeApi } from "../fake-pco.ts";
+import { amazingGrace } from "../rules/fixtures/amazing-grace.ts";
+import { checkPlannedSong, findingTitles, loadPlans } from "./load.ts";
 
 const docs: Record<string, Doc> = {
   "/service_types?per_page=100": {
@@ -138,28 +140,34 @@ test("must and should titles from a song's check", () => {
   );
 });
 
-test("the ProPresenter slides stay out of the email, since one button generates them for the whole plan", () => {
-  const summary: Summary = {
-    song: [],
-    arrangements: [
-      {
-        id: "50",
-        name: "CityAlight",
-        findings: [
-          { rule: "ruleSlidesMissing", status: "warning" },
-          { rule: "ruleSlidesOutdated", status: "warning" },
-          { rule: "ruleMedia", status: "warning" },
-        ],
-      },
-    ],
-    errors: 0,
-    warnings: 3,
-  };
-  assert.deepEqual(
-    findingTitles(summary, (rule) => rule),
-    {
-      must: [],
-      should: ["ruleMedia"],
+test("the mailer doesn't read .pro files, so the slides get no finding", async () => {
+  const api = fakeApi();
+  const attachments = `/songs/${amazingGrace.id}/arrangements/${amazingGrace.arrangements[0]!.id}/attachments?per_page=100`;
+  (api[attachments]!.data as unknown[]).push({
+    id: "pro",
+    type: "Attachment",
+    attributes: {
+      filename: "Amazing Grace.pro",
+      pco_type: "AttachmentS3",
+      content_type: null,
+      created_at: "2026-12-05T10:00:00Z",
     },
+  });
+  const read: string[] = [];
+  const check = await checkPlannedSong(
+    async (path) => api[path]!,
+    async (id) => {
+      read.push(id);
+      return null;
+    },
+    {
+      songId: amazingGrace.id,
+      arrangementId: amazingGrace.arrangements[0]!.id,
+    },
+    (rule) => rule,
+  );
+  assert.ok(!read.includes("pro"), "the .pro file is not downloaded");
+  assert.ok(
+    ![...check.must, ...check.should].some((r) => r.startsWith("ruleSlides")),
   );
 });

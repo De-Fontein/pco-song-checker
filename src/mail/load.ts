@@ -118,9 +118,6 @@ export async function loadPlans(
 }
 
 // Must = error, should = warning; "info" findings are hints for the editor, not for an email.
-// The ProPresenter slides are generated for a whole plan with one button, so listing them per song would only add noise.
-const notInEmail = new Set(["ruleSlidesMissing", "ruleSlidesOutdated"]);
-
 export function findingTitles(
   summary: Summary,
   title: (rule: string) => string,
@@ -128,7 +125,7 @@ export function findingTitles(
   const all = [
     ...summary.song,
     ...summary.arrangements.flatMap((a) => a.findings),
-  ].filter((f) => !notInEmail.has(f.rule));
+  ];
   return {
     must: all.filter((f) => f.status === "error").map((f) => title(f.rule)),
     should: all.filter((f) => f.status === "warning").map((f) => title(f.rule)),
@@ -151,6 +148,8 @@ export async function checkPlannedSong(
     read,
     ref.songId,
     ref.arrangementId,
+    // The slides are generated for a whole plan with one button, so an email about them would only add noise.
+    { slides: false },
   );
   const report = checkSong(song);
   const arrangement = song.arrangements.find((a) => a.id === ref.arrangementId);

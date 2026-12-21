@@ -75,6 +75,7 @@ The extension makes ProPresenter presentations (`.pro` files) from arrangements 
 - The slides are up to date when they are made from the song as it is now. _(should)_ The file's UUID is a fingerprint of the title, author, copyright, CCLI number, arrangement name, sequence and lyrics, so the checker can tell from the attached file alone. When several `.pro` files are attached, the newest counts. The fix, "Fix" in the panel, generates the slides again.
 - A new file is attached first, and only then are the arrangement's other `.pro` files deleted, so an arrangement is never without slides.
 - ProPresenter keeps the old version of a presentation in its library as "<song title>-1" when it gets a new one. Operators delete these now and then.
+- The song check emails leave the slides out: the mailer doesn't download the `.pro` files, so the slides rule gives no finding there.
 - Slides with the Dutch translation under the English are not made yet. English arrangements still need the `EN-NL.txt` file and the manual steps in ProPresenter.
 
 ## Sequence rules

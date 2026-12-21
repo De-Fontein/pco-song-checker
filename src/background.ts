@@ -529,6 +529,9 @@ async function generateOne(
   if (state === "current") {
     return "upToDate";
   }
+  if (state === "unread") {
+    throw new Error(`slides refused: the files of ${song.title} weren't read`);
+  }
   if (withErrors === "skip" && hasErrors(song, arrangement)) {
     return "skipped";
   }
