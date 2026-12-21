@@ -1,0 +1,87 @@
+// The design system's tokens (CLAUDE.md links it), as [light, dark]: a snapshot of Planning Center's own
+// --t-* tokens, so the extension looks like part of it. No live dependency on PCO's variables, which may change.
+// Where a value deviates from PCO, the design system's token note says why.
+export type Theme = "light" | "dark";
+
+const themed = {
+  surface: ["#ffffff", "#1f1f1f"],
+  "surface-hover": ["#f2f2f2", "#2b2b2b"],
+  ink: ["#3d3d3d", "#cccccc"],
+  "ink-strong": ["#1f1f1f", "#f0f0f0"],
+  "ink-muted": ["#6b6b6b", "#8a8a8a"],
+  border: ["#e0e0e0", "#363636"],
+  "border-strong": ["#949494", "#6b6b6b"],
+  hairline: ["#f2f2f2", "#292929"],
+  accent: ["#007acc", "#006bb3"],
+  "accent-hover": ["#006bb3", "#007acc"],
+  "on-accent": ["#ffffff", "#ffffff"],
+  "accent-text": ["#007acc", "#3e9cda"],
+  "accent-tint": ["#e1f3fe", "#1a2932"],
+  "accent-on-tint": ["#006bb3", "#3e9cda"],
+  focus: ["#007acc", "#3e9cda"],
+  "status-error": ["#c04330", "#d86f5f"],
+  "status-warning": ["#b88100", "#e6a714"],
+  "status-info": ["#6b6b6b", "#8a8a8a"],
+  "status-passed": ["#4b8424", "#5ba42d"],
+  glyph: ["#ffffff", "#1a1a1a"],
+  "glyph-on-warning": ["#1f1f1f", "#1f1f1f"],
+  "text-error": ["#b8402e", "#d86f5f"],
+  "text-warning": ["#946800", "#edb32c"],
+  "text-passed": ["#3e701f", "#5ba42d"],
+  "tint-error": ["#f8e6e3", "#312321"],
+  "tint-warning": ["#fdf5e2", "#332e24"],
+  "tint-info": ["#ededed", "#2e2e2e"],
+  "tint-passed": ["#e2f4d7", "#202d21"],
+  "shadow-popover": [
+    "0 4px 16px rgba(0, 0, 0, 0.12)",
+    "0 8px 24px rgba(0, 0, 0, 0.5)",
+  ],
+} as const satisfies Record<string, readonly [string, string]>;
+
+const fixed = {
+  "font-sans": "ui-sans-serif, system-ui, sans-serif",
+  "font-mono":
+    "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+  "space-2xs": "2px",
+  "space-xs": "4px",
+  "space-sm": "8px",
+  "space-md": "12px",
+  "space-lg": "16px",
+  "space-xl": "24px",
+  "radius-sm": "2px",
+  "radius-md": "4px",
+  "radius-lg": "8px",
+  "radius-full": "999px",
+  "size-popover": "340px",
+  "size-card": "300px",
+  "size-icon": "16px",
+  "size-button": "32px",
+  "size-button-sm": "28px",
+  "size-target": "24px",
+};
+
+export type Token = keyof typeof themed;
+
+const valuesOf = (theme: Theme) =>
+  Object.fromEntries(
+    Object.entries(themed).map(([name, [l, d]]) => [
+      name,
+      theme === "light" ? l : d,
+    ]),
+  ) as Record<Token, string>;
+
+// For inline styles, where CSS variables don't reach: the emails, which Gmail and Outlook strip of stylesheets.
+export const light = valuesOf("light");
+
+export const tokenNames = [...Object.keys(themed), ...Object.keys(fixed)];
+
+const vars = (values: Record<string, string>) =>
+  Object.entries(values)
+    .map(([name, value]) => `--pcsc-${name}: ${value};`)
+    .join(" ");
+
+// Prefixed, because PCO's own variables reach into shadow roots too. The host carries data-pcsc-theme (theme.ts);
+// light-DOM children of a host, such as the checker button in PCO's header, inherit the variables as well.
+export const themeCss =
+  `:host { ${vars(fixed)} ${vars(light)} color-scheme: light; }\n` +
+  `:host([data-pcsc-theme="dark"]) { ${vars(valuesOf("dark"))} color-scheme: dark; }\n`;

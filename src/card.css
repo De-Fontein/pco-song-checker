@@ -1,37 +1,46 @@
 :host {
   position: fixed;
   z-index: 2147483647;
-  max-width: 300px;
-  padding: 8px 12px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 15%);
-  font:
-    13px/1.45 system-ui,
-    sans-serif;
-  color: #333;
+  display: block;
 }
 
-b {
+.pcsc-card {
+  box-sizing: border-box;
+  max-width: var(--pcsc-size-card);
+  padding: var(--pcsc-space-md) var(--pcsc-space-lg);
+  border: 1px solid var(--pcsc-border);
+  border-radius: var(--pcsc-radius-lg);
+  background: var(--pcsc-surface);
+  box-shadow: var(--pcsc-shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pcsc-space-xs);
+  font: 14px/20px var(--pcsc-font-sans);
+  color: var(--pcsc-ink);
+}
+
+.pcsc-card-title {
   display: flex;
   align-items: center;
+  gap: var(--pcsc-space-sm);
+  color: var(--pcsc-ink-strong);
+  font-weight: 500;
 }
 
+/* The explanation and Fix line up with the title's text, not its icon: 16 + 8 = 24px. */
 p {
-  margin: 2px 0 8px 14px;
-  color: #555;
+  margin: 0 0 0 calc(var(--pcsc-size-icon) + var(--pcsc-space-sm));
+  color: var(--pcsc-ink-muted);
 }
 
-p:last-child {
-  margin-bottom: 0;
+.pcsc-btn {
+  align-self: flex-start;
+  margin: var(--pcsc-space-xs) 0 0
+    calc(var(--pcsc-size-icon) + var(--pcsc-space-sm));
 }
 
-.fix {
-  margin: -4px 0 8px 14px;
-  padding: 2px 10px;
-}
-
-.fix:last-child {
-  margin-bottom: 0;
+/* Several findings on one spot: some room before the next title. */
+p + .pcsc-card-title,
+.pcsc-btn + .pcsc-card-title {
+  margin-top: var(--pcsc-space-sm);
 }

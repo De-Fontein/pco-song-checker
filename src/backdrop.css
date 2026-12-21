@@ -1,3 +1,4 @@
+/* The textarea's own background is set on the host by marks.ts, so this works in either theme. */
 :host {
   position: absolute;
   z-index: 0;
@@ -5,25 +6,34 @@
   pointer-events: none;
   border-style: solid;
   border-color: transparent;
-  background: #fff;
   color: transparent;
 }
 
+/* A tint plus an underline style per status, so status reads without colour. Never a change to the text's
+   size or place: the editor's own text must line up exactly. */
 span {
-  border-radius: 2px;
+  border-radius: var(--pcsc-radius-sm);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
 }
 
 .error {
-  background: rgb(198 40 40 / 18%);
+  background: var(--pcsc-tint-error);
+  text-decoration-style: wavy;
+  text-decoration-color: var(--pcsc-status-error);
 }
 
 .warning {
-  background: rgb(224 122 0 / 22%);
+  background: var(--pcsc-tint-warning);
+  text-decoration-style: dashed;
+  text-decoration-color: var(--pcsc-status-warning);
 }
 
 .info {
-  background: rgb(154 160 166 / 16%);
-  border-bottom: 1px dotted #9aa0a6;
+  background: var(--pcsc-tint-info);
+  text-decoration-style: dotted;
+  text-decoration-color: var(--pcsc-status-info);
 }
 
 .gap {

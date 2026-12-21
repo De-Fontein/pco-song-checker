@@ -1,9 +1,11 @@
 import backdropCss from "./backdrop.css";
 import cardCss from "./card.css";
-import fixCss from "./fix-button.css";
 import { changedRange, lineStarts, offsets, pieces } from "./pieces.ts";
 import type { Finding, Mark } from "./rules/types.ts";
-import { dot } from "./status.ts";
+import { statusIcon } from "./status.ts";
+import { followTheme, onTheme } from "./theme.ts";
+import { themeCss } from "./tokens.ts";
+import uiCss from "./ui.css";
 
 // The lyrics editor is a plain textarea, which can't colour its text. So a copy of the text sits behind it,
 // transparent except for the marks, and the textarea's own background is made transparent.
@@ -36,6 +38,8 @@ const backdropRoot = backdrop.attachShadow({ mode: "open" });
 const card = document.createElement("pco-song-checker-card");
 const cardRoot = card.attachShadow({ mode: "open" });
 card.hidden = true;
+followTheme(backdrop);
+followTheme(card);
 
 let textarea: HTMLTextAreaElement | null = null;
 // Off while the user types: the marks point at the text as it was until the next check.
@@ -92,7 +96,7 @@ function bind(t: HTMLTextAreaElement) {
   if (getComputedStyle(parent).position === "static") {
     parent.style.position = "relative";
   }
-  t.style.background = "transparent";
+  copyBackground(t);
   t.style.position = "relative";
   t.style.zIndex = "1";
   t.before(backdrop);
@@ -111,6 +115,19 @@ function bind(t: HTMLTextAreaElement) {
     hide();
   });
 }
+
+// The editor's own background goes behind the text, never a fixed white, so the lyrics stay readable in dark mode.
+// Not in layout(): it changes the textarea's style, which layout() is called on.
+function copyBackground(t: HTMLTextAreaElement) {
+  t.style.background = "";
+  backdrop.style.background = getComputedStyle(t).backgroundColor;
+  t.style.background = "transparent";
+}
+onTheme(() => {
+  if (textarea) {
+    copyBackground(textarea);
+  }
+});
 
 export function showMarks(
   t: HTMLTextAreaElement,
@@ -133,7 +150,7 @@ export function showMarks(
   });
   backdropRoot.replaceChildren(
     Object.assign(document.createElement("style"), {
-      textContent: backdropCss,
+      textContent: themeCss + backdropCss,
     }),
     ...nodes,
   );
@@ -190,19 +207,19 @@ function hover(x: number, y: number) {
       return;
     } // it stays put, so the mouse can move onto it
     shown = hit.p;
-    cardRoot.replaceChildren(
-      Object.assign(document.createElement("style"), {
-        textContent: fixCss + cardCss,
-      }),
+    const box = document.createElement("div");
+    box.className = "pcsc-card";
+    box.append(
       ...hit.p.findings.flatMap((f) => {
         const { title, text, fix } = describe(f);
-        const b = document.createElement("b");
-        b.append(dot(f.status), title);
+        const heading = document.createElement("div");
+        heading.className = "pcsc-card-title";
+        heading.append(statusIcon(f.status), title);
         const button =
           fix &&
           Object.assign(document.createElement("button"), {
             type: "button",
-            className: "fix",
+            className: "pcsc-btn pcsc-btn-soft",
             textContent: chrome.i18n.getMessage("fix"),
             onclick: () => {
               hide();
@@ -212,11 +229,17 @@ function hover(x: number, y: number) {
         // Keeps the focus in the editor; a blur would make PCS save the text before the fix.
         button?.addEventListener("mousedown", (e) => e.preventDefault());
         return [
-          b,
+          heading,
           Object.assign(document.createElement("p"), { textContent: text }),
           ...(button ? [button] : []),
         ];
       }),
+    );
+    cardRoot.replaceChildren(
+      Object.assign(document.createElement("style"), {
+        textContent: themeCss + uiCss + cardCss,
+      }),
+      box,
     );
     card.hidden = false;
     // Right under the marked line, so the mouse reaches the card without crossing other marks.

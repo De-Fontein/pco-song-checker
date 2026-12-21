@@ -9,6 +9,7 @@ Chrome and Firefox extension that checks Planning Center Services songs against 
 - Every user-facing text goes in `_locales/en/messages.json`.
 - Every rule gets a test.
 - The extension never blocks or delays saving in PCS.
+- The design system (https://claude.ai/artifact/QyiWp4dT2FJmh4oZwB4hjZ) is the source of truth for how the extension and the emails look: `src/tokens.ts` mirrors its tokens.json and `src/ui.css` its components. Change it there first, then here.
 
 ## PCS pitfalls
 
