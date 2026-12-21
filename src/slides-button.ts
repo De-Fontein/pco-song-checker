@@ -1,9 +1,9 @@
 import css from "./slides-button.css";
-import fixCss from "./fix-button.css";
 import type { PlanReply, PlanRequest } from "./background.ts";
 import { ask, signInError } from "./ask.ts";
 import type { PlannedSong } from "./pco.ts";
 import { planIdFromUrl } from "./page.ts";
+import { sectionTitle, themedRoot, type TitleLook } from "./ui.ts";
 
 type Answer = PlanReply | { kind: "signInFailed"; error: string };
 
@@ -12,10 +12,9 @@ const msg = (name: string, subs?: string[]) =>
 // Read now: after an extension update the old script can't reach chrome.i18n any more.
 const reloadText = msg("reloadPage");
 
-const paragraph = (text: string, className = "") =>
+const paragraph = (text: string, className = "pcsc-message") =>
   Object.assign(document.createElement("p"), { textContent: text, className });
 
-// Like the checker's menu: a heading per group and one song per line, since titles hold commas themselves.
 // Opens the song's arrangement in a new tab, so the plan and this note stay.
 function songLink({ songId, arrangementId, title }: PlannedSong) {
   const arrangement = arrangementId ? `/arrangements/${arrangementId}` : "";
@@ -27,14 +26,19 @@ function songLink({ songId, arrangementId, title }: PlannedSong) {
   });
 }
 
-function songsGroup(name: string, songs: PlannedSong[], hint?: string): Node[] {
+// Like the checker's menu: a section per group and one song per line, since titles hold commas themselves.
+// after: more of the section below the list, such as the question about songs with errors.
+function songsGroup(
+  name: string,
+  songs: PlannedSong[],
+  look: TitleLook = {},
+  after: Node[] = [],
+): Node[] {
   if (!songs.length) {
     return [];
   }
-  const heading = Object.assign(document.createElement("h3"), {
-    textContent: msg(name),
-  });
   const list = document.createElement("ul");
+  list.className = "pcsc-list";
   list.append(
     ...songs.map((song) => {
       const item = document.createElement("li");
@@ -42,7 +46,10 @@ function songsGroup(name: string, songs: PlannedSong[], hint?: string): Node[] {
       return item;
     }),
   );
-  return hint ? [heading, list, paragraph(msg(hint), "hint")] : [heading, list];
+  const section = document.createElement("div");
+  section.className = "pcsc-section";
+  section.append(sectionTitle(msg(name), songs.length, look), list, ...after);
+  return [section];
 }
 
 function resultOf(
@@ -72,13 +79,17 @@ function resultOf(
     ];
   }
   return [
-    ...songsGroup("slidesGenerated", generated, "slidesRefreshHint"),
-    ...songsGroup("slidesSongsFailed", failed),
-    ...(skipped.length ? questionAbout(skipped, asked) : []),
-    ...songsGroup("slidesNoSlides", noSlides),
-    ...songsGroup("slidesNoArrangement", noArrangement),
+    ...songsGroup("slidesGenerated", generated, { icon: "pass" }, [
+      paragraph(msg("slidesRefreshHint"), "pcsc-hint"),
+    ]),
+    ...songsGroup("slidesSongsFailed", failed, { icon: "error" }),
+    ...songsGroup("slidesNoSlides", noSlides, { icon: "info" }),
+    ...songsGroup("slidesNoArrangement", noArrangement, { icon: "info" }),
+    // No icon: nothing to look at.
     ...songsGroup("slidesHandMade", handMade),
     ...songsGroup("slidesUpToDate", upToDate),
+    // Last, so its buttons close the note: the one thing left to decide.
+    ...questionAbout(skipped, asked),
   ];
 }
 
@@ -95,17 +106,17 @@ function questionAbout(songs: PlannedSong[], asked: Asked) {
       onclick,
     });
   const choices = Object.assign(document.createElement("div"), {
-    className: "choice",
+    className: "pcsc-actions",
   });
+  // Skipping is the safe choice, so it is the main button.
   choices.append(
-    choice("slidesAll", "fix", asked.generate),
-    choice("slidesSkip", "fix", asked.skip),
+    choice("slidesSkip", "pcsc-btn pcsc-btn-primary", asked.skip),
+    choice("slidesAll", "pcsc-btn pcsc-btn-secondary", asked.generate),
   );
-  return [
-    ...songsGroup("slidesErrorsHeading", songs),
-    paragraph(msg("slidesErrorsQuestion")),
+  return songsGroup("slidesErrorsHeading", songs, { error: true }, [
+    paragraph(msg("slidesErrorsQuestion"), "pcsc-text"),
     choices,
-  ];
+  ]);
 }
 
 // Signs in first when needed, like the checker's own button.
@@ -180,14 +191,12 @@ export function watchPlanPage(): void {
   floating.dataset.pcoSongChecker = "note";
   floating.hidden = true;
   const note = Object.assign(document.createElement("div"), {
-    className: "note",
+    className: "note pcsc-popover",
   });
-  floating.attachShadow({ mode: "open" }).append(
-    Object.assign(document.createElement("style"), {
-      textContent: fixCss + css,
-    }),
-    note,
-  );
+  // Screen readers announce what was made, the question about songs with errors included.
+  note.setAttribute("role", "status");
+  note.setAttribute("aria-label", msg("slidesButton"));
+  themedRoot(floating, css).append(note);
   document.documentElement.append(floating);
 
   button.addEventListener("click", async () => {

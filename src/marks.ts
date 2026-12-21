@@ -1,9 +1,9 @@
 import backdropCss from "./backdrop.css";
 import cardCss from "./card.css";
-import fixCss from "./fix-button.css";
 import { changedRange, lineStarts, offsets, pieces } from "./pieces.ts";
 import type { Finding, Mark } from "./rules/types.ts";
-import { dot } from "./status.ts";
+import { onTheme } from "./theme.ts";
+import { statusIcon, themedRoot } from "./ui.ts";
 
 // The lyrics editor is a plain textarea, which can't colour its text. So a copy of the text sits behind it,
 // transparent except for the marks, and the textarea's own background is made transparent.
@@ -32,9 +32,18 @@ export type Describe = (f: Finding) => {
 };
 
 const backdrop = document.createElement("pco-song-checker-marks");
-const backdropRoot = backdrop.attachShadow({ mode: "open" });
+const tints = Object.assign(document.createElement("div"), {
+  className: "tints",
+});
+const lines = Object.assign(document.createElement("div"), {
+  className: "lines",
+});
+themedRoot(backdrop, backdropCss).append(tints, lines);
 const card = document.createElement("pco-song-checker-card");
-const cardRoot = card.attachShadow({ mode: "open" });
+const cardBox = Object.assign(document.createElement("div"), {
+  className: "pcsc-popover pcsc-card",
+});
+themedRoot(card, cardCss).append(cardBox);
 card.hidden = true;
 
 let textarea: HTMLTextAreaElement | null = null;
@@ -92,7 +101,7 @@ function bind(t: HTMLTextAreaElement) {
   if (getComputedStyle(parent).position === "static") {
     parent.style.position = "relative";
   }
-  t.style.background = "transparent";
+  copyBackground(t);
   t.style.position = "relative";
   t.style.zIndex = "1";
   t.before(backdrop);
@@ -104,13 +113,26 @@ function bind(t: HTMLTextAreaElement) {
     backdrop.scrollTop = t.scrollTop;
   });
   t.addEventListener("mousemove", (e) => hover(e.clientX, e.clientY));
-  t.addEventListener("mouseleave", hideSoon);
+  t.addEventListener("mouseleave", (e) => hover(e.clientX, e.clientY));
   // Marks point at the text as it was; they come back when the check runs after typing.
   t.addEventListener("input", () => {
     showBackdrop(false);
     hide();
   });
 }
+
+// The editor's own background goes behind the text, never a fixed white, so the lyrics stay readable in dark mode.
+// Not in layout(): it changes the textarea's style, which layout() is called on.
+function copyBackground(t: HTMLTextAreaElement) {
+  t.style.background = "";
+  backdrop.style.background = getComputedStyle(t).backgroundColor;
+  t.style.background = "transparent";
+}
+onTheme(() => {
+  if (textarea) {
+    copyBackground(textarea);
+  }
+});
 
 export function showMarks(
   t: HTMLTextAreaElement,
@@ -131,12 +153,8 @@ export function showMarks(
     placed.push({ el, start, end, findings });
     return el;
   });
-  backdropRoot.replaceChildren(
-    Object.assign(document.createElement("style"), {
-      textContent: backdropCss,
-    }),
-    ...nodes,
-  );
+  tints.replaceChildren(...nodes);
+  lines.replaceChildren(...nodes.map((n) => n.cloneNode(true)));
   showBackdrop(true);
   if (!card.isConnected) {
     document.documentElement.append(card);
@@ -154,55 +172,49 @@ export function clearMarks() {
   showBackdrop(false);
 }
 
-// The card takes clicks for its fix buttons, so it stays a moment after the mouse leaves the mark, to be reached.
 let frame = 0;
-let hiding = 0;
 let shown: (typeof placed)[number] | undefined;
 function hide() {
-  clearTimeout(hiding);
   card.hidden = true;
   shown = undefined;
 }
-function hideSoon() {
-  clearTimeout(hiding);
-  hiding = setTimeout(hide, 300);
-}
-card.addEventListener("mouseenter", () => clearTimeout(hiding));
-card.addEventListener("mouseleave", hideSoon);
+card.addEventListener("mouseleave", (e) => hover(e.clientX, e.clientY));
 
+const contains = (r: DOMRect, x: number, y: number) =>
+  x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+
+// One decision from where the pointer is: the card stays while the pointer is on its mark or on the card, for
+// its Fix button, and goes at once anywhere else. It touches its marked line, so there is no gap to cross.
 function hover(x: number, y: number) {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(() => {
-    const rects = !marksVisible
-      ? []
-      : placed.map((p) => ({
-          p,
-          r: [...p.el.getClientRects()].find(
-            (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
-          ),
-        }));
-    const hit = rects.find((h) => h.r);
-    if (!hit) {
-      return hideSoon();
+    if (!card.hidden && contains(card.getBoundingClientRect(), x, y)) {
+      return;
     }
-    clearTimeout(hiding);
+    const hit = (marksVisible ? placed : [])
+      .map((p) => ({
+        p,
+        r: [...p.el.getClientRects()].find((r) => contains(r, x, y)),
+      }))
+      .find((h) => h.r);
+    if (!hit) {
+      return hide();
+    }
     if (hit.p === shown) {
       return;
-    } // it stays put, so the mouse can move onto it
+    }
     shown = hit.p;
-    cardRoot.replaceChildren(
-      Object.assign(document.createElement("style"), {
-        textContent: fixCss + cardCss,
-      }),
+    cardBox.replaceChildren(
       ...hit.p.findings.flatMap((f) => {
         const { title, text, fix } = describe(f);
-        const b = document.createElement("b");
-        b.append(dot(f.status), title);
+        const heading = document.createElement("div");
+        heading.className = "pcsc-card-title";
+        heading.append(statusIcon(f.status), title);
         const button =
           fix &&
           Object.assign(document.createElement("button"), {
             type: "button",
-            className: "fix",
+            className: "pcsc-btn pcsc-btn-soft",
             textContent: chrome.i18n.getMessage("fix"),
             onclick: () => {
               hide();
@@ -212,19 +224,20 @@ function hover(x: number, y: number) {
         // Keeps the focus in the editor; a blur would make PCS save the text before the fix.
         button?.addEventListener("mousedown", (e) => e.preventDefault());
         return [
-          b,
+          heading,
           Object.assign(document.createElement("p"), { textContent: text }),
           ...(button ? [button] : []),
         ];
       }),
     );
     card.hidden = false;
-    // Right under the marked line, so the mouse reaches the card without crossing other marks.
+    // Against the marked line, so the mouse reaches the card without crossing other marks, and starting a little
+    // left of the pointer, so a slightly crooked move down still lands on it.
     const r = hit.r!;
-    const below = r.bottom + 2 + card.offsetHeight < innerHeight;
+    const below = r.bottom + card.offsetHeight < innerHeight;
     Object.assign(card.style, {
-      left: `${Math.min(x, innerWidth - card.offsetWidth - 8)}px`,
-      top: `${below ? r.bottom + 2 : r.top - 2 - card.offsetHeight}px`,
+      left: `${Math.max(8, Math.min(x - 24, innerWidth - card.offsetWidth - 8))}px`,
+      top: `${below ? r.bottom : r.top - card.offsetHeight}px`,
     });
   });
 }

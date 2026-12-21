@@ -1,3 +1,4 @@
+/* The textarea's own background is set on the host by marks.ts, so this works in either theme. */
 :host {
   position: absolute;
   z-index: 0;
@@ -5,25 +6,64 @@
   pointer-events: none;
   border-style: solid;
   border-color: transparent;
-  background: #fff;
   color: transparent;
 }
 
+/* The text twice: tints below, underlines on top. A wave hangs below its own line, where one layer would let
+   the next line's tint paint over it. Never a change to the text's size or place: the editor's own text must
+   line up exactly. */
+.tints {
+  display: contents;
+}
+
+/* Over the tints at the host's content box, so it wraps exactly like them. */
+.lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  padding: inherit;
+}
+
 span {
-  border-radius: 2px;
+  border-radius: var(--pcsc-radius-sm);
 }
 
-.error {
-  background: rgb(198 40 40 / 18%);
+/* A tint plus an underline style per status, so status reads without colour. */
+.tints .error {
+  background: var(--pcsc-tint-error);
 }
 
-.warning {
-  background: rgb(224 122 0 / 22%);
+.tints .warning {
+  background: var(--pcsc-tint-warning);
 }
 
-.info {
-  background: rgb(154 160 166 / 16%);
-  border-bottom: 1px dotted #9aa0a6;
+.tints .info {
+  background: var(--pcsc-tint-info);
+}
+
+/* The text is invisible, so the underline has no letters to skip. */
+.lines span {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 2px;
+}
+
+.lines .error {
+  text-decoration-style: wavy;
+  text-decoration-color: var(--pcsc-status-error);
+}
+
+.lines .warning {
+  text-decoration-style: dashed;
+  text-decoration-color: var(--pcsc-status-warning-edge);
+}
+
+.lines .info {
+  text-decoration-style: dotted;
+  text-decoration-color: var(--pcsc-status-info);
 }
 
 .gap {

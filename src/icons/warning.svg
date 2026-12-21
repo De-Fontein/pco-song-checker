@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" style="flex: none; vertical-align: -0.2em">
+  <path d="M7.13 1.9a1 1 0 0 1 1.74 0l6.3 11.1a1 1 0 0 1-.87 1.5H1.7a1 1 0 0 1-.87-1.5z" style="fill: var(--pcsc-status-warning); stroke: var(--pcsc-status-warning-edge); stroke-width: 1" />
+  <!-- White on amber fails contrast, so this glyph is dark in both themes. -->
+  <path d="M8 5.75v3.75" style="fill: none; stroke: var(--pcsc-glyph-on-warning); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round" />
+  <circle cx="8" cy="11.85" r=".95" style="fill: var(--pcsc-glyph-on-warning)" />
+</svg>

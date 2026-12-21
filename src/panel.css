@@ -21,19 +21,6 @@
   right: 0;
   top: calc(100% + 6px);
   z-index: 1000;
-  width: 340px;
-  max-height: 70vh;
-  overflow: auto;
-  padding: 8px 0;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 15%);
-  font:
-    13px/1.45 system-ui,
-    sans-serif;
-  color: #333;
-  text-align: left;
 }
 
 :host(.floating) .menu {
@@ -41,19 +28,8 @@
   bottom: calc(100% + 6px);
 }
 
-h3 {
-  margin: 8px 14px 2px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: #666;
-}
-
+/* A finding opens to its explanation; the row itself is ui.css's finding row. */
 summary {
-  display: flex;
-  align-items: center;
-  padding: 3px 14px;
   list-style: none;
   cursor: pointer;
 }
@@ -62,71 +38,48 @@ summary::-webkit-details-marker {
   display: none;
 }
 
-summary:hover {
-  background: #f4f4f4;
+.title {
+  flex: 1;
 }
 
 .more {
-  margin: 0 14px 6px 30px;
+  margin: 0 var(--pcsc-space-lg) var(--pcsc-space-xs)
+    calc(var(--pcsc-space-lg) + var(--pcsc-size-icon) + var(--pcsc-space-sm));
   font-size: 12px;
-  color: #555;
+  line-height: 16px;
+  color: var(--pcsc-ink-muted);
 }
 
 .more ul {
-  margin: 4px 0 0;
-  padding-left: 16px;
+  margin: var(--pcsc-space-xs) 0 0;
+  padding-left: var(--pcsc-space-lg);
 }
 
-.passed,
-.error,
-.saved {
-  margin: 2px 14px 4px;
+/* Notes about the whole song, above its sections. */
+.note {
+  margin: 0 var(--pcsc-space-lg) var(--pcsc-space-md);
   font-size: 12px;
-  color: #888;
+  line-height: 16px;
 }
 
-.error {
-  color: #c62828;
+.note.saved {
+  color: var(--pcsc-text-passed);
 }
 
-.saved {
-  color: #2e7d32;
+.note.error {
+  color: var(--pcsc-text-error);
 }
 
-.title {
-  margin-inline-end: 8px;
-}
-
-/* Big enough to hit easily, but no taller than a row needs. */
-.fix {
-  flex: none;
-  margin-inline-start: auto;
-  min-height: 28px;
-  padding: 4px 14px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.footer {
+.pcsc-passed {
   display: flex;
-  gap: 12px;
-  margin-top: 6px;
-  padding: 8px 14px 2px;
-  border-top: 1px solid #eee;
+  align-items: center;
+  gap: var(--pcsc-space-sm);
+  padding: 2px var(--pcsc-space-lg);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--pcsc-ink-muted);
 }
 
-.footer button,
-.footer a {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: #1a73c8;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.footer .signOut {
+.pcsc-push {
   margin-left: auto;
-  color: #5f6368;
 }

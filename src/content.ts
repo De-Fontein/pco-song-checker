@@ -1,4 +1,3 @@
-import fixCss from "./fix-button.css";
 import css from "./panel.css";
 import type { Reply } from "./background.ts";
 import { ask, signInError } from "./ask.ts";
@@ -9,7 +8,7 @@ import { fixes, fixHeaders } from "./rules/fixes.ts";
 import { defaults } from "./rules/settings.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
 import { watchPlanPage } from "./slides-button.ts";
-import { dot } from "./status.ts";
+import { actionIcon, sectionTitle, statusIcon, themedRoot } from "./ui.ts";
 
 const msg = (name: string, subs?: string[]) =>
   chrome.i18n.getMessage(name, subs);
@@ -19,9 +18,9 @@ const statusText: Record<Status, string> = {
   info: "statusInfo",
   pass: "",
 };
-// A pass dot sits next to text that says it all; the others tell screen readers what they mean.
-const statusDot = (status: Status) =>
-  dot(status, status === "pass" ? "" : msg(statusText[status]));
+// A pass icon sits next to text that says it all; the others tell screen readers what they mean.
+const statusLabel = (status: Status) =>
+  statusIcon(status, status === "pass" ? "" : msg(statusText[status]));
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -41,7 +40,7 @@ for (const old of document.querySelectorAll(
   old.remove();
 }
 const host = document.createElement("pco-song-checker");
-const root = host.attachShadow({ mode: "open" });
+const root = themedRoot(host, css);
 const button = el("button", {
   type: "button",
   className:
@@ -51,9 +50,8 @@ button.style.whiteSpace = "nowrap";
 button.setAttribute("aria-haspopup", "true");
 button.setAttribute("aria-expanded", "false");
 host.append(button);
-const menu = el("div", { className: "menu", hidden: true });
-// The Fix button looks the same in the menu as in the hover card; the panel's own rules come after, for its place in a row.
-root.append(el("style", { textContent: fixCss + css }), el("slot"), menu);
+const menu = el("div", { className: "menu pcsc-popover", hidden: true });
+root.append(el("slot"), menu);
 
 // A sign-in answer is never stored here; render shows it as loading, since a load follows it at once.
 let state: Reply | { kind: "loading" } = { kind: "loading" };
@@ -74,7 +72,13 @@ function setButton(status: Status | null, label: string) {
         ".tds-page-header__actions > :not(pco-song-checker) svg.suffix",
       )
       ?.cloneNode(true) ?? el("span", { textContent: " ▾" });
-  button.replaceChildren(...(status ? [statusDot(status)] : []), label, caret);
+  button.replaceChildren(label, caret);
+  if (status) {
+    // The label already says the status, so the icon is hidden from screen readers.
+    const icon = statusIcon(status);
+    icon.style.marginInlineEnd = "8px";
+    button.prepend(icon);
+  }
 }
 
 // PCS keeps showing the values it loaded, so after an API fix the panel says a refresh shows the change.
@@ -105,8 +109,8 @@ function findingRow(f: Finding, arrangementId: string | null) {
   }
   const summary = el(
     "summary",
-    {},
-    statusDot(f.status),
+    { className: "pcsc-finding" },
+    statusLabel(f.status),
     el("span", { className: "title" }, msg(`${f.rule}Title`) + count),
   );
   const typing = fixOf(f);
@@ -118,7 +122,7 @@ function findingRow(f: Finding, arrangementId: string | null) {
     const label = inProgress ? "fixing" : refused ? "fixNotDone" : "fix";
     const fixButton: HTMLButtonElement = el("button", {
       type: "button",
-      className: "fix",
+      className: "pcsc-btn pcsc-btn-soft",
       textContent: msg(label),
       title: refused ? msg("fixFailed", [refused]) : "",
       disabled: inProgress,
@@ -275,7 +279,7 @@ function render() {
       setButton(null, msg("checkFailed"));
       return menu.replaceChildren(
         el("p", {
-          className: "error",
+          className: "note error",
           textContent: msg("checkError", [state.error]),
         }),
         footer(),
@@ -295,33 +299,60 @@ function showOnly(label: string) {
 function footer(ccliNumber: number | null = null) {
   const f = el(
     "div",
-    { className: "footer" },
-    el("button", {
-      type: "button",
-      className: "again",
-      textContent: msg("checkAgain"),
-      onclick: () => load(),
-    }),
+    { className: "pcsc-actions" },
+    el(
+      "button",
+      {
+        type: "button",
+        className: "pcsc-btn pcsc-btn-text again",
+        onclick: () => load(),
+      },
+      actionIcon("refresh"),
+      msg("checkAgain"),
+    ),
   );
   if (ccliNumber) {
     f.append(
-      el("a", {
-        href: `https://songselect.ccli.com/songs/${ccliNumber}`,
-        target: "_blank",
-        rel: "noopener",
-        textContent: msg("checkSongSelect"),
-      }),
+      el(
+        "a",
+        {
+          className: "pcsc-btn pcsc-btn-text",
+          href: `https://songselect.ccli.com/songs/${ccliNumber}`,
+          target: "_blank",
+          rel: "noopener",
+        },
+        msg("checkSongSelect"),
+        actionIcon("externalLink"),
+      ),
     );
   }
   f.append(
     el("button", {
       type: "button",
-      className: "signOut",
+      className: "pcsc-btn pcsc-btn-quiet pcsc-push",
       textContent: msg("signOut"),
       onclick: () => signOut(),
     }),
   );
   return f;
+}
+
+const notPassed = (findings: Finding[]) =>
+  findings.filter((f) => f.status !== "pass");
+
+function passedLine(findings: Finding[]) {
+  const passed = findings.filter((f) => f.status === "pass").length;
+  if (!passed) {
+    return [];
+  }
+  return [
+    el(
+      "div",
+      { className: "pcsc-passed" },
+      statusIcon("pass"),
+      msg("checkPassed", [String(passed)]),
+    ),
+  ];
 }
 
 // The next sign-in picks up whichever PCO account the browser is signed in to, so this is how to switch accounts.
@@ -380,32 +411,30 @@ function showReport(saved: Song) {
   // The editor shows none of what an API fix changes, so the note only belongs on the song and arrangement pages.
   const note = [
     ...(savedFix && !text
-      ? [el("p", { className: "saved", textContent: msg("fixSavedRefresh") })]
+      ? [
+          el("p", {
+            className: "note saved",
+            textContent: msg("fixSavedRefresh"),
+          }),
+        ]
       : []),
     ...(sequenceError
-      ? [el("p", { className: "error", textContent: sequenceError })]
+      ? [el("p", { className: "note error", textContent: sequenceError })]
       : []),
   ];
   menu.replaceChildren(
     ...note,
-    ...shown.flatMap((g) => [
-      el("h3", { textContent: g.title }),
-      ...g.findings
-        .filter((f) => f.status !== "pass")
-        .map((f) => findingRow(f, g.id)),
-      ...(g.findings.some((f) => f.status === "pass")
-        ? [
-            el("p", {
-              className: "passed",
-              textContent:
-                "✓ " +
-                msg("checkPassed", [
-                  String(g.findings.filter((f) => f.status === "pass").length),
-                ]),
-            }),
-          ]
-        : []),
-    ]),
+    ...shown.map((g) =>
+      el(
+        "div",
+        { className: "pcsc-section" },
+        sectionTitle(g.title, notPassed(g.findings).length, {
+          error: g.findings.some((f) => f.status === "error"),
+        }),
+        ...notPassed(g.findings).map((f) => findingRow(f, g.id)),
+        ...passedLine(g.findings),
+      ),
+    ),
     footer(saved.ccliNumber),
   );
 }
@@ -422,10 +451,18 @@ async function load() {
   // A recheck of the song on screen keeps its report until the new one is in, so the list doesn't flicker.
   const recheck = state.kind === "loaded" && state.song.id === songId;
   const again = menu.querySelector<HTMLButtonElement>("button.again");
-  if (recheck && again) {
-    again.textContent = msg("checkLoading");
-    again.disabled = true;
-  } else if (!recheck) {
+  const showChecking = (busy: boolean) => {
+    if (again) {
+      again.disabled = busy;
+      again.replaceChildren(
+        actionIcon("refresh"),
+        msg(busy ? "checkLoading" : "checkAgain"),
+      );
+    }
+  };
+  if (recheck) {
+    showChecking(true);
+  } else {
     state = { kind: "loading" };
     render();
   }
@@ -438,10 +475,7 @@ async function load() {
   } // the user moved on to another song meanwhile
   // Rebuilding an unchanged report would only fold up the finding the user just opened.
   if (recheck && JSON.stringify(res) === JSON.stringify(state)) {
-    if (again) {
-      again.textContent = msg("checkAgain");
-      again.disabled = false;
-    }
+    showChecking(false);
     return;
   }
   state = res;

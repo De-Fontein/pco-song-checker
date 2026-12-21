@@ -1,0 +1,79 @@
+import type { Status } from "./rules/types.ts";
+import { onTheme } from "./theme.ts";
+import errorSvg from "./icons/error.svg";
+import externalLinkSvg from "./icons/external-link.svg";
+import infoSvg from "./icons/info.svg";
+import passSvg from "./icons/pass.svg";
+import refreshSvg from "./icons/refresh.svg";
+import warningSvg from "./icons/warning.svg";
+import { themeCss } from "./tokens.ts";
+import uiCss from "./ui.css";
+
+// Every floating layer of the extension: the tokens, the shared components and the host's own rules, in a
+// shadow root that follows PCO's light or dark theme. Light-DOM children of the host inherit the tokens too.
+export function themedRoot(host: HTMLElement, css: string): ShadowRoot {
+  const root = host.attachShadow({ mode: "open" });
+  root.append(
+    Object.assign(document.createElement("style"), {
+      textContent: themeCss + uiCss + css,
+    }),
+  );
+  onTheme((theme) => {
+    host.dataset.pcscTheme = theme;
+  });
+  return root;
+}
+
+// icon: the section's status, shown before its text; error: a red count badge.
+export type TitleLook = { icon?: Status; error?: boolean };
+
+// A section title with a count badge. No badge for a count of 0.
+export function sectionTitle(
+  text: string,
+  count: number,
+  { icon, error = false }: TitleLook = {},
+): HTMLHeadingElement {
+  const h3 = document.createElement("h3");
+  h3.className = "pcsc-section-title";
+  h3.append(...(icon ? [statusIcon(icon)] : []), text);
+  if (count) {
+    h3.append(
+      Object.assign(document.createElement("span"), {
+        className: error ? "pcsc-count pcsc-count-error" : "pcsc-count",
+        textContent: String(count),
+      }),
+    );
+  }
+  return h3;
+}
+
+// Inline styles reading the --pcsc-* variables, because the icon also sits in PCO's own checker button, outside
+// our shadow roots' CSS; that button inherits the variables from our host element.
+function icon(svg: string): SVGSVGElement {
+  const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+  return document.importNode(parsed.querySelector("svg")!, true);
+}
+
+// Shape and glyph per status, so it reads without colour vision.
+const statusSvg: Record<Status, string> = {
+  error: errorSvg,
+  warning: warningSvg,
+  info: infoSvg,
+  pass: passSvg,
+};
+
+// A label makes it an image for screen readers; without one it repeats the text next to it.
+export function statusIcon(status: Status, label = ""): SVGSVGElement {
+  const svg = icon(statusSvg[status]);
+  if (label) {
+    svg.removeAttribute("aria-hidden");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", label);
+  }
+  return svg;
+}
+
+// In the text colour of their button. Always beside a label, so hidden from screen readers.
+export function actionIcon(name: "refresh" | "externalLink"): SVGSVGElement {
+  return icon(name === "refresh" ? refreshSvg : externalLinkSvg);
+}

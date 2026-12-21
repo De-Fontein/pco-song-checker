@@ -1,0 +1,146 @@
+/* The shared components of every shadow root. Colours only through --pcsc-* (tokens.ts). */
+
+/* Popover: the checker's menu, the slides note and every other floating layer. */
+.pcsc-popover {
+  box-sizing: border-box;
+  width: var(--pcsc-size-popover);
+  padding: var(--pcsc-space-md) 0;
+  border: 1px solid var(--pcsc-border);
+  border-radius: var(--pcsc-radius-lg);
+  background: var(--pcsc-surface);
+  box-shadow: var(--pcsc-shadow-popover);
+  font: 14px/20px var(--pcsc-font-sans);
+  color: var(--pcsc-ink);
+  text-align: left;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.pcsc-section + .pcsc-section {
+  margin-top: var(--pcsc-space-lg);
+}
+
+.pcsc-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 var(--pcsc-space-lg) var(--pcsc-space-xs);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--pcsc-ink-muted);
+}
+
+.pcsc-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--pcsc-space-sm);
+  margin-top: var(--pcsc-space-md);
+  padding: var(--pcsc-space-md) var(--pcsc-space-lg) 0;
+  border-top: 1px solid var(--pcsc-hairline);
+}
+
+/* Finding row: icon, title, optional Fix. Text after the icon starts at 16 + 8 = 24px. */
+.pcsc-finding {
+  display: flex;
+  align-items: center;
+  gap: var(--pcsc-space-sm);
+  min-height: var(--pcsc-size-button-sm);
+  padding: 0 var(--pcsc-space-lg);
+}
+
+.pcsc-finding:hover {
+  background: var(--pcsc-surface-hover);
+}
+
+.pcsc-finding .pcsc-btn {
+  margin-left: auto;
+}
+
+/* Count badge beside a section title: red only when the section has an error. */
+.pcsc-count {
+  padding: 0 6px;
+  border-radius: var(--pcsc-radius-full);
+  background: var(--pcsc-tint-info);
+  color: var(--pcsc-ink);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0;
+}
+
+.pcsc-count-error {
+  background: var(--pcsc-tint-error);
+  color: var(--pcsc-text-error);
+}
+
+/* Buttons, loud to quiet: one primary per view; text buttons get padding up to the 24px target. */
+.pcsc-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--pcsc-size-button);
+  padding: 0 var(--pcsc-space-lg);
+  border: 1px solid transparent;
+  border-radius: var(--pcsc-radius-md);
+  font: 500 14px/20px var(--pcsc-font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pcsc-btn:focus-visible {
+  outline: 2px solid var(--pcsc-focus);
+  outline-offset: 2px;
+}
+
+.pcsc-btn-primary {
+  background: var(--pcsc-accent);
+  color: var(--pcsc-on-accent);
+}
+
+.pcsc-btn-primary:hover:not(:disabled) {
+  background: var(--pcsc-accent-hover);
+}
+
+.pcsc-btn-secondary {
+  background: var(--pcsc-surface);
+  border-color: var(--pcsc-border-strong);
+  color: var(--pcsc-accent-text);
+}
+
+.pcsc-btn-secondary:hover:not(:disabled) {
+  background: var(--pcsc-accent-tint);
+  color: var(--pcsc-accent-on-tint);
+}
+
+.pcsc-btn-soft {
+  height: var(--pcsc-size-button-sm);
+  padding: 0 var(--pcsc-space-md);
+  background: var(--pcsc-accent-tint);
+  color: var(--pcsc-accent-on-tint);
+}
+
+.pcsc-btn-text {
+  height: var(--pcsc-size-target);
+  padding: 0 var(--pcsc-space-xs);
+  background: none;
+  color: var(--pcsc-accent-text);
+}
+
+.pcsc-btn-quiet {
+  height: var(--pcsc-size-target);
+  padding: 0 var(--pcsc-space-xs);
+  background: none;
+  color: var(--pcsc-ink-muted);
+  font-weight: 400;
+}
+
+/* Busy while it works: it looks inactive, so nobody clicks it again. */
+.pcsc-btn:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
