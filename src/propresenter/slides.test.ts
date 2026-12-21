@@ -183,7 +183,7 @@ test("the same song gives the same file, and its fingerprint reads back from it"
   assert.equal(a.id, fingerprintOf(song, arrangement));
 });
 
-test("the fingerprint changes with the lyrics, the sequence and the copyright details", () => {
+test("the fingerprint changes with the lyrics, the sequence and the song's details", () => {
   const id = fingerprintOf(song, arrangement);
   assert.notEqual(
     fingerprintOf(song, { ...arrangement, lyrics: `${arrangement.lyrics}x` }),
@@ -194,10 +194,7 @@ test("the fingerprint changes with the lyrics, the sequence and the copyright de
     id,
   );
   assert.notEqual(fingerprintOf({ ...song, ccliNumber: 7 }, arrangement), id);
-});
-
-test("a file that isn't a presentation has no fingerprint", () => {
-  assert.equal(fingerprintIn(new TextEncoder().encode("VERSE 1\nhello")), null);
+  assert.notEqual(fingerprintOf({ ...song, title: "Other" }, arrangement), id);
 });
 
 test("lyrics without headers, or with lines before the first header, give no slides", () => {

@@ -314,7 +314,7 @@ test("a plan with more items than one page gives the songs of every page", async
   assert.equal(asked.length, 3);
 });
 
-test("paging adds the offset to a path without a query, and keeps what is included", async () => {
+test("paging adds the offset to a path without a query", async () => {
   const resource = (id: string) => ({
     id,
     type: "Tag",
@@ -323,14 +323,12 @@ test("paging adds the offset to a path without a query, and keeps what is includ
   const docs: Record<string, Doc> = {
     "/tags": {
       data: [resource("1")],
-      included: [resource("i1")],
       meta: { next: { offset: 25 } },
     },
-    "/tags?offset=25": { data: [resource("2")], included: [resource("i2")] },
+    "/tags?offset=25": { data: [resource("2")] },
   };
   const all = await getAll(async (path) => docs[path]!, "/tags");
   assert.deepEqual(all.data, [resource("1"), resource("2")]);
-  assert.deepEqual(all.included, [resource("i1"), resource("i2")]);
 });
 
 test("paging that doesn't move on stops with an error", async () => {

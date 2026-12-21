@@ -18,7 +18,6 @@ type Resource<A = Record<string, unknown>> = {
 };
 export type Doc = {
   data: Resource | Resource[];
-  included?: Resource[];
   // next.offset is where the next page starts; it is absent on the last page.
   meta?: { next?: { offset: number } };
 };
@@ -71,19 +70,17 @@ export async function getAll(get: Get, path: string): Promise<Doc> {
     return first;
   }
   const data = list<Record<string, unknown>>(first);
-  const included = [...(first.included ?? [])];
   const separator = path.includes("?") ? "&" : "?";
   let page = first;
   while (page.meta?.next) {
     const offset = page.meta.next.offset;
     page = await get(`${path}${separator}offset=${offset}`);
     data.push(...list<Record<string, unknown>>(page));
-    included.push(...(page.included ?? []));
     if (page.meta?.next && page.meta.next.offset <= offset) {
       throw new Error(`PCO paging on ${path} doesn't advance past ${offset}`);
     }
   }
-  return { data, included };
+  return { data };
 }
 
 type GroupNames = Map<string, string>;

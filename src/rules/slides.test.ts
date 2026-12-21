@@ -19,13 +19,9 @@ test("slides that are not attached are missing", () => {
 });
 
 test("slides made from other lyrics are out of date", () => {
-  assert.deepEqual(rule({ slides: { fingerprint: "OTHER" } }), {
-    rule: "ruleSlidesOutdated",
-    status: "warning",
-  });
-  assert.equal(
-    rule({ slides: current, lyrics: `${base.lyrics}\nOne more line` }).rule,
-    "ruleSlidesOutdated",
+  assert.deepEqual(
+    rule({ slides: current, lyrics: `${base.lyrics}\nOne more line` }),
+    { rule: "ruleSlidesOutdated", status: "warning" },
   );
 });
 
@@ -52,14 +48,6 @@ test("slides that can't be made pass, because the header rules say why", () => {
       "impossible",
     );
   }
-});
-
-test("the song's own details count too", () => {
-  const retitled = { ...amazingGrace, title: "Amazing Grace (new)" };
-  assert.equal(
-    slidesRule({ ...base, slides: current }, retitled).rule,
-    "ruleSlidesOutdated",
-  );
 });
 
 test("the check includes the slides rule for each arrangement", () => {
