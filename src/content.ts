@@ -1,5 +1,4 @@
 import css from "./panel.css";
-import uiCss from "./ui.css";
 import type { Reply } from "./background.ts";
 import { ask, signInError } from "./ask.ts";
 import { clearMarks, replaceText, selectMark, showMarks } from "./marks.ts";
@@ -9,9 +8,7 @@ import { fixes, fixHeaders } from "./rules/fixes.ts";
 import { defaults } from "./rules/settings.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
 import { watchPlanPage } from "./slides-button.ts";
-import { actionIcon, statusIcon } from "./status.ts";
-import { followTheme } from "./theme.ts";
-import { themeCss } from "./tokens.ts";
+import { actionIcon, sectionTitle, statusIcon, themedRoot } from "./ui.ts";
 
 const msg = (name: string, subs?: string[]) =>
   chrome.i18n.getMessage(name, subs);
@@ -43,7 +40,7 @@ for (const old of document.querySelectorAll(
   old.remove();
 }
 const host = document.createElement("pco-song-checker");
-const root = host.attachShadow({ mode: "open" });
+const root = themedRoot(host, css);
 const button = el("button", {
   type: "button",
   className:
@@ -54,13 +51,7 @@ button.setAttribute("aria-haspopup", "true");
 button.setAttribute("aria-expanded", "false");
 host.append(button);
 const menu = el("div", { className: "menu pcsc-popover", hidden: true });
-// The shared components first; the panel's own rules come after, for their place in the menu.
-root.append(
-  el("style", { textContent: themeCss + uiCss + css }),
-  el("slot"),
-  menu,
-);
-followTheme(host);
+root.append(el("slot"), menu);
 
 // A sign-in answer is never stored here; render shows it as loading, since a load follows it at once.
 let state: Reply | { kind: "loading" } = { kind: "loading" };
@@ -81,12 +72,13 @@ function setButton(status: Status | null, label: string) {
         ".tds-page-header__actions > :not(pco-song-checker) svg.suffix",
       )
       ?.cloneNode(true) ?? el("span", { textContent: " ▾" });
-  // The label already says the status, so the icon is hidden from screen readers.
-  const icon = status ? [statusIcon(status)] : [];
-  for (const i of icon) {
-    (i as SVGElement).style.marginInlineEnd = "8px";
+  button.replaceChildren(label, caret);
+  if (status) {
+    // The label already says the status, so the icon is hidden from screen readers.
+    const icon = statusIcon(status);
+    icon.style.marginInlineEnd = "8px";
+    button.prepend(icon);
   }
-  button.replaceChildren(...icon, label, caret);
 }
 
 // PCS keeps showing the values it loaded, so after an API fix the panel says a refresh shows the change.
@@ -345,21 +337,8 @@ function footer(ccliNumber: number | null = null) {
   return f;
 }
 
-// A section title with the number of findings to look at; red only when one of them is an error.
-function sectionTitle(title: string, findings: Finding[]) {
-  const open = findings.filter((f) => f.status !== "pass");
-  const h3 = el("h3", { className: "pcsc-section-title" }, title);
-  if (open.length) {
-    const errors = open.some((f) => f.status === "error");
-    h3.append(
-      el("span", {
-        className: errors ? "pcsc-count pcsc-count-error" : "pcsc-count",
-        textContent: String(open.length),
-      }),
-    );
-  }
-  return h3;
-}
+const notPassed = (findings: Finding[]) =>
+  findings.filter((f) => f.status !== "pass");
 
 function passedLine(findings: Finding[]) {
   const passed = findings.filter((f) => f.status === "pass").length;
@@ -449,10 +428,10 @@ function showReport(saved: Song) {
       el(
         "div",
         { className: "pcsc-section" },
-        sectionTitle(g.title, g.findings),
-        ...g.findings
-          .filter((f) => f.status !== "pass")
-          .map((f) => findingRow(f, g.id)),
+        sectionTitle(g.title, notPassed(g.findings).length, {
+          error: g.findings.some((f) => f.status === "error"),
+        }),
+        ...notPassed(g.findings).map((f) => findingRow(f, g.id)),
         ...passedLine(g.findings),
       ),
     ),
@@ -472,12 +451,18 @@ async function load() {
   // A recheck of the song on screen keeps its report until the new one is in, so the list doesn't flicker.
   const recheck = state.kind === "loaded" && state.song.id === songId;
   const again = menu.querySelector<HTMLButtonElement>("button.again");
-  // Only the label: the button keeps its refresh icon.
-  const againLabel = again?.querySelector("span");
-  if (recheck && again && againLabel) {
-    againLabel.textContent = msg("checkLoading");
-    again.disabled = true;
-  } else if (!recheck) {
+  // Only the label changes: the button keeps its refresh icon.
+  const showChecking = (busy: boolean) => {
+    if (again) {
+      again.disabled = busy;
+      again.querySelector("span")!.textContent = msg(
+        busy ? "checkLoading" : "checkAgain",
+      );
+    }
+  };
+  if (recheck) {
+    showChecking(true);
+  } else {
     state = { kind: "loading" };
     render();
   }
@@ -490,10 +475,7 @@ async function load() {
   } // the user moved on to another song meanwhile
   // Rebuilding an unchanged report would only fold up the finding the user just opened.
   if (recheck && JSON.stringify(res) === JSON.stringify(state)) {
-    if (again && againLabel) {
-      againLabel.textContent = msg("checkAgain");
-      again.disabled = false;
-    }
+    showChecking(false);
     return;
   }
   state = res;

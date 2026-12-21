@@ -9,6 +9,11 @@
   color: transparent;
 }
 
+/* Holds the text without a box of its own, so it wraps exactly like the textarea's. */
+.text {
+  display: contents;
+}
+
 /* A tint plus an underline style per status, so status reads without colour. Never a change to the text's
    size or place: the editor's own text must line up exactly. */
 span {

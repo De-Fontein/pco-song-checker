@@ -36,10 +36,3 @@ export function onTheme(listener: (theme: Theme) => void): void {
   listeners.push(listener);
   listener(last);
 }
-
-// The host's shadow root picks its colours from this attribute (tokens.ts themeCss).
-export function followTheme(host: HTMLElement): void {
-  onTheme((theme) => {
-    host.dataset.pcscTheme = theme;
-  });
-}

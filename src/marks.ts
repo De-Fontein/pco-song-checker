@@ -2,10 +2,8 @@ import backdropCss from "./backdrop.css";
 import cardCss from "./card.css";
 import { changedRange, lineStarts, offsets, pieces } from "./pieces.ts";
 import type { Finding, Mark } from "./rules/types.ts";
-import { statusIcon } from "./status.ts";
-import { followTheme, onTheme } from "./theme.ts";
-import { themeCss } from "./tokens.ts";
-import uiCss from "./ui.css";
+import { onTheme } from "./theme.ts";
+import { statusIcon, themedRoot } from "./ui.ts";
 
 // The lyrics editor is a plain textarea, which can't colour its text. So a copy of the text sits behind it,
 // transparent except for the marks, and the textarea's own background is made transparent.
@@ -34,12 +32,16 @@ export type Describe = (f: Finding) => {
 };
 
 const backdrop = document.createElement("pco-song-checker-marks");
-const backdropRoot = backdrop.attachShadow({ mode: "open" });
+const backdropText = Object.assign(document.createElement("div"), {
+  className: "text",
+});
+themedRoot(backdrop, backdropCss).append(backdropText);
 const card = document.createElement("pco-song-checker-card");
-const cardRoot = card.attachShadow({ mode: "open" });
+const cardBox = Object.assign(document.createElement("div"), {
+  className: "pcsc-card",
+});
+themedRoot(card, cardCss).append(cardBox);
 card.hidden = true;
-followTheme(backdrop);
-followTheme(card);
 
 let textarea: HTMLTextAreaElement | null = null;
 // Off while the user types: the marks point at the text as it was until the next check.
@@ -148,12 +150,7 @@ export function showMarks(
     placed.push({ el, start, end, findings });
     return el;
   });
-  backdropRoot.replaceChildren(
-    Object.assign(document.createElement("style"), {
-      textContent: themeCss + backdropCss,
-    }),
-    ...nodes,
-  );
+  backdropText.replaceChildren(...nodes);
   showBackdrop(true);
   if (!card.isConnected) {
     document.documentElement.append(card);
@@ -207,9 +204,7 @@ function hover(x: number, y: number) {
       return;
     } // it stays put, so the mouse can move onto it
     shown = hit.p;
-    const box = document.createElement("div");
-    box.className = "pcsc-card";
-    box.append(
+    cardBox.replaceChildren(
       ...hit.p.findings.flatMap((f) => {
         const { title, text, fix } = describe(f);
         const heading = document.createElement("div");
@@ -234,12 +229,6 @@ function hover(x: number, y: number) {
           ...(button ? [button] : []),
         ];
       }),
-    );
-    cardRoot.replaceChildren(
-      Object.assign(document.createElement("style"), {
-        textContent: themeCss + uiCss + cardCss,
-      }),
-      box,
     );
     card.hidden = false;
     // Right under the marked line, so the mouse reaches the card without crossing other marks.

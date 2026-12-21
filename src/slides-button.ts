@@ -1,13 +1,9 @@
 import css from "./slides-button.css";
-import uiCss from "./ui.css";
 import type { PlanReply, PlanRequest } from "./background.ts";
 import { ask, signInError } from "./ask.ts";
 import type { PlannedSong } from "./pco.ts";
 import { planIdFromUrl } from "./page.ts";
-import type { Status } from "./rules/types.ts";
-import { statusIcon } from "./status.ts";
-import { followTheme } from "./theme.ts";
-import { themeCss } from "./tokens.ts";
+import { sectionTitle, themedRoot, type TitleLook } from "./ui.ts";
 
 type Answer = PlanReply | { kind: "signInFailed"; error: string };
 
@@ -30,39 +26,17 @@ function songLink({ songId, arrangementId, title }: PlannedSong) {
   });
 }
 
-type Group = {
-  name: string;
-  songs: PlannedSong[];
-  // The heading says the outcome; the icon shows it by shape. No icon: nothing to look at.
-  status?: Status;
-  hint?: string;
-  errorCount?: boolean;
-  // More of the section after the list, such as the question about songs with errors.
-  after?: Node[];
-};
-
 // Like the checker's menu: a section per group and one song per line, since titles hold commas themselves.
-function songsGroup({
-  name,
-  songs,
-  status,
-  hint,
-  errorCount,
-  after = [],
-}: Group): Node[] {
+// after: more of the section below the list, such as the question about songs with errors.
+function songsGroup(
+  name: string,
+  songs: PlannedSong[],
+  look: TitleLook = {},
+  after: Node[] = [],
+): Node[] {
   if (!songs.length) {
     return [];
   }
-  const heading = document.createElement("h3");
-  heading.className = "pcsc-section-title";
-  heading.append(
-    ...(status ? [statusIcon(status)] : []),
-    msg(name),
-    Object.assign(document.createElement("span"), {
-      className: errorCount ? "pcsc-count pcsc-count-error" : "pcsc-count",
-      textContent: String(songs.length),
-    }),
-  );
   const list = document.createElement("ul");
   list.className = "pcsc-list";
   list.append(
@@ -74,12 +48,7 @@ function songsGroup({
   );
   const section = document.createElement("div");
   section.className = "pcsc-section";
-  section.append(
-    heading,
-    list,
-    ...(hint ? [paragraph(msg(hint), "pcsc-hint")] : []),
-    ...after,
-  );
+  section.append(sectionTitle(msg(name), songs.length, look), list, ...after);
   return [section];
 }
 
@@ -110,26 +79,16 @@ function resultOf(
     ];
   }
   return [
-    ...songsGroup({
-      name: "slidesGenerated",
-      songs: generated,
-      status: "pass",
-      hint: "slidesRefreshHint",
-    }),
-    ...songsGroup({
-      name: "slidesSongsFailed",
-      songs: failed,
-      status: "error",
-    }),
+    ...songsGroup("slidesGenerated", generated, { icon: "pass" }, [
+      paragraph(msg("slidesRefreshHint"), "pcsc-hint"),
+    ]),
+    ...songsGroup("slidesSongsFailed", failed, { icon: "error" }),
     ...questionAbout(skipped, asked),
-    ...songsGroup({ name: "slidesNoSlides", songs: noSlides, status: "info" }),
-    ...songsGroup({
-      name: "slidesNoArrangement",
-      songs: noArrangement,
-      status: "info",
-    }),
-    ...songsGroup({ name: "slidesHandMade", songs: handMade }),
-    ...songsGroup({ name: "slidesUpToDate", songs: upToDate }),
+    ...songsGroup("slidesNoSlides", noSlides, { icon: "info" }),
+    ...songsGroup("slidesNoArrangement", noArrangement, { icon: "info" }),
+    // No icon: nothing to look at.
+    ...songsGroup("slidesHandMade", handMade),
+    ...songsGroup("slidesUpToDate", upToDate),
   ];
 }
 
@@ -153,12 +112,10 @@ function questionAbout(songs: PlannedSong[], asked: Asked) {
     choice("slidesSkip", "pcsc-btn pcsc-btn-primary", asked.skip),
     choice("slidesAll", "pcsc-btn pcsc-btn-secondary", asked.generate),
   );
-  return songsGroup({
-    name: "slidesErrorsHeading",
-    songs,
-    errorCount: true,
-    after: [paragraph(msg("slidesErrorsQuestion"), "pcsc-text"), choices],
-  });
+  return songsGroup("slidesErrorsHeading", songs, { error: true }, [
+    paragraph(msg("slidesErrorsQuestion"), "pcsc-text"),
+    choices,
+  ]);
 }
 
 // Signs in first when needed, like the checker's own button.
@@ -238,13 +195,7 @@ export function watchPlanPage(): void {
   // Screen readers announce what was made, the question about songs with errors included.
   note.setAttribute("role", "status");
   note.setAttribute("aria-label", msg("slidesButton"));
-  floating.attachShadow({ mode: "open" }).append(
-    Object.assign(document.createElement("style"), {
-      textContent: themeCss + uiCss + css,
-    }),
-    note,
-  );
-  followTheme(floating);
+  themedRoot(floating, css).append(note);
   document.documentElement.append(floating);
 
   button.addEventListener("click", async () => {

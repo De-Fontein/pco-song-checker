@@ -30,10 +30,6 @@
   bottom: calc(100% + 6px);
 }
 
-h3 {
-  margin-top: 0;
-}
-
 /* A finding opens to its explanation; the row itself is ui.css's finding row. */
 summary {
   list-style: none;
