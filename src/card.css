@@ -3,19 +3,14 @@
   z-index: 2147483647;
 }
 
+/* A popover (ui.css), sized to its findings. */
 .pcsc-card {
-  box-sizing: border-box;
+  width: auto;
   max-width: var(--pcsc-size-card);
   padding: var(--pcsc-space-md) var(--pcsc-space-lg);
-  border: 1px solid var(--pcsc-border);
-  border-radius: var(--pcsc-radius-lg);
-  background: var(--pcsc-surface);
-  box-shadow: var(--pcsc-shadow-popover);
   display: flex;
   flex-direction: column;
   gap: var(--pcsc-space-xs);
-  font: 14px/20px var(--pcsc-font-sans);
-  color: var(--pcsc-ink);
 }
 
 .pcsc-card-title {

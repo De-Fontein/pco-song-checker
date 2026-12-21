@@ -21,8 +21,6 @@
   right: 0;
   top: calc(100% + 6px);
   z-index: 1000;
-  max-height: 70vh;
-  overflow: auto;
 }
 
 :host(.floating) .menu {
@@ -70,4 +68,18 @@ summary::-webkit-details-marker {
 
 .note.error {
   color: var(--pcsc-text-error);
+}
+
+.pcsc-passed {
+  display: flex;
+  align-items: center;
+  gap: var(--pcsc-space-sm);
+  padding: 2px var(--pcsc-space-lg);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--pcsc-ink-muted);
+}
+
+.pcsc-push {
+  margin-left: auto;
 }

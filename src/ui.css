@@ -12,6 +12,8 @@
   font: 14px/20px var(--pcsc-font-sans);
   color: var(--pcsc-ink);
   text-align: left;
+  max-height: 70vh;
+  overflow: auto;
 }
 
 .pcsc-section + .pcsc-section {
@@ -29,36 +31,6 @@
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--pcsc-ink-muted);
-}
-
-.pcsc-list {
-  margin: 0 var(--pcsc-space-lg);
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--pcsc-space-xs);
-}
-
-.pcsc-text {
-  margin: var(--pcsc-space-lg) var(--pcsc-space-lg) 0;
-  color: var(--pcsc-ink-strong);
-  font-weight: 500;
-}
-
-/* A popover with one sentence and nothing else. */
-.pcsc-message {
-  margin: 0 var(--pcsc-space-lg);
-}
-
-.pcsc-hint {
-  margin: var(--pcsc-space-sm) var(--pcsc-space-lg) 0;
-  padding: var(--pcsc-space-sm) var(--pcsc-space-md);
-  border-radius: var(--pcsc-radius-md);
-  background: var(--pcsc-tint-info);
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--pcsc-ink);
 }
 
 .pcsc-actions {
@@ -85,16 +57,6 @@
 
 .pcsc-finding .pcsc-btn {
   margin-left: auto;
-}
-
-.pcsc-passed {
-  display: flex;
-  align-items: center;
-  gap: var(--pcsc-space-sm);
-  padding: 2px var(--pcsc-space-lg);
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--pcsc-ink-muted);
 }
 
 /* Count badge beside a section title: red only when the section has an error. */
@@ -181,8 +143,4 @@
 .pcsc-btn:disabled {
   opacity: 0.55;
   cursor: progress;
-}
-
-.pcsc-push {
-  margin-left: auto;
 }

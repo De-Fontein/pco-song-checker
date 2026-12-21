@@ -41,7 +41,7 @@ const lines = Object.assign(document.createElement("div"), {
 themedRoot(backdrop, backdropCss).append(tints, lines);
 const card = document.createElement("pco-song-checker-card");
 const cardBox = Object.assign(document.createElement("div"), {
-  className: "pcsc-card",
+  className: "pcsc-popover pcsc-card",
 });
 themedRoot(card, cardCss).append(cardBox);
 card.hidden = true;

@@ -308,7 +308,7 @@ function footer(ccliNumber: number | null = null) {
         onclick: () => load(),
       },
       actionIcon("refresh"),
-      el("span", { textContent: msg("checkAgain") }),
+      msg("checkAgain"),
     ),
   );
   if (ccliNumber) {
@@ -451,12 +451,12 @@ async function load() {
   // A recheck of the song on screen keeps its report until the new one is in, so the list doesn't flicker.
   const recheck = state.kind === "loaded" && state.song.id === songId;
   const again = menu.querySelector<HTMLButtonElement>("button.again");
-  // Only the label changes: the button keeps its refresh icon.
   const showChecking = (busy: boolean) => {
     if (again) {
       again.disabled = busy;
-      again.querySelector("span")!.textContent = msg(
-        busy ? "checkLoading" : "checkAgain",
+      again.replaceChildren(
+        actionIcon("refresh"),
+        msg(busy ? "checkLoading" : "checkAgain"),
       );
     }
   };

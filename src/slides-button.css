@@ -3,11 +3,6 @@
   z-index: 1000;
 }
 
-.note {
-  max-height: 70vh;
-  overflow: auto;
-}
-
 .note:empty {
   display: none;
 }
@@ -25,4 +20,34 @@
 .pcsc-list a:focus-visible {
   outline: 2px solid var(--pcsc-focus);
   outline-offset: 2px;
+}
+
+.pcsc-list {
+  margin: 0 var(--pcsc-space-lg);
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pcsc-space-xs);
+}
+
+.pcsc-text {
+  margin: var(--pcsc-space-lg) var(--pcsc-space-lg) 0;
+  color: var(--pcsc-ink-strong);
+  font-weight: 500;
+}
+
+/* A popover with one sentence and nothing else. */
+.pcsc-message {
+  margin: 0 var(--pcsc-space-lg);
+}
+
+.pcsc-hint {
+  margin: var(--pcsc-space-sm) var(--pcsc-space-lg) 0;
+  padding: var(--pcsc-space-sm) var(--pcsc-space-md);
+  border-radius: var(--pcsc-radius-md);
+  background: var(--pcsc-tint-info);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--pcsc-ink);
 }

@@ -57,18 +57,42 @@ const esc = (s: string) =>
     .replaceAll('"', "&quot;");
 
 // Inline styles and tables only: Gmail and Outlook drop most of the rest, CSS variables included. Colours are
-// the extension's light tokens. Not its ui-sans-serif font: email clients only know named fonts.
+// the extension's light tokens, named here for their role in the emails. Not its ui-sans-serif font: email
+// clients only know named fonts.
+const C = {
+  // A grey ground, because Planning Center's white canvas would hide the white cards.
+  ground: light["surface-hover"],
+  card: light.surface,
+  ink: light["ink-strong"],
+  body: light.ink,
+  muted: light["ink-muted"],
+  line: light.hairline,
+  quiet: light["tint-info"],
+  accent: light.accent,
+  link: light["accent-text"],
+  outline: light["border-strong"],
+  // White text on every solid fill: the accent, the must red and the dark date tile.
+  onSolid: light["on-accent"],
+  must: light["status-error"],
+  mustText: light["text-error"],
+  mustTint: light["tint-error"],
+  should: light["status-warning"],
+  shouldText: light["text-warning"],
+  shouldTint: light["tint-warning"],
+  ready: light["status-passed"],
+  readyText: light["text-passed"],
+  readyTint: light["tint-passed"],
+};
 const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 const card = (inner: string, padding = "18px") =>
-  `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${light.surface};border-radius:16px"><tr><td style="padding:${padding}">${inner}</td></tr></table></td></tr>`;
+  `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.card};border-radius:16px"><tr><td style="padding:${padding}">${inner}</td></tr></table></td></tr>`;
 
-// A grey ground, because Planning Center's white canvas would hide the white cards.
 const page = (preheader: string, rows: string) =>
   `<!doctype html><html lang="${esc(t("mailLanguage"))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>` +
-  `<body style="margin:0;background:${light["surface-hover"]};font-family:${FONT};color:${light["ink-strong"]}">` +
+  `<body style="margin:0;background:${C.ground};font-family:${FONT};color:${C.ink}">` +
   `<span style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</span>` +
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${light["surface-hover"]}"><tr><td align="center" style="padding:24px 12px 32px">` +
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.ground}"><tr><td align="center" style="padding:24px 12px 32px">` +
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px">` +
   `<tr><td style="padding:0 4px 16px;font-size:15px;font-weight:700">${esc(t("mailBrand"))}</td></tr>` +
   rows +
@@ -76,11 +100,11 @@ const page = (preheader: string, rows: string) =>
 const dateTile = (date: string, tone: "dark" | "red" | "light") => {
   const d = utc(date);
   const bg = {
-    dark: light["ink-strong"],
-    red: light["status-error"],
-    light: light["tint-info"],
+    dark: C.ink,
+    red: C.must,
+    light: C.quiet,
   }[tone];
-  const fg = tone === "light" ? light["ink-strong"] : light["on-accent"];
+  const fg = tone === "light" ? C.ink : C.onSolid;
   return (
     `<td width="52" style="width:52px;background:${bg};color:${fg};border-radius:12px;text-align:center;padding:8px 0;line-height:1.1">` +
     `<div style="font-size:10px;font-weight:700;letter-spacing:1px">${esc(weekday(date).toUpperCase())}</div>` +
@@ -97,10 +121,10 @@ const bar = (songs: SongCheck[]) =>
   songs
     .map((s) => {
       const color = s.must.length
-        ? light["status-error"]
+        ? C.must
         : s.should.length
-          ? light["status-warning"]
-          : light["status-passed"];
+          ? C.should
+          : C.ready;
       return `<td style="padding-right:4px"><div style="height:8px;border-radius:4px;background:${color}"></div></td>`;
     })
     .join("") +
@@ -108,17 +132,17 @@ const bar = (songs: SongCheck[]) =>
 
 const label = (kind: "must" | "should") =>
   kind === "must"
-    ? `<span style="font-size:11px;font-weight:700;background:${light["status-error"]};color:${light["on-accent"]};padding:3px 7px;border-radius:6px">${esc(t("mailMustLabel"))}</span>`
-    : `<span style="font-size:11px;font-weight:700;background:${light["tint-warning"]};color:${light["text-warning"]};padding:3px 7px;border-radius:6px">${esc(t("mailShouldLabel"))}</span>`;
+    ? `<span style="font-size:11px;font-weight:700;background:${C.must};color:${C.onSolid};padding:3px 7px;border-radius:6px">${esc(t("mailMustLabel"))}</span>`
+    : `<span style="font-size:11px;font-weight:700;background:${C.shouldTint};color:${C.shouldText};padding:3px 7px;border-radius:6px">${esc(t("mailShouldLabel"))}</span>`;
 
-const button = (href: string, text: string, solid?: string) =>
+const button = (href: string, text: string, primary = false) =>
   `<a href="${esc(href)}" style="display:block;text-align:center;padding:12px;border-radius:10px;font-size:15px;font-weight:600;text-decoration:none;` +
-  (solid
-    ? `background:${solid};color:${light["on-accent"]}`
-    : `border:1.5px solid ${light["border-strong"]};color:${light["accent-text"]}`) +
+  (primary
+    ? `background:${C.accent};color:${C.onSolid}`
+    : `border:1.5px solid ${C.outline};color:${C.link}`) +
   `">${esc(text)} &rsaquo;</a>`;
 
-const songCard = (s: SongCheck, solid?: string) => {
+const songCard = (s: SongCheck, primary = false) => {
   const findings = [
     ...s.must.map((t) => [label("must"), t] as const),
     ...s.should.map((t) => [label("should"), t] as const),
@@ -130,14 +154,14 @@ const songCard = (s: SongCheck, solid?: string) => {
     .join("");
   return card(
     `<div style="font-size:17px;font-weight:700">${esc(s.title)}</div>` +
-      `<div style="font-size:13px;color:${light["ink-muted"]}">${esc(s.arrangement)}</div>` +
+      `<div style="font-size:13px;color:${C.muted}">${esc(s.arrangement)}</div>` +
       `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:10px 0 14px">${findings}</table>` +
-      button(s.url, t(solid ? "mailFixNow" : "mailOpenSong"), solid),
+      button(s.url, t(primary ? "mailFixNow" : "mailOpenSong"), primary),
   );
 };
 
 const footnote = (text: string) =>
-  `<tr><td style="padding:4px 6px 0;font-size:12px;line-height:1.5;color:${light["ink-muted"]}">${text}</td></tr>`;
+  `<tr><td style="padding:4px 6px 0;font-size:12px;line-height:1.5;color:${C.muted}">${text}</td></tr>`;
 
 const songText = (s: SongCheck) =>
   [
@@ -167,7 +191,7 @@ export function leaderEmail(plan: PlanCheck, email: Email): Mail {
         card(
           header(plan.date, "light", heading(hi) + lead(body)) +
             `<div style="height:18px"></div>` +
-            button(plan.url, t("mailOpenPlan"), light.accent),
+            button(plan.url, t("mailOpenPlan"), true),
           "20px",
         ) + footnote(esc(t("mailAsk"))),
       ),
@@ -197,7 +221,7 @@ export function leaderEmail(plan: PlanCheck, email: Email): Mail {
     ? fixed
         .map(
           (title) =>
-            `<tr><td style="padding:0 0 16px"><div style="background:${light["tint-passed"]};border-radius:12px;padding:12px 16px;font-size:14px;color:${light["text-passed"]}">&#10003; ${esc(t("mailFixed", title))}</div></td></tr>`,
+            `<tr><td style="padding:0 0 16px"><div style="background:${C.readyTint};border-radius:12px;padding:12px 16px;font-size:14px;color:${C.readyText}">&#10003; ${esc(t("mailFixed", title))}</div></td></tr>`,
         )
         .join("")
     : "";
@@ -212,12 +236,10 @@ export function leaderEmail(plan: PlanCheck, email: Email): Mail {
       card(
         header(plan.date, reminder ? "red" : "dark", intro) +
           bar(plan.songs) +
-          `<div style="font-size:13px;color:${light["ink-muted"]};padding-top:8px">${esc(tn("mailReadyOf", plan.songs.length, ready))}</div>`,
+          `<div style="font-size:13px;color:${C.muted};padding-top:8px">${esc(tn("mailReadyOf", plan.songs.length, ready))}</div>`,
         "20px",
       ) +
-        open
-          .map((s) => songCard(s, reminder ? light.accent : undefined))
-          .join("") +
+        open.map((s) => songCard(s, reminder)).join("") +
         thanks +
         footnote(later),
     ),
@@ -266,25 +288,25 @@ function serviceCard(plan: PlanCheck): string {
   const open = plan.songs.filter(isOpen);
   const clean = plan.songs.filter((s) => !isOpen(s));
   const status = !plan.songs.length
-    ? `<span style="font-size:12px;font-weight:700;color:${light.ink};background:${light["tint-info"]};padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailNoSongs"))}</span>`
+    ? `<span style="font-size:12px;font-weight:700;color:${C.body};background:${C.quiet};padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailNoSongs"))}</span>`
     : open.length
-      ? `<span style="font-size:12px;font-weight:700;color:${light["text-error"]};background:${light["tint-error"]};padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailToFix", open.length))}</span>`
-      : `<span style="font-size:12px;font-weight:700;color:${light["text-passed"]};background:${light["tint-passed"]};padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailReady"))}</span>`;
+      ? `<span style="font-size:12px;font-weight:700;color:${C.mustText};background:${C.mustTint};padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailToFix", open.length))}</span>`
+      : `<span style="font-size:12px;font-weight:700;color:${C.readyText};background:${C.readyTint};padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailReady"))}</span>`;
   const leader = plan.leaders.map((l) => esc(firstName(l.name))).join(", ");
   const rows = open
     .map(
       (s) =>
-        `<tr><td style="border-top:1px solid ${light.hairline};padding:12px 18px"><a href="${esc(s.url)}" style="text-decoration:none;color:${light["ink-strong"]};display:block">` +
-        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:15px;font-weight:600">${esc(s.title)}</div><div style="font-size:13px;color:${light["ink-muted"]}">${esc(s.arrangement)}</div></td>` +
-        `<td align="right" style="white-space:nowrap">${count(s.must.length, light["status-error"], light["on-accent"])}${count(s.should.length, light["tint-warning"], light["text-warning"])}</td></tr></table></a></td></tr>`,
+        `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px"><a href="${esc(s.url)}" style="text-decoration:none;color:${C.ink};display:block">` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:15px;font-weight:600">${esc(s.title)}</div><div style="font-size:13px;color:${C.muted}">${esc(s.arrangement)}</div></td>` +
+        `<td align="right" style="white-space:nowrap">${count(s.must.length, C.must, C.onSolid)}${count(s.should.length, C.shouldTint, C.shouldText)}</td></tr></table></a></td></tr>`,
     )
     .join("");
   const ready = clean.length
-    ? `<tr><td style="border-top:1px solid ${light.hairline};padding:12px 18px;font-size:13px;line-height:1.45;color:${light["ink-muted"]}"><span style="color:${light["text-passed"]};font-weight:600">&#10003; ${esc(t("mailReadyList", clean.length))}</span> ${clean.map((s) => esc(s.title)).join(", ")}</td></tr>`
+    ? `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px;font-size:13px;line-height:1.45;color:${C.muted}"><span style="color:${C.readyText};font-weight:600">&#10003; ${esc(t("mailReadyList", clean.length))}</span> ${clean.map((s) => esc(s.title)).join(", ")}</td></tr>`
     : "";
   const slides = slidesLine(plan);
   const slidesRow = slides
-    ? `<tr><td style="border-top:1px solid ${light.hairline};padding:12px 18px;font-size:13px;line-height:1.45;color:${light["ink-muted"]}">${esc(slides)}</td></tr>`
+    ? `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px;font-size:13px;line-height:1.45;color:${C.muted}">${esc(slides)}</td></tr>`
     : "";
   const note = nextEmail(plan);
   return card(
@@ -292,13 +314,13 @@ function serviceCard(plan: PlanCheck): string {
       `<tr><td style="padding:16px 18px 14px">${header(
         plan.date,
         plan.songs.length ? "dark" : "light",
-        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:16px;font-weight:700"><a href="${esc(plan.url)}" style="color:${light["ink-strong"]};text-decoration:none">${esc(plan.title)}</a></div><div style="font-size:13px;color:${light["ink-muted"]}">${leader ? `${leader} · ` : ""}${esc(t("mailInDays", days(plan.days)))}</div></td><td align="right">${status}</td></tr></table>`,
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:16px;font-weight:700"><a href="${esc(plan.url)}" style="color:${C.ink};text-decoration:none">${esc(plan.title)}</a></div><div style="font-size:13px;color:${C.muted}">${leader ? `${leader} · ` : ""}${esc(t("mailInDays", days(plan.days)))}</div></td><td align="right">${status}</td></tr></table>`,
       )}</td></tr>` +
       rows +
       ready +
       slidesRow +
       (note
-        ? `<tr><td style="padding:10px 18px;background:${light["surface-hover"]};font-size:12px;color:${light["ink-muted"]};border-radius:0 0 16px 16px">${esc(note)}</td></tr>`
+        ? `<tr><td style="padding:10px 18px;background:${C.ground};font-size:12px;color:${C.muted};border-radius:0 0 16px 16px">${esc(note)}</td></tr>`
         : "") +
       `</table>`,
     "0",
@@ -333,8 +355,8 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
   const summary = card(
     `<div style="font-size:40px;font-weight:800;line-height:1">${open.length}</div>` +
       `<div style="font-size:16px;padding:6px 0 14px">${esc(tn("mailSummary", open.length))}</div>` +
-      `<span style="display:inline-block;background:${light["status-error"]};color:${light["on-accent"]};padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600;margin-right:6px">${esc(t("checkMust", must))}</span>` +
-      `<span style="display:inline-block;background:${light["tint-warning"]};color:${light["text-warning"]};padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600">${esc(t("checkShould", should))}</span>`,
+      `<span style="display:inline-block;background:${C.must};color:${C.onSolid};padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600;margin-right:6px">${esc(t("checkMust", must))}</span>` +
+      `<span style="display:inline-block;background:${C.shouldTint};color:${C.shouldText};padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600">${esc(t("checkShould", should))}</span>`,
     "20px",
   );
   const text = plans
