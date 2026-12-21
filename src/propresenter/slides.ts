@@ -3,6 +3,7 @@ import { defaults } from "../rules/settings.ts";
 import type { Arrangement, Song } from "../rules/types.ts";
 import { decode, encode, type Message } from "./proto.ts";
 import { schema, template } from "./template.ts";
+import { utf8Bytes } from "./utf8.ts";
 
 // A ProPresenter presentation (.pro) made from an arrangement, to attach to it in PCO. ProPresenter downloads it
 // into the service with the plan, links it to the song and makes the arrangement from PCO's sequence.
@@ -23,7 +24,7 @@ const generation = 1;
 
 // Four 32-bit FNV-1a hashes with different seeds: stable everywhere, without crypto APIs Apps Script lacks.
 function hash128(text: string): string {
-  const bytes = new TextEncoder().encode(text);
+  const bytes = utf8Bytes(text);
   return [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b]
     .map((seed) => {
       let h = seed >>> 0;

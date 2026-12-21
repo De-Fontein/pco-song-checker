@@ -137,3 +137,29 @@ test("must and should titles from a song's check", () => {
     },
   );
 });
+
+test("the ProPresenter slides stay out of the email, since one button generates them for the whole plan", () => {
+  const summary: Summary = {
+    song: [],
+    arrangements: [
+      {
+        id: "50",
+        name: "CityAlight",
+        findings: [
+          { rule: "ruleSlidesMissing", status: "warning" },
+          { rule: "ruleSlidesOutdated", status: "warning" },
+          { rule: "ruleMedia", status: "warning" },
+        ],
+      },
+    ],
+    errors: 0,
+    warnings: 3,
+  };
+  assert.deepEqual(
+    findingTitles(summary, (rule) => rule),
+    {
+      must: [],
+      should: ["ruleMedia"],
+    },
+  );
+});

@@ -1,4 +1,5 @@
 import { fingerprintIn } from "./propresenter/slides.ts";
+import { utf8Text } from "./propresenter/utf8.ts";
 import { bilingualFileOf } from "./rules/bilingual.ts";
 import { sungText } from "./rules/chart.ts";
 import { defaults } from "./rules/settings.ts";
@@ -86,7 +87,7 @@ async function loadBilingual(
     return null;
   }
   const bytes = await read(file.id);
-  return { filename, text: bytes && new TextDecoder().decode(bytes) };
+  return { filename, text: bytes && utf8Text(bytes) };
 }
 
 const isSlidesFile = (f: Resource<AttachmentAttributes>) =>

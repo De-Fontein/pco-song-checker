@@ -1,3 +1,5 @@
+import { utf8Bytes, utf8Text } from "./utf8.ts";
+
 // The protobuf wire format, only as far as ProPresenter's .pro files need it. No browser APIs, so Apps Script can use it.
 
 export type Kind =
@@ -34,8 +36,6 @@ function fixed(bytes: number, write: (view: DataView) => void, out: number[]) {
   out.push(...new Uint8Array(view.buffer));
 }
 
-const utf8 = new TextEncoder();
-
 function field(f: Field, value: Value, schema: Schema, out: number[]): void {
   const [num, kind, type] = f;
   varint(num * 8 + wireOf[kind], out);
@@ -51,7 +51,7 @@ function field(f: Field, value: Value, schema: Schema, out: number[]): void {
   }
   const body =
     kind === "string"
-      ? [...utf8.encode(value as string)]
+      ? utf8Bytes(value as string)
       : kind === "bytes"
         ? Array.from({ length: (value as string).length }, (_, i) =>
             (value as string).charCodeAt(i),
@@ -135,7 +135,7 @@ export function decode(
         kind === "message"
           ? decode(body, known![1][2], schema)
           : kind === "string"
-            ? new TextDecoder().decode(body)
+            ? utf8Text(body)
             : String.fromCharCode(...body);
     } else {
       throw new Error(`Unsupported wire type ${wire}`);
