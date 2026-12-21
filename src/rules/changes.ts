@@ -1,8 +1,8 @@
-import { slidesOf } from "../propresenter/slides.ts";
 import { headerOf, keyOf, linesOf, type Header } from "./chart.ts";
 import { checkSong, type Report } from "./check.ts";
 import { fixes, fixHeaders, type Fix } from "./fixes.ts";
 import { defaults, type Settings } from "./settings.ts";
+import { slidesState } from "./slides.ts";
 import type { Arrangement, Finding, Song } from "./types.ts";
 
 // What one fix writes through the PCO API. The background turns it into the request, so only these fields can change.
@@ -130,10 +130,15 @@ const chartChange =
     };
   };
 
-const slidesChange: ApiFix = ({ song, arrangement }) =>
-  arrangement && slidesOf(song, arrangement)
+const slidesChange: ApiFix = ({ song, arrangement }) => {
+  if (!arrangement) {
+    return null;
+  }
+  const state = slidesState(song, arrangement);
+  return state === "missing" || state === "outdated"
     ? { kind: "slides", arrangementId: arrangement.id }
     : null;
+};
 
 // Every rule with an API fix, and how it is fixed. The panel only offers a fix for these.
 export const apiFixes: Record<string, ApiFix> = {

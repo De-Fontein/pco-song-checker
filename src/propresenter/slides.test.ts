@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decode, type Message } from "./proto.ts";
+import { decode, valueAt, type Message } from "./proto.ts";
 import {
   fingerprintIn,
   fingerprintOf,
@@ -40,6 +40,8 @@ Tweede couplet
 `,
 };
 
+type DecodedCue = Message & { uuid: { string: string } };
+// The shape of what the tests read; decode itself can only promise a Message.
 type Decoded = {
   name: string;
   uuid: { string: string };
@@ -53,40 +55,51 @@ type Decoded = {
     group: { uuid: { string: string }; name: string };
     cue_identifiers: { string: string }[];
   }[];
-  cues: Message[];
+  cues: DecodedCue[];
   ccli: Message;
 };
 
 const decoded = (s: SlidesSong, a: SlidesArrangement) =>
   decode(slidesOf(s, a)!.bytes, "Presentation", schema) as unknown as Decoded;
 
+const textOf = (cue: Message, ...path: (string | number)[]) => {
+  const value = valueAt(cue, ...path);
+  assert.ok(typeof value === "string");
+  return value;
+};
+
 // The RTF of a cue, from the end of ProPresenter's fixed header.
 const rtfOf = (cue: Message) => {
-  const text = (
-    (
-      (
-        ((cue.actions as Message[])[0]!.slide as Message)
-          .presentation as Message
-      ).base_slide as Message
-    ).elements as Message[]
-  )[0]!.element as Message;
+  const element = [
+    "actions",
+    0,
+    "slide",
+    "presentation",
+    "base_slide",
+    "elements",
+    0,
+    "element",
+    "text",
+  ];
+  const end = valueAt(
+    cue,
+    ...element,
+    "attributes",
+    "custom_attributes",
+    0,
+    "range",
+    "end",
+  );
   return {
-    body: ((text.text as Message).rtf_data as string).split(
-      "\\CocoaLigature0 ",
-    )[1],
-    end: (
-      (
-        ((text.text as Message).attributes as Message)
-          .custom_attributes as Message[]
-      )[0]!.range as Message
-    ).end,
+    body: textOf(cue, ...element, "rtf_data").split("\\CocoaLigature0 ")[1],
+    end,
   };
 };
 
 const slidesOfGroup = (p: Decoded, name: string) => {
   const group = p.cue_groups.find((g) => g.group.name === name)!;
   return group.cue_identifiers.map((id) =>
-    p.cues.find((c) => (c.uuid as Message).string === id.string)!,
+    p.cues.find((c) => c.uuid.string === id.string)!,
   );
 };
 
@@ -207,4 +220,14 @@ test("the file is named after the song, as ProPresenter names the presentation a
     slidesFilename('Wie is Hij? "Jezus": A/B'),
     "Wie is Hij- -Jezus-- A-B.pro",
   );
+});
+
+test("repeated blank lines don't make empty slides", () => {
+  const spaced = {
+    ...arrangement,
+    sequence: ["Verse 1"],
+    lyrics: "VERSE 1\n\n\nA\n\n\n\nB\n",
+  };
+  const group = decoded(song, spaced).cue_groups[0]!;
+  assert.equal(group.cue_identifiers.length, 2);
 });

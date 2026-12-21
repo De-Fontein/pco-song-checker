@@ -11,6 +11,28 @@ export type Schema = Record<string, Record<string, Field>>;
 export type Message = { [field: string]: Value };
 export type Value = number | boolean | string | Message | Value[];
 
+// The value under a path of field names and list positions in a decoded message; undefined when the path leads nowhere.
+export function valueAt(
+  message: Message,
+  ...path: (string | number)[]
+): Value | undefined {
+  let value: Value | undefined = message;
+  for (const step of path) {
+    if (Array.isArray(value) && typeof step === "number") {
+      value = value[step];
+    } else if (
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      typeof step === "string"
+    ) {
+      value = value[step];
+    } else {
+      return undefined;
+    }
+  }
+  return value;
+}
+
 const wireOf: Record<Kind, number> = {
   varint: 0,
   bool: 0,

@@ -1,8 +1,23 @@
-import { blank, isHeaded, keyOf, linesOf, sectionsOf } from "../rules/chart.ts";
+import {
+  blank,
+  blocksOf,
+  isHeaded,
+  keyOf,
+  linesOf,
+  sectionsOf,
+} from "../rules/chart.ts";
 import { defaults } from "../rules/settings.ts";
 import type { Arrangement, Song } from "../rules/types.ts";
-import { decode, encode, type Message } from "./proto.ts";
-import { schema, template } from "./template.ts";
+import { decode, encode, valueAt, type Message } from "./proto.ts";
+import {
+  applicationInfo,
+  chordChart,
+  cueOf,
+  groupColours,
+  rtfHead,
+  schema,
+  timeline,
+} from "./template.ts";
 import { utf8Bytes } from "./utf8.ts";
 
 // A ProPresenter presentation (.pro) made from an arrangement, to attach to it in PCO. ProPresenter downloads it
@@ -64,9 +79,12 @@ export const fingerprintOf = (
 // The fingerprint of an attached .pro file; null when it isn't one.
 export function fingerprintIn(bytes: Uint8Array): string | null {
   try {
-    const uuid = decode(bytes, "Presentation", schema).uuid as
-      Message | undefined;
-    return typeof uuid?.string === "string" ? uuid.string : null;
+    const uuid = valueAt(
+      decode(bytes, "Presentation", schema),
+      "uuid",
+      "string",
+    );
+    return typeof uuid === "string" ? uuid : null;
   } catch {
     return null;
   }
@@ -97,7 +115,7 @@ function rtfLine(line: string): string {
 }
 
 const rtfOf = (lines: string[]) =>
-  `${template.rtfHead}${lines.map(rtfLine).join("\\\n")}}`;
+  `${rtfHead}${lines.map(rtfLine).join("\\\n")}}`;
 
 type Group = { name: string; slides: string[][] };
 
@@ -112,44 +130,32 @@ export function groupsOf(arrangement: SlidesArrangement): Group[] | null {
   // The group gets the sequence's spelling ("Pre-Chorus"), so ProPresenter matches PCO's sequence to it.
   const spelling = new Map(arrangement.sequence.map((s) => [keyOf(s), s]));
   return sections.filter(isHeaded).map((s) => {
-    const slides: string[][] = [[]];
-    for (const line of s.lines) {
-      if (blank(line.text)) {
-        if (slides.at(-1)!.length) {
-          slides.push([]);
-        }
-      } else {
-        slides.at(-1)!.push(line.text.trimEnd());
-      }
-    }
-    const filled = slides.filter((lines) => lines.length);
+    const slides = blocksOf(s.lines).map((block) =>
+      block.map((line) => line.text.trimEnd()),
+    );
     const fallback = s.header.text
       .toLowerCase()
       .replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase());
     return {
       name: spelling.get(keyOf(s.header.text)) ?? fallback,
-      slides: filled.length ? filled : [["\u200E"]],
+      slides: slides.length ? slides : [["\u200E"]],
     };
   });
 }
 
-function slide(id: string, lines: string[]): Message {
-  const cue = structuredClone(template.cue) as unknown as Message;
-  const action = (cue.actions as Message[])[0]!;
-  const base = ((action.slide as Message).presentation as Message)
-    .base_slide as Message;
-  const element = (base.elements as Message[])[0]!.element as Message;
-  const text = element.text as Message;
-  const attribute = (
-    (text.attributes as Message).custom_attributes as Message[]
-  )[0]!;
-  cue.uuid = { string: uuidOf(`${id}:cue`) };
-  action.uuid = { string: uuidOf(`${id}:action`) };
-  base.uuid = { string: uuidOf(`${id}:slide`) };
-  element.uuid = { string: uuidOf(`${id}:element`) };
-  text.rtf_data = rtfOf(lines);
-  attribute.range = { end: lines.join("\n").length };
-  return cue;
+const cueUuid = (slideId: string) => uuidOf(`${slideId}:cue`);
+
+function slide(slideId: string, lines: string[]): Message {
+  return cueOf(
+    {
+      cue: cueUuid(slideId),
+      action: uuidOf(`${slideId}:action`),
+      slide: uuidOf(`${slideId}:slide`),
+      element: uuidOf(`${slideId}:element`),
+    },
+    rtfOf(lines),
+    lines.join("\n").length,
+  );
 }
 
 const copyrightYear = (copyright: string | null) =>
@@ -179,12 +185,11 @@ export function slidesOf(
   const cues: Message[] = [];
   const cueGroups = groups.map((group, g) => {
     const cueIds = group.slides.map((lines, s) => {
-      const cue = slide(`${id}:${g}:${s}`, lines);
-      cues.push(cue);
-      return cue.uuid as Message;
+      const slideId = `${id}:${g}:${s}`;
+      cues.push(slide(slideId, lines));
+      return { string: cueUuid(slideId) };
     });
-    const colours: Record<string, Message> = template.groupColours;
-    const colour = colours[group.name];
+    const colour = groupColours[group.name];
     return {
       group: {
         uuid: { string: uuidOf(`${id}:group:${g}`) },
@@ -201,11 +206,11 @@ export function slidesOf(
   const order = arrangement.sequence.flatMap((s) => byKey.get(keyOf(s)) ?? []);
   const arrangementId = { string: uuidOf(`${id}:arrangement`) };
   const presentation: Message = {
-    application_info: template.applicationInfo,
+    application_info: applicationInfo,
     uuid: { string: id },
     name: song.title,
     background: {},
-    chord_chart: template.chordChart,
+    chord_chart: chordChart,
     ...(order.length
       ? {
           selected_arrangement: arrangementId,
@@ -221,7 +226,7 @@ export function slidesOf(
     cue_groups: cueGroups,
     cues,
     ccli: ccliOf(song),
-    timeline: template.timeline,
+    timeline: timeline,
   };
   return {
     filename: slidesFilename(song.title),
