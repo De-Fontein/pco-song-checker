@@ -5,6 +5,7 @@ import {
   plannedSongs,
   type PlannedSong,
   ourSlidesFileIds,
+  rememberFingerprint,
   tagsWithControle,
   type Detect,
   type Doc,
@@ -367,7 +368,7 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
     await getAll(get, `${attachments}?per_page=100`),
   );
   const fileId = await upload(slides);
-  await call("POST", attachments, {
+  const answer = await call("POST", attachments, {
     data: {
       type: "Attachment",
       attributes: {
@@ -376,6 +377,8 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
       },
     },
   });
+  const attached = (await answer.json()) as { data: { id: string } };
+  rememberFingerprint(attached.data.id, slides.id);
   let removed = 0;
   for (const id of old) {
     try {

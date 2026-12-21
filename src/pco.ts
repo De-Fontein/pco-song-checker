@@ -123,6 +123,13 @@ const isSlidesFile = (f: Resource<AttachmentAttributes>) =>
 // A file never changes under its attachment id (a new upload gets a new one), so each is downloaded once.
 const fingerprints = new Map<string, string | null>();
 
+// For a file the extension just attached: PCO only lets it be downloaded a few seconds later, and the song is
+// loaded again right away.
+export const rememberFingerprint = (
+  attachmentId: string,
+  fingerprint: string,
+) => fingerprints.set(attachmentId, fingerprint);
+
 // The fingerprint in an attached .pro file; undefined when it couldn't be downloaded.
 async function fingerprintOfFile(
   read: Read,

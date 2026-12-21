@@ -49,9 +49,10 @@ function savePatch(path: string, attributes: Record<string, unknown>) {
   Object.assign(target.attributes, attributes);
 }
 type Entry = { id: string; type: string; attributes: Record<string, unknown> };
-// Attaching a file adds it to the arrangement's attachments, with the bytes that were uploaded; deleting removes it.
+// Attaching a file adds it to the arrangement's attachments; deleting removes it. As in PCO, a file just attached
+// can't be downloaded yet: PCO needs a few seconds before its open call answers.
 let attached = 0;
-function attach(path: string, attributes: Record<string, unknown>) {
+function attach(path: string, attributes: Record<string, unknown>): string {
   const id = `attached${++attached}`;
   const list = docs[`${path}?per_page=100`]!.data as unknown[];
   list.push({
@@ -64,7 +65,7 @@ function attach(path: string, attributes: Record<string, unknown>) {
       created_at: new Date(Date.now() + attached * 1000).toISOString(),
     },
   });
-  files[id] = uploads[attributes.file_upload_identifier as string]!;
+  return id;
 }
 function detach(path: string) {
   const slash = path.lastIndexOf("/");
@@ -158,7 +159,11 @@ Object.assign(globalThis, {
           if (attachFails) {
             return new Response("", { status: 500 });
           }
-          attach(path, body.data.attributes);
+          const id = attach(path, body.data.attributes);
+          return Response.json(
+            { data: { id, type: "Attachment" } },
+            { status: 201 },
+          );
         }
         if (method === "DELETE") {
           detach(path);
