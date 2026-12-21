@@ -1,13 +1,8 @@
 import {
-  exportSongs,
-  type Exported,
-  type ExportSong,
-  type Platform,
-} from "./export.ts";
-import {
   groupIdOf,
   loadSong,
-  planForExport,
+  plannedSongs,
+  slidesFileIds,
   tagsWithControle,
   type Detect,
   type Doc,
@@ -21,14 +16,19 @@ import {
   type Change,
   type Fixable,
 } from "./rules/changes.ts";
+import { slidesOf, type Slides } from "./propresenter/slides.ts";
+import { checkSong, summarize } from "./rules/check.ts";
 import { defaults } from "./rules/settings.ts";
-import type { Song } from "./rules/types.ts";
+import { slidesState } from "./rules/slides.ts";
+import type { Arrangement, Song } from "./rules/types.ts";
 import { challengeFor, randomString } from "./pkce.ts";
 
 // A public OAuth app: PCO requires PKCE and issues no secret for it, so the client ID is not a secret.
 const CLIENT_ID =
   "c44b95ba3de3897cae89d06ac859f8ea12d2c1f3b090bb81cac8f2884907e1b4";
 const PCO = "https://api.planningcenteronline.com";
+// Files are uploaded here first; the attachment then points at the upload by its id.
+const PCO_UPLOAD = "https://upload.planningcenteronline.com/v2/files";
 
 type Tokens = { access: string; refresh: string; expiresAt: number };
 export type Request =
@@ -44,8 +44,15 @@ export type Request =
       arrangementId: string;
       oldChart: string;
     }
-  | { type: "exportPlan"; planId: string }
-  | { type: "exportArrangement"; songId: string; arrangementId: string };
+  // withErrors: what to do with songs that have errors, once the user has been asked.
+  | { type: "planSlides"; planId: string; withErrors?: WithErrors }
+  | {
+      type: "arrangementSlides";
+      songId: string;
+      arrangementId: string;
+      withErrors?: WithErrors;
+    };
+type WithErrors = "all" | "skip";
 export type Reply =
   // fixable: the findings with a Fix button (none without edit rights); saved: this request wrote a fix.
   | {
@@ -57,8 +64,17 @@ export type Reply =
     }
   | { kind: "signedOut" }
   | { kind: "signedIn" }
-  // The files for the page to save, and the songs the note after the export names.
-  | ({ kind: "exported" } & Exported)
+  | { kind: "notEditor" }
+  // Nothing is written yet: songs that need slides and have errors, for the page to ask about.
+  | { kind: "songErrors"; titles: string[] }
+  // Song titles, for the note after generating.
+  | {
+      kind: "slidesGenerated";
+      generated: string[];
+      upToDate: string[];
+      skipped: string[];
+      noSlides: string[];
+    }
   | { kind: "failed"; error: string };
 
 class SignedOut extends Error {}
@@ -185,28 +201,31 @@ async function forgetTokens(): Promise<void> {
 }
 
 // PCO allows 100 calls per 20 seconds, and a fix loads the song twice, so quick clicks can hit the limit.
-// PCO says how long to wait; a retry is safe for writes too, since they set values rather than add them.
-async function fetchPatiently(
-  method: string,
-  path: string,
-  body?: unknown,
+// PCO says how long to wait; a retry is safe for writes too, since they set values rather than add them,
+// and a request answered with 429 was not carried out.
+async function patiently(
+  label: string,
+  send: (token: string) => Promise<Response>,
 ): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
-    const r = await fetch(`${PCO}/services/v2${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${await accessToken()}`,
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    const r = await send(await accessToken());
     if (r.status !== 429 || attempt > 5) {
       return r;
     }
     const wait = Number(r.headers.get("Retry-After") ?? "20");
-    console.info(`PCO rate limit, waiting ${wait}s (${method} ${path})`);
+    console.info(`PCO rate limit, waiting ${wait}s (${label})`);
     await new Promise((done) => setTimeout(done, wait * 1000));
   }
+}
+
+async function checked(r: Response, label: string): Promise<Response> {
+  if (r.status === 401) {
+    return signOut("API refused the access token; signing out");
+  }
+  if (!r.ok) {
+    throw new Error(`PCO API ${label}: HTTP ${r.status}`);
+  }
+  return r;
 }
 
 async function call(
@@ -214,16 +233,17 @@ async function call(
   path: string,
   body?: unknown,
 ): Promise<Response> {
-  const r = await fetchPatiently(method, path, body);
-  if (r.status === 401) {
-    return signOut("API refused the access token; signing out");
-  }
-  if (!r.ok) {
-    throw new Error(
-      `PCO API ${method} ${path.split("?")[0]}: HTTP ${r.status}`,
-    );
-  }
-  return r;
+  const r = await patiently(`${method} ${path}`, (token) =>
+    fetch(`${PCO}/services/v2${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+  );
+  return checked(r, `${method} ${path.split("?")[0]}`);
 }
 
 const get = async (path: string): Promise<Doc> =>
@@ -256,6 +276,10 @@ async function write(song: Song, change: Change): Promise<void> {
     return;
   }
   const path = `${songPath}/arrangements/${change.arrangementId}`;
+  if (change.kind === "slides") {
+    await replaceSlides(song, change.arrangementId);
+    return;
+  }
   if (change.kind === "arrangement") {
     await call("PATCH", path, {
       data: {
@@ -292,6 +316,57 @@ async function write(song: Song, change: Change): Promise<void> {
   });
 }
 
+// The upload host answers the browser's CORS preflight for extension origins and allows the Authorization header,
+// so, like the API host's S3 links, it needs no host permission. The answer is a File, or a list of them.
+async function upload(slides: Slides): Promise<string> {
+  const form = new FormData();
+  // The copy makes the bytes a plain ArrayBuffer view, which is what Blob accepts.
+  const bytes = new Uint8Array(slides.bytes);
+  form.append("file", new Blob([bytes]), slides.filename);
+  const r = await patiently("upload", (token) =>
+    fetch(PCO_UPLOAD, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    }),
+  );
+  const answer = (await (await checked(r, "POST upload")).json()) as {
+    data: { id: string } | { id: string }[];
+  };
+  const file = Array.isArray(answer.data) ? answer.data[0] : answer.data;
+  if (!file?.id) {
+    throw new Error("PCO upload gave no file id");
+  }
+  return file.id;
+}
+
+// The old files go only after the new one is attached, so the arrangement is never without slides.
+async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
+  const arrangement = song.arrangements.find((a) => a.id === arrangementId)!;
+  const slides = slidesOf(song, arrangement);
+  if (!slides) {
+    throw new Error(`arrangement ${arrangementId} has no slides to make`);
+  }
+  const attachments = `/songs/${song.id}/arrangements/${arrangementId}/attachments`;
+  const old = slidesFileIds(await get(`${attachments}?per_page=100`));
+  const fileId = await upload(slides);
+  await call("POST", attachments, {
+    data: {
+      type: "Attachment",
+      attributes: {
+        file_upload_identifier: fileId,
+        filename: slides.filename,
+      },
+    },
+  });
+  for (const id of old) {
+    await call("DELETE", `${attachments}/${id}`);
+  }
+  console.info(
+    `slides for arrangement ${arrangementId}: attached, ${old.length} old removed`,
+  );
+}
+
 // Detected from the saved lyrics: the language rarely changes while someone edits.
 const detect: Detect = (text) =>
   text
@@ -312,7 +387,7 @@ const read: Read = async (attachmentId) => {
     if (!file.ok) {
       throw new Error(`HTTP ${file.status}`);
     }
-    return await file.text();
+    return new Uint8Array(await file.arrayBuffer());
   } catch (e) {
     if (e instanceof SignedOut) {
       throw e;
@@ -393,44 +468,104 @@ function renameSequence(
   });
 }
 
-// The file names follow the computer that saves them, which at De Fontein is the ProPresenter computer.
-async function platform(): Promise<Platform> {
-  const { os } = await chrome.runtime.getPlatformInfo();
-  return os === "win" || os === "mac" ? os : "other";
-}
+// Slides made from a song with errors would show what the checker calls wrong, so those songs are asked about.
+const hasErrors = (song: Song, arrangement: Arrangement) =>
+  summarize(checkSong(song), arrangement.id).errors > 0;
 
-async function exported(label: string, songs: ExportSong[]): Promise<Reply> {
-  const result = exportSongs(songs, await platform());
-  console.info(
-    `${label}: ${result.files.length} files, ${result.noLyrics.length} without lyrics, ` +
-      `${result.noBilingual.length} without EN-NL, ${result.renamed.length} renamed`,
-  );
-  return { kind: "exported", ...result };
-}
+type PlannedSlides = { song: Song; arrangement: Arrangement };
 
-async function exportPlan(planId: string): Promise<Reply> {
-  if (!/^\d+$/.test(planId)) {
-    throw new Error(`export refused: plan ${planId}`);
-  }
-  return exported(`plan ${planId}`, await planForExport(get, read, planId));
-}
-
-// The same load as the checker's, limited to this arrangement.
-async function exportArrangement(
+async function loadPlanned(
   songId: string,
   arrangementId: string,
-): Promise<Reply> {
-  if (!/^\d+$/.test(songId)) {
-    throw new Error(`export refused: song ${songId}`);
-  }
+): Promise<PlannedSlides> {
   const song = await loadSong(get, detect, read, songId, arrangementId);
   const arrangement = song.arrangements[0];
   if (!arrangement) {
-    throw new Error(`export refused: arrangement not in song ${songId}`);
+    throw new Error(`slides refused: arrangement not in song ${songId}`);
   }
-  return exported(`arrangement ${arrangementId}`, [
-    { ...arrangement, title: song.title },
-  ]);
+  return { song, arrangement };
+}
+
+async function generateSlides(
+  label: string,
+  planned: { songId: string; arrangementId: string }[],
+  withErrors: WithErrors | undefined,
+): Promise<Reply> {
+  if (
+    withErrors !== undefined &&
+    withErrors !== "all" &&
+    withErrors !== "skip"
+  ) {
+    throw new Error(`slides refused: withErrors ${String(withErrors)}`);
+  }
+  if (!(await canEdit())) {
+    console.info(`${label}: slides refused, the user can't edit songs`);
+    return { kind: "notEditor" };
+  }
+  const upToDate: string[] = [];
+  const noSlides: string[] = [];
+  const needed: PlannedSlides[] = [];
+  // One song at a time keeps the calls within PCO's rate limit.
+  for (const { songId, arrangementId } of planned) {
+    const item = await loadPlanned(songId, arrangementId);
+    const state = slidesState(item.song, item.arrangement);
+    if (state === "impossible") {
+      noSlides.push(item.song.title);
+    } else if (state === "current") {
+      upToDate.push(item.song.title);
+    } else {
+      needed.push(item);
+    }
+  }
+  const wrong = needed.filter((n) => hasErrors(n.song, n.arrangement));
+  if (wrong.length && withErrors === undefined) {
+    console.info(`${label}: ${wrong.length} songs with errors, asking`);
+    return { kind: "songErrors", titles: wrong.map((n) => n.song.title) };
+  }
+  const skipped = withErrors === "skip" ? wrong : [];
+  const generate = needed.filter((n) => !skipped.includes(n));
+  for (const { song, arrangement } of generate) {
+    await oneAtATime(() =>
+      write(song, { kind: "slides", arrangementId: arrangement.id }),
+    );
+  }
+  console.info(
+    `${label}: ${generate.length} generated, ${upToDate.length} up to date, ` +
+      `${skipped.length} skipped, ${noSlides.length} without slides`,
+  );
+  return {
+    kind: "slidesGenerated",
+    generated: generate.map((n) => n.song.title),
+    upToDate,
+    skipped: skipped.map((n) => n.song.title),
+    noSlides,
+  };
+}
+
+const isId = (id: string) => /^\d+$/.test(id);
+
+function planSlides(req: Extract<Request, { type: "planSlides" }>) {
+  if (!isId(req.planId)) {
+    throw new Error(`slides refused: plan ${req.planId}`);
+  }
+  return plannedSongs(get, req.planId).then((planned) =>
+    generateSlides(`plan ${req.planId}`, planned, req.withErrors),
+  );
+}
+
+function arrangementSlides(
+  req: Extract<Request, { type: "arrangementSlides" }>,
+) {
+  if (!isId(req.songId) || !isId(req.arrangementId)) {
+    throw new Error(
+      `slides refused: song ${req.songId}, arrangement ${req.arrangementId}`,
+    );
+  }
+  return generateSlides(
+    `arrangement ${req.arrangementId}`,
+    [{ songId: req.songId, arrangementId: req.arrangementId }],
+    req.withErrors,
+  );
 }
 
 // One write at a time: two quick clicks would both read the same chart, and the second save would undo the first fix.
@@ -455,11 +590,11 @@ async function handle(req: Request): Promise<Reply> {
     if (req.type === "renameSequence") {
       return await oneAtATime(() => renameSequence(req));
     }
-    if (req.type === "exportPlan") {
-      return await exportPlan(req.planId);
+    if (req.type === "planSlides") {
+      return await planSlides(req);
     }
-    if (req.type === "exportArrangement") {
-      return await exportArrangement(req.songId, req.arrangementId);
+    if (req.type === "arrangementSlides") {
+      return await arrangementSlides(req);
     }
     return loaded(await loadSong(get, detect, read, req.songId));
   } catch (e) {

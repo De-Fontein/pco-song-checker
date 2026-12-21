@@ -262,6 +262,24 @@
   "ruleBilingualUnreadTitle": {
     "message": "EN-NL.txt not checked"
   },
+  "ruleSlides": {
+    "message": "The ProPresenter slides are up to date."
+  },
+  "ruleSlidesTitle": {
+    "message": "ProPresenter slides"
+  },
+  "ruleSlidesMissing": {
+    "message": "The ProPresenter slides are missing."
+  },
+  "ruleSlidesMissingTitle": {
+    "message": "ProPresenter slides missing"
+  },
+  "ruleSlidesOutdated": {
+    "message": "The ProPresenter slides are out of date."
+  },
+  "ruleSlidesOutdatedTitle": {
+    "message": "ProPresenter slides out of date"
+  },
   "ruleLyricsNotEmpty": {
     "message": "The lyrics are not empty."
   },
@@ -848,56 +866,79 @@
   "mailNoArrangement": {
     "message": "No arrangement chosen"
   },
-  "exportButton": {
-    "message": "ProPresenter Export"
+  "slidesButton": {
+    "message": "Generate ProPresenter Slides"
   },
-  "exportArrangement": {
-    "message": "Download for ProPresenter"
+  "slidesBusy": {
+    "message": "Generating…"
   },
-  "exporting": {
-    "message": "Exporting…"
-  },
-  "exportSaved": {
-    "message": "Files saved: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "exportNoLyrics": {
-    "message": "Not saved, no lyrics: $SONGS$",
+  "slidesErrorsQuestion": {
+    "message": "These songs have errors: $SONGS$. Generate their slides anyway?",
     "placeholders": {
       "songs": {
         "content": "$1"
       }
     }
   },
-  "exportNoBilingual": {
-    "message": "Lyrics only, because EN-NL.txt couldn't be read: $SONGS$",
+  "slidesAll": {
+    "message": "Generate all"
+  },
+  "slidesSkip": {
+    "message": "Skip these"
+  },
+  "slidesCancel": {
+    "message": "Cancel"
+  },
+  "slidesGenerated": {
+    "message": "Generated ProPresenter slides for: $SONGS$.",
     "placeholders": {
       "songs": {
         "content": "$1"
       }
     }
   },
-  "exportRenamed": {
-    "message": "Link by hand in ProPresenter, because the file name had to change: $SONGS$",
+  "slidesRefreshHint": {
+    "message": "ProPresenter shows them after its next plan update. To see them now, click the refresh icon in the playlist."
+  },
+  "slidesUpToDate": {
+    "message": "Already up to date: $SONGS$",
     "placeholders": {
       "songs": {
         "content": "$1"
       }
     }
   },
-  "exportFailed": {
-    "message": "Export failed: $ERROR$",
+  "slidesSkipped": {
+    "message": "Skipped because of errors: $SONGS$",
+    "placeholders": {
+      "songs": {
+        "content": "$1"
+      }
+    }
+  },
+  "slidesNoSlides": {
+    "message": "No slides, because the lyrics have no headers or have lines before the first header: $SONGS$",
+    "placeholders": {
+      "songs": {
+        "content": "$1"
+      }
+    }
+  },
+  "slidesAllUpToDate": {
+    "message": "All ProPresenter slides are up to date."
+  },
+  "slidesNotEditor": {
+    "message": "Only song Editors and Administrators can generate ProPresenter slides."
+  },
+  "slidesSignIn": {
+    "message": "Sign in to generate ProPresenter slides"
+  },
+  "slidesFailed": {
+    "message": "Generating ProPresenter slides failed: $ERROR$",
     "placeholders": {
       "error": {
         "content": "$1"
       }
     }
-  },
-  "exportSignIn": {
-    "message": "Sign in to export"
   }
 }

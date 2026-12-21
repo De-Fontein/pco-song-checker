@@ -50,6 +50,7 @@ test("Amazing Grace as it is in PCS", () => {
     ruleBilingualFile: "pass",
     ruleBilingualName: "warning",
     ruleBilingualUnread: "info",
+    ruleSlidesMissing: "warning",
     ruleControleDone: "pass",
   });
 });
@@ -126,12 +127,12 @@ test("summary counts the song plus the arrangement on screen", () => {
   const all = summarize(report);
   assert.deepEqual(
     [all.errors, all.warnings, all.arrangements.length],
-    [2, 5, 1],
+    [2, 6, 1],
   );
   const one = summarize(report, amazingGrace.arrangements[0]!.id);
   assert.deepEqual(
     [one.errors, one.warnings, one.arrangements.length],
-    [2, 5, 1],
+    [2, 6, 1],
   );
   const other = summarize(report, "archived-or-unknown");
   assert.deepEqual(

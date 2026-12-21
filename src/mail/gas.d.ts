@@ -10,6 +10,7 @@ declare const UrlFetchApp: {
   ): {
     getResponseCode(): number;
     getContentText(charset?: string): string;
+    getContent(): number[];
     getHeaders(): Record<string, string>;
   };
 };

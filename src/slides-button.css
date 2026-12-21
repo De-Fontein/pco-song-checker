@@ -21,3 +21,13 @@
 .note p {
   margin: 4px 0;
 }
+
+.note:empty {
+  display: none;
+}
+
+.choice {
+  display: flex;
+  gap: 12px;
+  margin: 8px 0 4px;
+}

@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupIdOf, loadSong, planForExport, tagsWithControle } from "./pco.ts";
+import { groupIdOf, loadSong, plannedSongs, tagsWithControle } from "./pco.ts";
 import type { Doc } from "./pco.ts";
+import { slidesOf } from "./propresenter/slides.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
 import { fakeApi, groups, tag } from "./fake-pco.ts";
 
 // The fixture keeps no text for its EN-NL file.
-const unread = async (): Promise<string | null> => null;
+const unread = async (): Promise<Uint8Array | null> => null;
 
 test("loads a song with its tags, arrangements, keys and attachments", async () => {
   const docs = fakeApi(),
@@ -116,7 +117,7 @@ test("the EN-NL file of an arrangement is read by its attachment id", async () =
     data: [txt("7", "Amazing Grace (ENG-NL).txt"), txt("8", "EN-NL.txt")],
   };
   const read: string[] = [];
-  const load = (answer: string | null) =>
+  const load = (answer: Uint8Array | null) =>
     loadSong(
       async (path) => docs[path]!,
       async () => null,
@@ -126,7 +127,7 @@ test("the EN-NL file of an arrangement is read by its attachment id", async () =
       },
       amazingGrace.id,
     );
-  const song = await load("VERSE 1\r\nAmazing grace");
+  const song = await load(new TextEncoder().encode("VERSE 1\r\nAmazing grace"));
   assert.deepEqual(song.arrangements[0]!.bilingual, {
     filename: "EN-NL.txt",
     text: "VERSE 1\r\nAmazing grace",
@@ -162,85 +163,110 @@ test("a tag group is found by name", () => {
   assert.equal(groupIdOf({ data: groups }, "Missing"), null);
 });
 
-// A plan with a header, two songs, one of them twice, and an EN-NL file on the English one.
-const planDocs = (): Record<string, Doc> => ({
-  "/plans/7/items?per_page=100&include=song,arrangement": {
-    data: [
-      { id: "i1", type: "Item", attributes: { title: "START" } },
-      {
-        id: "i2",
-        type: "Item",
-        attributes: { title: "Ancient Of Days" },
-        relationships: {
-          song: { data: { id: "s1" } },
-          arrangement: { data: { id: "a1" } },
-        },
-      },
-      {
-        id: "i3",
-        type: "Item",
-        attributes: { title: "Stille Nacht (anders)" },
-        relationships: {
-          song: { data: { id: "s2" } },
-          arrangement: { data: { id: "a2" } },
-        },
-      },
-      {
-        id: "i4",
-        type: "Item",
-        attributes: { title: "Ancient Of Days" },
-        relationships: {
-          song: { data: { id: "s1" } },
-          arrangement: { data: { id: "a1" } },
-        },
-      },
-    ],
-    included: [
-      { id: "s1", type: "Song", attributes: { title: "Ancient Of Days" } },
-      { id: "s2", type: "Song", attributes: { title: "Stille Nacht" } },
-      { id: "a1", type: "Arrangement", attributes: { lyrics: "VERSE\nEN" } },
-      { id: "a2", type: "Arrangement", attributes: { lyrics: "VERSE\nNL" } },
-    ],
+const slidesFile = (id: string, filename: string, createdAt: string) => ({
+  id,
+  type: "Attachment",
+  attributes: {
+    filename,
+    pco_type: "AttachmentS3",
+    content_type: null,
+    created_at: createdAt,
   },
-  "/songs/s1/arrangements/a1/attachments?per_page=100": {
-    data: [
-      {
-        id: "f1",
-        type: "Attachment",
-        attributes: { filename: "EN-NL.txt", pco_type: "AttachmentS3" },
-      },
-    ],
-  },
-  "/songs/s2/arrangements/a2/attachments?per_page=100": { data: [] },
 });
 
-test("a plan gives its songs in order, with the song title and the EN-NL text", async () => {
-  const docs = planDocs(),
-    asked: string[] = [];
-  const get = async (path: string) => {
-    asked.push(path);
-    assert.ok(docs[path], `unexpected call: ${path}`);
-    return docs[path]!;
+test("an arrangement's slides are the fingerprint of its newest .pro file", async () => {
+  const docs = fakeApi();
+  const arrangement = amazingGrace.arrangements[0]!;
+  const files = `/songs/${amazingGrace.id}/arrangements/${arrangement.id}/attachments?per_page=100`;
+  docs[files] = {
+    data: [
+      slidesFile("old", "Amazing Grace.pro", "2026-12-01T10:00:00Z"),
+      slidesFile("new", "Amazing Grace.PRO", "2026-12-05T10:00:00Z"),
+      slidesFile("txt", "notes.txt", "2026-12-09T10:00:00Z"),
+    ],
   };
-  const read = async (id: string) => (id === "f1" ? "VERSE\nEN\n\nNL" : null);
-  const songs = await planForExport(get, read, "7");
-  assert.deepEqual(songs, [
-    {
-      id: "a1",
-      title: "Ancient Of Days",
-      lyrics: "VERSE\nEN",
-      bilingual: { filename: "EN-NL.txt", text: "VERSE\nEN\n\nNL" },
-    },
-    {
-      id: "a2",
-      title: "Stille Nacht",
-      lyrics: "VERSE\nNL",
-      bilingual: null,
-    },
+  const current = slidesOf(amazingGrace, arrangement)!;
+  const stale = slidesOf({ ...amazingGrace, title: "Other" }, arrangement)!;
+  const read: string[] = [];
+  const bytesOf = new Map([
+    ["old", stale.bytes],
+    ["new", current.bytes],
   ]);
-  assert.equal(
-    asked.length,
-    3,
-    "a song in the plan twice is loaded and saved once",
+  const song = await loadSong(
+    async (path) => docs[path]!,
+    async () => null,
+    async (id) => {
+      read.push(id);
+      return bytesOf.get(id) ?? null;
+    },
+    amazingGrace.id,
   );
+  assert.deepEqual(song.arrangements[0]!.slides, { fingerprint: current.id });
+  assert.deepEqual(read, ["new"], "only the newest .pro is read");
+});
+
+test("a .pro file that can't be read or isn't one has no fingerprint", async () => {
+  const docs = fakeApi();
+  const files = `/songs/${amazingGrace.id}/arrangements/${amazingGrace.arrangements[0]!.id}/attachments?per_page=100`;
+  docs[files] = {
+    data: [slidesFile("1", "Amazing Grace.pro", "2026-12-05T10:00:00Z")],
+  };
+  const load = (bytes: Uint8Array | null) =>
+    loadSong(
+      async (path) => docs[path]!,
+      async () => null,
+      async () => bytes,
+      amazingGrace.id,
+    );
+  const notPro = await load(new TextEncoder().encode("VERSE 1\nhello"));
+  assert.deepEqual(notPro.arrangements[0]!.slides, { fingerprint: null });
+  const unreadable = await load(null);
+  assert.deepEqual(unreadable.arrangements[0]!.slides, { fingerprint: null });
+});
+
+test("an arrangement without a .pro file has no slides", async () => {
+  const song = await loadSong(
+    async (path) => fakeApi()[path]!,
+    async () => null,
+    unread,
+    amazingGrace.id,
+  );
+  assert.equal(song.arrangements[0]!.slides, null);
+});
+
+test("a plan gives its songs in order, a song planned twice once", async () => {
+  const item = (id: string, songId?: string, arrangementId?: string) => ({
+    id,
+    type: "Item",
+    attributes: { title: id },
+    relationships:
+      songId && arrangementId
+        ? {
+            song: { data: { id: songId } },
+            arrangement: { data: { id: arrangementId } },
+          }
+        : {},
+  });
+  const docs: Record<string, Doc> = {
+    "/plans/7/items?per_page=100": {
+      data: [
+        item("header"),
+        item("one", "s1", "a1"),
+        item("two", "s2", "a2"),
+        item("again", "s1", "a1"),
+        item("other arrangement", "s1", "a3"),
+      ],
+    },
+  };
+  const asked: string[] = [];
+  const songs = await plannedSongs(async (path) => {
+    asked.push(path);
+    return docs[path]!;
+  }, "7");
+  assert.deepEqual(songs, [
+    { songId: "s1", arrangementId: "a1" },
+    { songId: "s2", arrangementId: "a2" },
+    { songId: "s1", arrangementId: "a3" },
+  ]);
+  assert.equal(asked.length, 1);
 });

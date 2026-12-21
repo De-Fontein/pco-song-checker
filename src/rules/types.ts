@@ -33,6 +33,9 @@ export type Arrangement = {
   language: Language | null;
   // The EN-NL text file, null when there is none; its text is null when reading it failed.
   bilingual: { filename: string; text: string | null } | null;
+  // The newest attached ProPresenter file (.pro), null when there is none; its fingerprint is null when it
+  // couldn't be read as one.
+  slides: { fingerprint: string | null } | null;
 };
 
 export type Song = {

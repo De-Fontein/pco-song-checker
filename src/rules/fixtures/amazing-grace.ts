@@ -80,6 +80,7 @@ export const amazingGrace: Song = {
       language: null,
       // The file's text wasn't saved with the fixture.
       bilingual: { filename: "Amazing Grace EN-NL.txt", text: null },
+      slides: null,
     },
   ],
 };

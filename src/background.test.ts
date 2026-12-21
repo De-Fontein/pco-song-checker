@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import type { Reply, Request } from "./background.ts";
 import type { Doc } from "./pco.ts";
 import { fakeApi, tag } from "./fake-pco.ts";
+import { slidesOf } from "./propresenter/slides.ts";
+import { checkSong } from "./rules/check.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
+import type { Song } from "./rules/types.ts";
 
 // A fake chrome.storage and PCO token endpoint that accepts each refresh token once, as OAuth 2.1 asks for public apps.
 let store: Record<string, unknown> = {};
@@ -19,11 +22,15 @@ let docs: Record<string, Doc> = {};
 let writes: { method: string; path: string; body: unknown }[] = [];
 // How many API calls PCO answers with 429 before it lets them through again.
 let rateLimited = 0;
-// The text behind each attachment id, served from the short-lived S3 link PCO's open call answers with.
+// The bytes behind each attachment id, served from the short-lived S3 link PCO's open call answers with.
 const S3 = "https://s3.amazonaws.com/planning_center/";
-let files: Record<string, string> = {};
-// What chrome.runtime.getPlatformInfo says the computer runs.
-let os = "win";
+let files: Record<string, string | Uint8Array> = {};
+// The upload host: what it was sent is recorded in writes, and its answer is a list of Files or one File.
+const UPLOAD = "https://upload.planningcenteronline.com/v2/files";
+let uploads: Record<string, Uint8Array> = {};
+let uploadAnswersWithOneFile = false;
+// PCO refuses to attach the uploaded file.
+let attachFails = false;
 // A PATCH changes what the next GET returns, as in PCO.
 function savePatch(path: string, attributes: Record<string, unknown>) {
   const [, songs, songId, arrangements, arrangementId] = path.split("/");
@@ -42,6 +49,31 @@ function savePatch(path: string, attributes: Record<string, unknown>) {
   const target = resources.find((r) => r.id === (arrangementId ?? songId))!;
   Object.assign(target.attributes, attributes);
 }
+type Entry = { id: string; type: string; attributes: Record<string, unknown> };
+// Attaching a file adds it to the arrangement's attachments, with the bytes that were uploaded; deleting removes it.
+let attached = 0;
+function attach(path: string, attributes: Record<string, unknown>) {
+  const id = `attached${++attached}`;
+  const list = docs[`${path}?per_page=100`]!.data as unknown[];
+  list.push({
+    id,
+    type: "Attachment",
+    attributes: {
+      filename: attributes.filename,
+      pco_type: "AttachmentS3",
+      content_type: null,
+      created_at: new Date(Date.now() + attached * 1000).toISOString(),
+    },
+  });
+  files[id] = uploads[attributes.file_upload_identifier as string]!;
+}
+function detach(path: string) {
+  const slash = path.lastIndexOf("/");
+  const id = path.slice(slash + 1);
+  const listPath = `${path.slice(0, slash)}?per_page=100`;
+  const list = docs[listPath]!.data as Entry[];
+  docs[listPath] = { data: list.filter((a) => a.id !== id) };
+}
 let onMessage: (
   req: Request,
   sender: unknown,
@@ -54,7 +86,6 @@ Object.assign(globalThis, {
       detectLanguage: async () => ({ isReliable: false, languages: [] }),
     },
     runtime: {
-      getPlatformInfo: async () => ({ os }),
       onMessage: {
         addListener: (listener: typeof onMessage) => {
           onMessage = listener;
@@ -80,8 +111,30 @@ Object.assign(globalThis, {
   },
   fetch: async (
     url: string,
-    init: { method?: string; body: URLSearchParams | string },
+    init: {
+      method?: string;
+      headers?: Record<string, string>;
+      body?: URLSearchParams | FormData | string;
+    },
   ) => {
+    if (url === UPLOAD) {
+      const file = (init.body as FormData).get("file") as File;
+      const id = `upload-${Object.keys(uploads).length + 1}`;
+      uploads[id] = new Uint8Array(await file.arrayBuffer());
+      writes.push({
+        method: "POST",
+        path: UPLOAD,
+        body: {
+          filename: file.name,
+          size: file.size,
+          authorization: init.headers?.Authorization,
+        },
+      });
+      const stored = { id, type: "File", attributes: { name: file.name } };
+      return Response.json({
+        data: uploadAnswersWithOneFile ? stored : [stored],
+      });
+    }
     if (url.startsWith(API)) {
       if (rateLimited > 0) {
         rateLimited--;
@@ -99,10 +152,19 @@ Object.assign(globalThis, {
         });
       }
       if (method !== "GET") {
-        const body = JSON.parse(init.body as string);
+        const body = init.body ? JSON.parse(init.body as string) : null;
         writes.push({ method, path, body });
         if (method === "PATCH") {
           savePatch(path, body.data.attributes);
+        }
+        if (path.endsWith("/attachments")) {
+          if (attachFails) {
+            return new Response("", { status: 500 });
+          }
+          attach(path, body.data.attributes);
+        }
+        if (method === "DELETE") {
+          detach(path);
         }
         return new Response(null, { status: method === "POST" ? 204 : 200 });
       }
@@ -111,10 +173,12 @@ Object.assign(globalThis, {
         : new Response("", { status: 404 });
     }
     if (url.startsWith(S3)) {
-      const text = files[url.slice(S3.length)];
-      return text === undefined
+      const content = files[url.slice(S3.length)];
+      return content === undefined
         ? new Response("", { status: 403 })
-        : new Response(text);
+        : new Response(
+            typeof content === "string" ? content : new Uint8Array(content),
+          );
     }
     refreshCalls++;
     const old = (init.body as URLSearchParams).get("refresh_token")!;
@@ -158,7 +222,9 @@ beforeEach(() => {
   writes = [];
   rateLimited = 0;
   files = {};
-  os = "win";
+  uploads = {};
+  uploadAnswersWithOneFile = false;
+  attachFails = false;
 });
 
 const songPath = `/songs/${amazingGrace.id}`;
@@ -456,76 +522,375 @@ test("an EN-NL file that can't be read leaves its text out, and the song still l
   );
 });
 
-const planItems = "/plans/7/items?per_page=100&include=song,arrangement";
-const planWith = (title: string) => {
-  docs[planItems] = {
-    data: [
-      {
-        id: "i1",
-        type: "Item",
-        attributes: { title },
-        relationships: {
-          song: { data: { id: "5" } },
-          arrangement: { data: { id: "6" } },
+// Slides: the checker's panel and the buttons both write them through the same path.
+const attachmentsPath = `${arrangementPath}/attachments?per_page=100`;
+const slidesFile = (id: string, createdAt: string) => ({
+  id,
+  type: "Attachment",
+  attributes: {
+    filename: "Amazing Grace.pro",
+    pco_type: "AttachmentS3",
+    content_type: null,
+    created_at: createdAt,
+  },
+});
+const attachedFiles = () =>
+  (docs[attachmentsPath]!.data as { id: string }[]).map((a) => a.id);
+const uploadedNames = () =>
+  writes
+    .filter((w) => w.path === UPLOAD)
+    .map((w) => (w.body as { filename: string }).filename);
+
+test("a slides fix uploads, attaches the new file, then deletes the old one", async () => {
+  permission("Editor");
+  const stale = slidesFile("old", "2026-12-01T10:00:00Z");
+  (docs[attachmentsPath]!.data as unknown[]).push(stale);
+  files["old"] = new TextEncoder().encode("not a presentation");
+  const reply = await fix("ruleSlidesOutdated", arrangementId);
+  const slides = slidesOf(amazingGrace, amazingGrace.arrangements[0]!)!;
+  assert.deepEqual(writes, [
+    {
+      method: "POST",
+      path: UPLOAD,
+      body: {
+        filename: "Amazing Grace.pro",
+        size: slides.bytes.length,
+        authorization: "Bearer access-1",
+      },
+    },
+    {
+      method: "POST",
+      path: `${arrangementPath}/attachments`,
+      body: {
+        data: {
+          type: "Attachment",
+          attributes: {
+            file_upload_identifier: "upload-1",
+            filename: "Amazing Grace.pro",
+          },
         },
       },
-    ],
-    included: [
-      { id: "5", type: "Song", attributes: { title } },
-      { id: "6", type: "Arrangement", attributes: { lyrics: "VERSE\nline" } },
-    ],
-  };
-  docs["/songs/5/arrangements/6/attachments?per_page=100"] = { data: [] };
-};
-
-test("a plan export names the files for the computer's system", async () => {
-  planWith("Wie is Hij?");
-  const onWindows = await send({ type: "exportPlan", planId: "7" });
-  assert.equal(onWindows.kind, "exported");
-  assert.deepEqual(onWindows.kind === "exported" && onWindows.files, [
-    { name: "Wie is Hij-.txt", text: "VERSE\n\nline" },
+    },
+    {
+      method: "DELETE",
+      path: `${arrangementPath}/attachments/old`,
+      body: null,
+    },
   ]);
-  os = "mac";
-  const onMac = await send({ type: "exportPlan", planId: "7" });
-  assert.deepEqual(onMac.kind === "exported" && onMac.files, [
-    { name: "Wie is Hij?.txt", text: "VERSE\n\nline" },
-  ]);
+  assert.deepEqual(uploads["upload-1"], slides.bytes);
+  assert.ok(!attachedFiles().includes("old"));
+  assert.equal(
+    reply.kind === "loaded" && reply.song.arrangements[0]!.slides?.fingerprint,
+    slides.id,
+    "the song as saved has current slides",
+  );
+  assert.ok(
+    !checkSong((reply as { song: Song }).song).arrangements[0]!.findings.some(
+      (f) => f.rule.startsWith("ruleSlidesM"),
+    ),
+  );
 });
 
-test("an arrangement export saves its lyrics and its EN-NL file", async () => {
-  docs[`${arrangementPath}/attachments?per_page=100`] = {
+test("missing slides are uploaded and attached, with nothing to delete", async () => {
+  uploadAnswersWithOneFile = true;
+  await fix("ruleSlidesMissing", arrangementId);
+  assert.deepEqual(
+    writes.map((w) => `${w.method} ${w.path}`),
+    [`POST ${UPLOAD}`, `POST ${arrangementPath}/attachments`],
+  );
+});
+
+test("other files stay when slides are replaced", async () => {
+  const before = attachedFiles();
+  await fix("ruleSlidesMissing", arrangementId);
+  assert.deepEqual(
+    attachedFiles().filter((id) => before.includes(id)),
+    before,
+  );
+});
+
+test("the old slides stay when attaching the new file fails", async () => {
+  (docs[attachmentsPath]!.data as unknown[]).push(
+    slidesFile("old", "2026-12-01T10:00:00Z"),
+  );
+  attachFails = true;
+  const reply = await fix("ruleSlidesOutdated", arrangementId);
+  assert.equal(reply.kind, "failed");
+  assert.ok(!writes.some((w) => w.method === "DELETE"));
+  assert.ok(attachedFiles().includes("old"));
+});
+
+test("an upload without a file id fails before anything is attached", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: never) =>
+    url === UPLOAD
+      ? Response.json({ data: [] })
+      : original(url, init)) as typeof fetch;
+  try {
+    const reply = await fix("ruleSlidesMissing", arrangementId);
+    assert.equal(reply.kind, "failed");
+    assert.deepEqual(writes, []);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("a rate limit answer on the upload waits and tries again", async () => {
+  const original = globalThis.fetch;
+  let refused = 2;
+  globalThis.fetch = (async (url: string, init: never) => {
+    if (url === UPLOAD && refused-- > 0) {
+      return new Response("", { status: 429, headers: { "Retry-After": "0" } });
+    }
+    return original(url, init);
+  }) as typeof fetch;
+  try {
+    const reply = await fix("ruleSlidesMissing", arrangementId);
+    assert.equal(reply.kind, "loaded");
+    assert.deepEqual(uploadedNames(), ["Amazing Grace.pro"]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+// Songs for plans. Second Song is Dutch with its lead sheet, so the checker finds no errors in it;
+// Amazing Grace has two (lead sheet, lines per block).
+const pdf = {
+  filename: "lead.pdf",
+  pcoType: "AttachmentS3",
+  contentType: "application/pdf",
+};
+const sung = amazingGrace.arrangements[0]!;
+const cleanSong = (id: string, title: string, lyrics = sung.lyrics): Song => ({
+  ...amazingGrace,
+  id,
+  title,
+  taal: "Nederlands",
+  arrangements: [
+    {
+      ...sung,
+      id: `${id}0`,
+      lyrics,
+      keys: [
+        {
+          name: "Origineel",
+          startingKey: "G",
+          startingMinor: false,
+          attachments: [pdf],
+        },
+      ],
+    },
+  ],
+});
+const second = cleanSong("2", "Second Song");
+const noHeaders = cleanSong("3", "Plain Song", "Just some words");
+const current = cleanSong("4", "Fourth Song");
+
+function plan(...songs: Song[]) {
+  for (const song of songs) {
+    if (song.id !== amazingGrace.id) {
+      Object.assign(docs, fakeApi(song));
+    }
+  }
+  docs["/plans/7/items?per_page=100"] = {
     data: [
-      { id: "77", type: "Attachment", attributes: { filename: "EN-NL.txt" } },
+      { id: "header", type: "Item", attributes: { title: "START" } },
+      ...songs.map((song, i) => ({
+        id: `item${i}`,
+        type: "Item",
+        attributes: { title: song.title },
+        relationships: {
+          song: { data: { id: song.id } },
+          arrangement: { data: { id: song.arrangements[0]!.id } },
+        },
+      })),
     ],
   };
-  files["77"] = "VERSE\r\nEnglish\r\n\r\nNederlands\r\n";
-  const reply = await send({
-    type: "exportArrangement",
+}
+const slidesIn = (song: Song) => slidesOf(song, song.arrangements[0]!)!;
+const attachCurrent = (song: Song) => {
+  const path = `/songs/${song.id}/arrangements/${song.arrangements[0]!.id}/attachments?per_page=100`;
+  (docs[path]!.data as unknown[]).push({
+    ...slidesFile("current", "2026-12-01T10:00:00Z"),
+    attributes: {
+      ...slidesFile("current", "").attributes,
+      filename: `${song.title}.pro`,
+      created_at: "2026-12-01T10:00:00Z",
+    },
+  });
+  files["current"] = slidesIn(song).bytes;
+};
+const planSlides = (withErrors?: "all" | "skip") =>
+  send({ type: "planSlides", planId: "7", ...(withErrors && { withErrors }) });
+
+test("the fixtures: Second Song has no errors, Amazing Grace has", () => {
+  const errors = (song: Song) =>
+    checkSong(song).arrangements[0]!.findings.filter(
+      (f) => f.status === "error",
+    ).length;
+  assert.equal(errors(second), 0);
+  assert.ok(errors(amazingGrace) > 0);
+});
+
+test("a plan with songs that have errors asks first and writes nothing", async () => {
+  permission("Editor");
+  plan(amazingGrace, second);
+  const reply = await planSlides();
+  assert.deepEqual(reply, { kind: "songErrors", titles: ["Amazing Grace"] });
+  assert.deepEqual(writes, []);
+});
+
+test("skipping the songs with errors generates the others, in plan order", async () => {
+  permission("Editor");
+  plan(amazingGrace, second, noHeaders, current);
+  attachCurrent(current);
+  const reply = await planSlides("skip");
+  assert.deepEqual(reply, {
+    kind: "slidesGenerated",
+    generated: ["Second Song"],
+    upToDate: ["Fourth Song"],
+    skipped: ["Amazing Grace"],
+    noSlides: ["Plain Song"],
+  });
+  assert.deepEqual(uploadedNames(), ["Second Song.pro"]);
+});
+
+test("generating all makes the slides of songs with errors too", async () => {
+  permission("Editor");
+  plan(amazingGrace, second, amazingGrace);
+  const reply = await planSlides("all");
+  assert.deepEqual(reply, {
+    kind: "slidesGenerated",
+    generated: ["Amazing Grace", "Second Song"],
+    upToDate: [],
+    skipped: [],
+    noSlides: [],
+  });
+  assert.deepEqual(
+    uploadedNames(),
+    ["Amazing Grace.pro", "Second Song.pro"],
+    "a song planned twice is generated once",
+  );
+});
+
+test("slides that are up to date are not written again", async () => {
+  permission("Editor");
+  plan(current);
+  attachCurrent(current);
+  const reply = await planSlides();
+  assert.deepEqual(reply, {
+    kind: "slidesGenerated",
+    generated: [],
+    upToDate: ["Fourth Song"],
+    skipped: [],
+    noSlides: [],
+  });
+  assert.deepEqual(writes, []);
+});
+
+test("an arrangement with errors asks, and then follows the answer", async () => {
+  permission("Editor");
+  const request = {
+    type: "arrangementSlides",
     songId: amazingGrace.id,
     arrangementId,
+  } as const;
+  assert.deepEqual(await send(request), {
+    kind: "songErrors",
+    titles: ["Amazing Grace"],
   });
-  assert.deepEqual(reply.kind === "exported" && reply.files, [
-    {
-      name: `${amazingGrace.title}.txt`,
-      text: "VERSE 1\n\nAmazing grace how sweet the sound",
-    },
-    {
-      name: `${amazingGrace.title} (EN-NL).txt`,
-      text: "VERSE\r\nEnglish\r\n\r\nNederlands\r\n",
-    },
+  assert.deepEqual(writes, []);
+  const skipped = await send({ ...request, withErrors: "skip" });
+  assert.equal(skipped.kind === "slidesGenerated" && skipped.skipped.length, 1);
+  assert.deepEqual(writes, []);
+  const all = await send({ ...request, withErrors: "all" });
+  assert.deepEqual(all.kind === "slidesGenerated" && all.generated, [
+    "Amazing Grace",
   ]);
+  assert.deepEqual(uploadedNames(), ["Amazing Grace.pro"]);
 });
 
-test("an arrangement export of an arrangement of another song is refused", async () => {
+test("an arrangement without errors is generated at once", async () => {
+  permission("Editor");
+  plan(second);
   const reply = await send({
-    type: "exportArrangement",
+    type: "arrangementSlides",
+    songId: second.id,
+    arrangementId: second.arrangements[0]!.id,
+  });
+  assert.equal(reply.kind === "slidesGenerated" && reply.generated.length, 1);
+  assert.deepEqual(uploadedNames(), ["Second Song.pro"]);
+});
+
+test("people who can't edit songs get nothing generated", async () => {
+  plan(second);
+  for (const level of ["Viewer", "Scheduled Viewer", "Editor"]) {
+    permission(level);
+    const replies = await Promise.all([
+      planSlides("all"),
+      send({
+        type: "arrangementSlides",
+        songId: second.id,
+        arrangementId: second.arrangements[0]!.id,
+        withErrors: "all",
+      }),
+    ]);
+    const expected = level === "Editor" ? "slidesGenerated" : "notEditor";
+    assert.deepEqual(
+      replies.map((r) => r.kind),
+      [expected, expected],
+      level,
+    );
+    if (level !== "Editor") {
+      assert.deepEqual(writes, [], level);
+    }
+  }
+});
+
+test("a failing permission lookup generates nothing", async () => {
+  plan(second);
+  const reply = await planSlides("all");
+  assert.equal(reply.kind, "notEditor");
+  assert.deepEqual(writes, []);
+});
+
+test("ids that aren't numbers are refused", async () => {
+  permission("Editor");
+  const replies = await Promise.all([
+    send({ type: "planSlides", planId: "7/../../me" }),
+    send({ type: "arrangementSlides", songId: "../people/1", arrangementId }),
+    send({
+      type: "arrangementSlides",
+      songId: amazingGrace.id,
+      arrangementId: "1/../2",
+    }),
+  ]);
+  assert.deepEqual(
+    replies.map((r) => r.kind),
+    ["failed", "failed", "failed"],
+  );
+  assert.deepEqual(writes, []);
+});
+
+test("an arrangement of another song is refused", async () => {
+  permission("Editor");
+  const reply = await send({
+    type: "arrangementSlides",
     songId: amazingGrace.id,
     arrangementId: "999",
   });
   assert.equal(reply.kind, "failed");
+  assert.deepEqual(writes, []);
 });
 
-test("an export for an id that isn't a number is refused", async () => {
-  const reply = await send({ type: "exportPlan", planId: "7/../../me" });
+test("an answer to the question other than all or skip is refused", async () => {
+  permission("Editor");
+  const reply = await send({
+    type: "arrangementSlides",
+    songId: amazingGrace.id,
+    arrangementId,
+    withErrors: "maybe" as never,
+  });
   assert.equal(reply.kind, "failed");
+  assert.deepEqual(writes, []);
 });

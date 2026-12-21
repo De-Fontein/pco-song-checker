@@ -1,5 +1,6 @@
 import type { Doc } from "./pco.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
+import type { Song } from "./rules/types.ts";
 
 // Test data only: imported by the tests, never by the extension.
 export const groups = [
@@ -24,14 +25,14 @@ const file = (
     filename: a.filename,
     pco_type: a.pcoType,
     content_type: a.contentType,
+    created_at: "2026-12-01T10:00:00Z",
   },
 });
 
-// The API documents PCO returns for Amazing Grace, rebuilt from the fixture in PCO's snake_case.
+// The API documents PCO returns for a song (Amazing Grace unless given one), rebuilt from the fixture in PCO's snake_case.
 // Like the real API, the tags endpoints give no tag groups in "included"; their names come from /tag_groups.
-export function fakeApi(): Record<string, Doc> {
-  const s = amazingGrace,
-    base = `/songs/${s.id}`;
+export function fakeApi(s: Song = amazingGrace): Record<string, Doc> {
+  const base = `/songs/${s.id}`;
   const docs: Record<string, Doc> = {
     "/tag_groups?per_page=100": { data: groups },
     [base]: {

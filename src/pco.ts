@@ -1,4 +1,4 @@
-import type { ExportSong } from "./export.ts";
+import { fingerprintIn } from "./propresenter/slides.ts";
 import { bilingualFileOf } from "./rules/bilingual.ts";
 import { sungText } from "./rules/chart.ts";
 import { defaults } from "./rules/settings.ts";
@@ -43,21 +43,18 @@ type AttachmentAttributes = {
   filename: string;
   pco_type: string;
   content_type: string | null;
+  created_at: string;
 };
 type NameAttributes = { name: string };
 // Fetches a path below /services/v2 and returns the JSON:API document.
 export type Get = (path: string) => Promise<Doc>;
 // Guesses the language of the sung lyrics; null when it can't.
 export type Detect = (text: string) => Promise<Language | null>;
-// The text of an attachment; null when it can't be read.
-export type Read = (attachmentId: string) => Promise<string | null>;
+// The bytes of an attachment; null when it can't be read.
+export type Read = (attachmentId: string) => Promise<Uint8Array | null>;
 
 const list = <A>(doc: Doc) =>
   (Array.isArray(doc.data) ? doc.data : [doc.data]) as Resource<A>[];
-// The resource a relationship points to, from the document's "included" list.
-const includedOf = <A>(doc: Doc, type: string, id: string | undefined) =>
-  doc.included?.find((r) => r.type === type && r.id === id) as
-    Resource<A> | undefined;
 
 type GroupNames = Map<string, string>;
 
@@ -85,7 +82,37 @@ async function loadBilingual(
   const filename = bilingualFileOf(files.map((f) => f.attributes.filename));
   const file =
     filename && files.find((f) => f.attributes.filename === filename);
-  return file ? { filename, text: await read(file.id) } : null;
+  if (!file) {
+    return null;
+  }
+  const bytes = await read(file.id);
+  return { filename, text: bytes && new TextDecoder().decode(bytes) };
+}
+
+const isSlidesFile = (f: Resource<AttachmentAttributes>) =>
+  /\.pro$/i.test(f.attributes.filename);
+
+// The ids of the ProPresenter files attached to an arrangement, from its attachments document.
+export const slidesFileIds = (attachments: Doc): string[] =>
+  list<AttachmentAttributes>(attachments)
+    .filter(isSlidesFile)
+    .map((f) => f.id);
+
+// Only the newest .pro counts: an older one may still be there after a failed clean-up.
+async function loadSlides(
+  read: Read,
+  files: Resource<AttachmentAttributes>[],
+): Promise<Arrangement["slides"]> {
+  const created = (f: Resource<AttachmentAttributes>) =>
+    Date.parse(f.attributes.created_at);
+  const newest = files
+    .filter(isSlidesFile)
+    .sort((a, b) => created(b) - created(a))[0];
+  if (!newest) {
+    return null;
+  }
+  const bytes = await read(newest.id);
+  return { fingerprint: bytes && fingerprintIn(bytes) };
 }
 
 async function loadArrangement(
@@ -130,6 +157,7 @@ async function loadArrangement(
     attachments: files.map(attachment),
     language,
     bilingual: await loadBilingual(read, files),
+    slides: await loadSlides(read, files),
   };
 }
 
@@ -162,7 +190,7 @@ export function tagsWithControle(
 }
 
 // One song with its tags, arrangements, keys and attachments; about 4 + 4 per arrangement API calls, plus a read
-// of each EN-NL file.
+// of each EN-NL file and of the newest .pro file.
 // arrangementId limits the arrangements to that one (null: none), to save calls.
 export async function loadSong(
   get: Get,
@@ -201,44 +229,28 @@ export async function loadSong(
   };
 }
 
-// The songs of a service plan, in plan order, each arrangement once: 1 API call plus 1 per arrangement and a
-// read of each EN-NL file. PCO redirects /plans/<id> to the plan under its service type, on the same host.
-export async function planForExport(
+export type PlannedSong = { songId: string; arrangementId: string };
+
+const relatedId = (item: Resource, name: string) =>
+  item.relationships?.[name]?.data?.id;
+
+// The songs of a service plan in plan order, each arrangement once: 1 API call. PCO redirects /plans/<id> to the
+// plan under its service type, on the same host.
+export async function plannedSongs(
   get: Get,
-  read: Read,
   planId: string,
-): Promise<ExportSong[]> {
+): Promise<PlannedSong[]> {
   const doc = await get(
-    `/plans/${encodeURIComponent(planId)}/items?per_page=100&include=song,arrangement`,
+    `/plans/${encodeURIComponent(planId)}/items?per_page=100`,
   );
-  const planned = list(doc).flatMap((item) => {
-    const song = includedOf<SongAttributes>(
-      doc,
-      "Song",
-      item.relationships?.song?.data?.id,
-    );
-    const arrangement = includedOf<ArrangementAttributes>(
-      doc,
-      "Arrangement",
-      item.relationships?.arrangement?.data?.id,
-    );
-    return song && arrangement ? [{ song, arrangement }] : [];
+  const planned = list<Record<string, unknown>>(doc).flatMap((item) => {
+    const songId = relatedId(item, "song");
+    const arrangementId = relatedId(item, "arrangement");
+    return songId && arrangementId ? [{ songId, arrangementId }] : [];
   });
   // A Map keeps the first place of a song that is planned twice.
-  const once = new Map(planned.map((p) => [p.arrangement.id, p]));
-  return Promise.all(
-    [...once.values()].map(async ({ song, arrangement }) => ({
-      id: arrangement.id,
-      title: song.attributes.title,
-      lyrics: arrangement.attributes.lyrics ?? "",
-      bilingual: await loadBilingual(
-        read,
-        list<AttachmentAttributes>(
-          await get(
-            `/songs/${song.id}/arrangements/${arrangement.id}/attachments?per_page=100`,
-          ),
-        ),
-      ),
-    })),
+  const once = new Map(
+    planned.map((p) => [`${p.songId}/${p.arrangementId}`, p]),
   );
+  return [...once.values()];
 }

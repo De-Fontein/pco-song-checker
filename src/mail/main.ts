@@ -83,7 +83,7 @@ function callPco(method: "get" | "post", path: string): string {
 
 // PCO answers with a short-lived S3 link, signed on its own, so it gets no Authorization header.
 // A file that can't be read only skips the checks on its text.
-function read(attachmentId: string): Promise<string | null> {
+function read(attachmentId: string): Promise<Uint8Array | null> {
   try {
     const open = JSON.parse(
       callPco("post", `/attachments/${attachmentId}/open`),
@@ -95,7 +95,8 @@ function read(attachmentId: string): Promise<string | null> {
     if (file.getResponseCode() !== 200) {
       throw new Error(`HTTP ${file.getResponseCode()}`);
     }
-    return Promise.resolve(file.getContentText("UTF-8"));
+    // Apps Script gives signed bytes; Uint8Array.from wraps them to 0-255.
+    return Promise.resolve(Uint8Array.from(file.getContent()));
   } catch (e) {
     console.log(`attachment ${attachmentId} couldn't be read: ${String(e)}`);
     return Promise.resolve(null);

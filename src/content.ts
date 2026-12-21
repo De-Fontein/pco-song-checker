@@ -1,13 +1,13 @@
 import fixCss from "./fix-button.css";
 import css from "./panel.css";
 import type { Reply, Request } from "./background.ts";
-import { arrangementExport, watchPlanPage } from "./export-button.ts";
 import { clearMarks, replaceText, selectMark, showMarks } from "./marks.ts";
 import { pageFromUrl } from "./page.ts";
 import { checkSong, summarize } from "./rules/check.ts";
 import { fixes, fixHeaders } from "./rules/fixes.ts";
 import { defaults } from "./rules/settings.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
+import { arrangementSlides, watchPlanPage } from "./slides-button.ts";
 import { dot } from "./status.ts";
 
 const msg = (name: string, subs?: string[]) =>
@@ -409,8 +409,8 @@ function showReport(saved: Song) {
           ]
         : []),
     ]),
-    ...(page?.arrangementId
-      ? [arrangementExport(ask, page.songId, page.arrangementId)]
+    ...(page?.arrangementId && state.kind === "loaded" && state.canEdit
+      ? [arrangementSlides(ask, page.songId, page.arrangementId)]
       : []),
     footer(saved.ccliNumber),
   );
