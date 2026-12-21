@@ -9,34 +9,59 @@
   color: transparent;
 }
 
-/* Holds the text without a box of its own, so it wraps exactly like the textarea's. */
-.text {
+/* The text twice: tints below, underlines on top. A wave hangs below its own line, where one layer would let
+   the next line's tint paint over it. Never a change to the text's size or place: the editor's own text must
+   line up exactly. */
+.tints {
   display: contents;
 }
 
-/* A tint plus an underline style per status, so status reads without colour. Never a change to the text's
-   size or place: the editor's own text must line up exactly. */
+/* Over the tints at the host's content box, so it wraps exactly like them. */
+.lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  padding: inherit;
+}
+
 span {
   border-radius: var(--pcsc-radius-sm);
+}
+
+/* A tint plus an underline style per status, so status reads without colour. */
+.tints .error {
+  background: var(--pcsc-tint-error);
+}
+
+.tints .warning {
+  background: var(--pcsc-tint-warning);
+}
+
+.tints .info {
+  background: var(--pcsc-tint-info);
+}
+
+/* The text is invisible, so the underline has no letters to skip. */
+.lines span {
   text-decoration-line: underline;
   text-decoration-thickness: 1.5px;
+  text-decoration-skip-ink: none;
   text-underline-offset: 3px;
 }
 
-.error {
-  background: var(--pcsc-tint-error);
+.lines .error {
   text-decoration-style: wavy;
   text-decoration-color: var(--pcsc-status-error);
 }
 
-.warning {
-  background: var(--pcsc-tint-warning);
+.lines .warning {
   text-decoration-style: dashed;
-  text-decoration-color: var(--pcsc-status-warning);
+  text-decoration-color: var(--pcsc-status-warning-edge);
 }
 
-.info {
-  background: var(--pcsc-tint-info);
+.lines .info {
   text-decoration-style: dotted;
   text-decoration-color: var(--pcsc-status-info);
 }

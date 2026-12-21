@@ -68,6 +68,8 @@ const triangle =
 // Shape and glyph per status, so it reads without colour vision.
 function partsOf(status: Status): SVGElement[] {
   const fill = (token: Token) => `fill: var(--pcsc-${token})`;
+  const outline = (token: Token) =>
+    `stroke: var(--pcsc-${token}); stroke-width: 1`;
   const stroke = (token: Token) =>
     `fill: none; stroke: var(--pcsc-${token}); ${round}`;
   const dot = (cx: string, cy: string, r: string, token: Token = "glyph") =>
@@ -84,7 +86,10 @@ function partsOf(status: Status): SVGElement[] {
     case "warning":
       // White on amber fails contrast, so this glyph is dark in both themes.
       return [
-        svgEl("path", { d: triangle, style: fill("status-warning") }),
+        svgEl("path", {
+          d: triangle,
+          style: `${fill("status-warning")}; ${outline("status-warning-edge")}`,
+        }),
         svgEl("path", { d: "M8 5.75v3.75", style: stroke("glyph-on-warning") }),
         dot("8", "11.85", ".95", "glyph-on-warning"),
       ];

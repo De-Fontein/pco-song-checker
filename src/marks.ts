@@ -32,10 +32,13 @@ export type Describe = (f: Finding) => {
 };
 
 const backdrop = document.createElement("pco-song-checker-marks");
-const backdropText = Object.assign(document.createElement("div"), {
-  className: "text",
+const tints = Object.assign(document.createElement("div"), {
+  className: "tints",
 });
-themedRoot(backdrop, backdropCss).append(backdropText);
+const lines = Object.assign(document.createElement("div"), {
+  className: "lines",
+});
+themedRoot(backdrop, backdropCss).append(tints, lines);
 const card = document.createElement("pco-song-checker-card");
 const cardBox = Object.assign(document.createElement("div"), {
   className: "pcsc-card",
@@ -150,7 +153,8 @@ export function showMarks(
     placed.push({ el, start, end, findings });
     return el;
   });
-  backdropText.replaceChildren(...nodes);
+  tints.replaceChildren(...nodes);
+  lines.replaceChildren(...nodes.map((n) => n.cloneNode(true)));
   showBackdrop(true);
   if (!card.isConnected) {
     document.documentElement.append(card);
