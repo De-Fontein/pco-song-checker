@@ -1,4 +1,5 @@
 import {
+  getAll,
   groupIdOf,
   loadSong,
   plannedSongs,
@@ -291,14 +292,17 @@ async function write(song: Song, change: Change): Promise<void> {
     return;
   }
   const [arrangementTags, tagGroups] = await Promise.all([
-    get(`${path}/tags?per_page=100`),
-    get("/tag_groups?per_page=100"),
+    getAll(get, `${path}/tags?per_page=100`),
+    getAll(get, "/tag_groups?per_page=100"),
   ]);
   const controle = groupIdOf(tagGroups, "Controle");
   if (!controle) {
     throw new Error("No Controle tag group");
   }
-  const controleTags = await get(`/tag_groups/${controle}/tags?per_page=100`);
+  const controleTags = await getAll(
+    get,
+    `/tag_groups/${controle}/tags?per_page=100`,
+  );
   const ids = tagsWithControle(
     arrangementTags,
     controle,
@@ -348,7 +352,7 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
     throw new Error(`arrangement ${arrangementId} has no slides to make`);
   }
   const attachments = `/songs/${song.id}/arrangements/${arrangementId}/attachments`;
-  const old = slidesFileIds(await get(`${attachments}?per_page=100`));
+  const old = slidesFileIds(await getAll(get, `${attachments}?per_page=100`));
   const fileId = await upload(slides);
   await call("POST", attachments, {
     data: {

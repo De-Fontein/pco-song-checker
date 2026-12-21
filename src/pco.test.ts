@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupIdOf, loadSong, plannedSongs, tagsWithControle } from "./pco.ts";
+import {
+  getAll,
+  groupIdOf,
+  loadSong,
+  plannedSongs,
+  tagsWithControle,
+} from "./pco.ts";
 import type { Doc } from "./pco.ts";
 import { slidesOf } from "./propresenter/slides.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
@@ -269,4 +275,67 @@ test("a plan gives its songs in order, a song planned twice once", async () => {
     { songId: "s1", arrangementId: "a3" },
   ]);
   assert.equal(asked.length, 1);
+});
+
+test("a plan with more items than one page gives the songs of every page", async () => {
+  const item = (id: string, songId: string, arrangementId: string) => ({
+    id,
+    type: "Item",
+    attributes: { title: id },
+    relationships: {
+      song: { data: { id: songId } },
+      arrangement: { data: { id: arrangementId } },
+    },
+  });
+  const docs: Record<string, Doc> = {
+    "/plans/7/items?per_page=100": {
+      data: [item("one", "s1", "a1")],
+      meta: { next: { offset: 100 } },
+    },
+    "/plans/7/items?per_page=100&offset=100": {
+      data: [item("two", "s2", "a2")],
+      meta: { next: { offset: 200 } },
+    },
+    "/plans/7/items?per_page=100&offset=200": {
+      data: [item("three", "s3", "a3")],
+    },
+  };
+  const asked: string[] = [];
+  const songs = await plannedSongs(async (path) => {
+    asked.push(path);
+    return docs[path]!;
+  }, "7");
+  assert.deepEqual(songs, [
+    { songId: "s1", arrangementId: "a1" },
+    { songId: "s2", arrangementId: "a2" },
+    { songId: "s3", arrangementId: "a3" },
+  ]);
+  assert.equal(asked.length, 3);
+});
+
+test("paging adds the offset to a path without a query, and keeps what is included", async () => {
+  const resource = (id: string) => ({
+    id,
+    type: "Tag",
+    attributes: {},
+  });
+  const docs: Record<string, Doc> = {
+    "/tags": {
+      data: [resource("1")],
+      included: [resource("i1")],
+      meta: { next: { offset: 25 } },
+    },
+    "/tags?offset=25": { data: [resource("2")], included: [resource("i2")] },
+  };
+  const all = await getAll(async (path) => docs[path]!, "/tags");
+  assert.deepEqual(all.data, [resource("1"), resource("2")]);
+  assert.deepEqual(all.included, [resource("i1"), resource("i2")]);
+});
+
+test("paging that doesn't move on stops with an error", async () => {
+  const stuck: Doc = { data: [], meta: { next: { offset: 100 } } };
+  await assert.rejects(
+    getAll(async () => stuck, "/tags?per_page=100"),
+    /doesn't advance/,
+  );
 });

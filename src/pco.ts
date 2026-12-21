@@ -17,7 +17,12 @@ type Resource<A = Record<string, unknown>> = {
   attributes: A;
   relationships?: Record<string, { data: { id: string } | null }>;
 };
-export type Doc = { data: Resource | Resource[]; included?: Resource[] };
+export type Doc = {
+  data: Resource | Resource[];
+  included?: Resource[];
+  // next.offset is where the next page starts; it is absent on the last page.
+  meta?: { next?: { offset: number } };
+};
 
 // PCO's documented attributes, so a misspelt field fails to compile. Trusted as given, not checked at runtime.
 type SongAttributes = {
@@ -56,6 +61,28 @@ export type Read = (attachmentId: string) => Promise<Uint8Array | null>;
 
 const list = <A>(doc: Doc) =>
   (Array.isArray(doc.data) ? doc.data : [doc.data]) as Resource<A>[];
+
+// PCO answers a list in pages of at most 100 (per_page), so every list is read page by page until meta.next is gone.
+export async function getAll(get: Get, path: string): Promise<Doc> {
+  const first = await get(path);
+  if (!first.meta?.next) {
+    return first;
+  }
+  const data = list<Record<string, unknown>>(first);
+  const included = [...(first.included ?? [])];
+  const separator = path.includes("?") ? "&" : "?";
+  let page = first;
+  while (page.meta?.next) {
+    const offset = page.meta.next.offset;
+    page = await get(`${path}${separator}offset=${offset}`);
+    data.push(...list<Record<string, unknown>>(page));
+    included.push(...(page.included ?? []));
+    if (page.meta?.next && page.meta.next.offset <= offset) {
+      throw new Error(`PCO paging on ${path} doesn't advance past ${offset}`);
+    }
+  }
+  return { data, included };
+}
 
 type GroupNames = Map<string, string>;
 
@@ -127,9 +154,9 @@ async function loadArrangement(
   const path = `${songPath}/arrangements/${a.id}`;
   const chordChart = a.attributes.chord_chart ?? "";
   const [tags, keys, attachments, language] = await Promise.all([
-    get(`${path}/tags?per_page=100`),
-    get(`${path}/keys?per_page=100`),
-    get(`${path}/attachments?per_page=100`),
+    getAll(get, `${path}/tags?per_page=100`),
+    getAll(get, `${path}/keys?per_page=100`),
+    getAll(get, `${path}/attachments?per_page=100`),
     detect(sungText(chordChart, defaults)),
   ]);
   const loadedKeys: Key[] = await Promise.all(
@@ -138,7 +165,7 @@ async function loadArrangement(
       startingKey: k.attributes.starting_key,
       startingMinor: k.attributes.starting_minor,
       attachments: list<AttachmentAttributes>(
-        await get(`${path}/keys/${k.id}/attachments?per_page=100`),
+        await getAll(get, `${path}/keys/${k.id}/attachments?per_page=100`),
       ).map(attachment),
     })),
   );
@@ -203,9 +230,9 @@ export async function loadSong(
   const path = `/songs/${encodeURIComponent(songId)}`;
   const [song, tags, arrangements, tagGroups] = await Promise.all([
     get(path),
-    get(`${path}/tags?per_page=100`),
-    get(`${path}/arrangements?per_page=100`),
-    get("/tag_groups?per_page=100"),
+    getAll(get, `${path}/tags?per_page=100`),
+    getAll(get, `${path}/arrangements?per_page=100`),
+    getAll(get, "/tag_groups?per_page=100"),
   ]);
   const s = list<SongAttributes>(song)[0]!.attributes;
   const groupNames: GroupNames = new Map(
@@ -241,7 +268,8 @@ export async function plannedSongs(
   get: Get,
   planId: string,
 ): Promise<PlannedSong[]> {
-  const doc = await get(
+  const doc = await getAll(
+    get,
     `/plans/${encodeURIComponent(planId)}/items?per_page=100`,
   );
   const planned = list<Record<string, unknown>>(doc).flatMap((item) => {
