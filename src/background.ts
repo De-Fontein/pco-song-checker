@@ -403,7 +403,7 @@ async function exported(label: string, songs: ExportSong[]): Promise<Reply> {
   const result = exportSongs(songs, await platform());
   console.info(
     `${label}: ${result.files.length} files, ${result.noLyrics.length} without lyrics, ` +
-      `${result.englishOnly.length} English only, ${result.renamed.length} renamed`,
+      `${result.noBilingual.length} without EN-NL, ${result.renamed.length} renamed`,
   );
   return { kind: "exported", ...result };
 }

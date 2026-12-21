@@ -873,8 +873,8 @@
       }
     }
   },
-  "exportEnglishOnly": {
-    "message": "English only, because EN-NL.txt couldn't be read: $SONGS$",
+  "exportNoBilingual": {
+    "message": "Lyrics only, because EN-NL.txt couldn't be read: $SONGS$",
     "placeholders": {
       "songs": {
         "content": "$1"

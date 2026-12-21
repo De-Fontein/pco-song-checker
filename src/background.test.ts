@@ -492,7 +492,7 @@ test("a plan export names the files for the computer's system", async () => {
   ]);
 });
 
-test("an arrangement export saves its EN-NL file", async () => {
+test("an arrangement export saves its lyrics and its EN-NL file", async () => {
   docs[`${arrangementPath}/attachments?per_page=100`] = {
     data: [
       { id: "77", type: "Attachment", attributes: { filename: "EN-NL.txt" } },
@@ -507,7 +507,11 @@ test("an arrangement export saves its EN-NL file", async () => {
   assert.deepEqual(reply.kind === "exported" && reply.files, [
     {
       name: `${amazingGrace.title}.txt`,
-      text: "VERSE\n\nEnglish\n\nNederlands",
+      text: "VERSE 1\n\nAmazing grace how sweet the sound",
+    },
+    {
+      name: `${amazingGrace.title} (EN-NL).txt`,
+      text: "VERSE\r\nEnglish\r\n\r\nNederlands\r\n",
     },
   ]);
 });

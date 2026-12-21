@@ -44,7 +44,7 @@ function noteOf(reply: Reply): string[] {
       return [
         msg("exportSaved", [String(reply.files.length)]),
         ...songsLine("exportNoLyrics", reply.noLyrics),
-        ...songsLine("exportEnglishOnly", reply.englishOnly),
+        ...songsLine("exportNoBilingual", reply.noBilingual),
         ...songsLine("exportRenamed", reply.renamed),
       ];
     // Still signed out after the sign-in window, for example because it was closed.

@@ -53,32 +53,40 @@ export type ExportFile = { name: string; text: string };
 export type Exported = {
   files: ExportFile[];
   noLyrics: string[];
-  englishOnly: string[];
+  // An EN-NL file that couldn't be read or was empty, so only the lyrics were saved.
+  noBilingual: string[];
   renamed: string[];
 };
 
+// The lyrics are named after the song, so ProPresenter links them to the PCO song. An English song's EN-NL
+// file goes next to them unchanged, to paste into that presentation after ProPresenter has linked it.
 export function exportSongs(songs: ExportSong[], platform: Platform): Exported {
   const result: Exported = {
     files: [],
     noLyrics: [],
-    englishOnly: [],
+    noBilingual: [],
     renamed: [],
   };
   for (const song of songs) {
-    const bilingual = proPresenterText(song.bilingual?.text ?? "");
-    const text = bilingual || proPresenterText(song.lyrics);
-    if (!text) {
+    const lyrics = proPresenterText(song.lyrics);
+    if (lyrics) {
+      const name = fileNameFor(song.title, platform);
+      if (name !== `${song.title}.txt`) {
+        result.renamed.push(song.title);
+      }
+      result.files.push({ name, text: lyrics });
+    } else {
       result.noLyrics.push(song.title);
-      continue;
     }
-    if (song.bilingual && !bilingual) {
-      result.englishOnly.push(song.title);
+    const bilingual = song.bilingual?.text;
+    if (bilingual?.trim()) {
+      result.files.push({
+        name: fileNameFor(`${song.title} (EN-NL)`, platform),
+        text: bilingual,
+      });
+    } else if (song.bilingual) {
+      result.noBilingual.push(song.title);
     }
-    const name = fileNameFor(song.title, platform);
-    if (name !== `${song.title}.txt`) {
-      result.renamed.push(song.title);
-    }
-    result.files.push({ name, text });
   }
   return result;
 }

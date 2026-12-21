@@ -80,27 +80,41 @@ test("the invisible characters of an EN-NL file's empty slides stay", () => {
   );
 });
 
-test("an arrangement with an EN-NL file is saved from that file", () => {
+test("an English arrangement gets its lyrics, to link, and its EN-NL file unchanged next to them, to paste", () => {
+  const bilingual = "VERSE\r\nThough the nations rage\r\n\r\nAl woedt\r\n";
   const result = exportSongs(
     [
       {
         id: "1",
         title: "Ancient Of Days",
         lyrics: "VERSE\nThough the nations rage",
-        bilingual: {
-          filename: "EN-NL.txt",
-          text: "VERSE\nThough the nations rage\n\nAl woedt",
-        },
+        bilingual: { filename: "EN-NL.txt", text: bilingual },
       },
     ],
     "win",
   );
   assert.deepEqual(result.files, [
-    {
-      name: "Ancient Of Days.txt",
-      text: "VERSE\n\nThough the nations rage\n\nAl woedt",
-    },
+    { name: "Ancient Of Days.txt", text: "VERSE\n\nThough the nations rage" },
+    { name: "Ancient Of Days (EN-NL).txt", text: bilingual },
   ]);
+});
+
+test("the EN-NL file's name gets the same unsafe characters replaced", () => {
+  const result = exportSongs(
+    [
+      {
+        id: "1",
+        title: "Wie is Hij?",
+        lyrics: "VERSE\nline",
+        bilingual: { filename: "EN-NL.txt", text: "VERSE\nline\n\nregel" },
+      },
+    ],
+    "win",
+  );
+  assert.deepEqual(
+    result.files.map((f) => f.name),
+    ["Wie is Hij-.txt", "Wie is Hij- (EN-NL).txt"],
+  );
 });
 
 test("an arrangement without an EN-NL file is saved from its lyrics", () => {
@@ -118,10 +132,10 @@ test("an arrangement without an EN-NL file is saved from its lyrics", () => {
   assert.deepEqual(result.files, [
     { name: "Stille Nacht.txt", text: "VERSE 1\n\nStille nacht" },
   ]);
-  assert.deepEqual(result.englishOnly, []);
+  assert.deepEqual(result.noBilingual, []);
 });
 
-test("an EN-NL file that can't be read falls back to the lyrics, and the note says so", () => {
+test("an EN-NL file that can't be read leaves only the lyrics, and the note says so", () => {
   const result = exportSongs(
     [
       {
@@ -136,7 +150,7 @@ test("an EN-NL file that can't be read falls back to the lyrics, and the note sa
   assert.deepEqual(result.files, [
     { name: "Yet Not I.txt", text: "VERSE\n\nWhat gift of grace" },
   ]);
-  assert.deepEqual(result.englishOnly, ["Yet Not I"]);
+  assert.deepEqual(result.noBilingual, ["Yet Not I"]);
 });
 
 test("a song without lyrics is not saved, and the note says so", () => {
