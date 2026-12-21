@@ -68,7 +68,7 @@ const fixed = {
   "size-target": "24px",
 };
 
-export type Token = keyof typeof themed;
+type Token = keyof typeof themed;
 
 const valuesOf = (theme: Theme) =>
   Object.fromEntries(

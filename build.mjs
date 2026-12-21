@@ -30,7 +30,7 @@ for (const browser of ["chrome", "firefox"]) {
   for (const name of ["content", "background"]) {
     await build({
       input: `src/${name}.ts`,
-      moduleTypes: { ".css": "text" },
+      moduleTypes: { ".css": "text", ".svg": "text" },
       // background.ts exports accessToken for its tests only; the browser never reads an export.
       checks: { missingNameOptionForIifeExport: false },
       output: { file: `${out}/${name}.js`, format: "iife" },
