@@ -3,7 +3,8 @@ import {
   groupIdOf,
   loadSong,
   plannedSongs,
-  slidesFileIds,
+  type PlannedSong,
+  ourSlidesFileIds,
   tagsWithControle,
   type Detect,
   type Doc,
@@ -75,6 +76,8 @@ export type PlanReply =
       upToDate: string[];
       skipped: string[];
       noSlides: string[];
+      handMade: string[];
+      noArrangement: string[];
       failed: string[];
     }
   | { kind: "failed"; error: string };
@@ -359,7 +362,10 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
     throw new Error(`arrangement ${arrangementId} has no slides to make`);
   }
   const attachments = `/songs/${song.id}/arrangements/${arrangementId}/attachments`;
-  const old = slidesFileIds(await getAll(get, `${attachments}?per_page=100`));
+  const old = await ourSlidesFileIds(
+    read,
+    await getAll(get, `${attachments}?per_page=100`),
+  );
   const fileId = await upload(slides);
   await call("POST", attachments, {
     data: {
@@ -370,11 +376,24 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
       },
     },
   });
+  let removed = 0;
   for (const id of old) {
-    await call("DELETE", `${attachments}/${id}`);
+    try {
+      await call("DELETE", `${attachments}/${id}`);
+      removed++;
+    } catch (e) {
+      if (e instanceof SignedOut) {
+        throw e;
+      }
+      // The new file is attached and is the newest, so an old one left behind (or already gone) does no harm.
+      console.warn(
+        `slides for arrangement ${arrangementId}: old file ${id} not removed:`,
+        e,
+      );
+    }
   }
   console.info(
-    `slides for arrangement ${arrangementId}: attached, ${old.length} old removed`,
+    `slides for arrangement ${arrangementId}: attached, ${removed} of ${old.length} old removed`,
   );
 }
 
@@ -501,8 +520,7 @@ async function loadPlanned(
   return { song, arrangement };
 }
 
-type Planned = { songId: string; arrangementId: string }[];
-type Outcome = "generated" | "upToDate" | "skipped" | "noSlides";
+type Outcome = "generated" | "upToDate" | "skipped" | "noSlides" | "handMade";
 
 async function generateOne(
   { song, arrangement }: PlannedSlides,
@@ -512,8 +530,11 @@ async function generateOne(
   if (state === "impossible") {
     return "noSlides";
   }
-  if (state === "current") {
-    return "upToDate";
+  if (state === "current" || state === "handMade") {
+    return state === "current" ? "upToDate" : "handMade";
+  }
+  if (state === "unread") {
+    throw new Error("the attached slides couldn't be downloaded");
   }
   if (!withErrors && hasErrors(song, arrangement)) {
     return "skipped";
@@ -524,22 +545,28 @@ async function generateOne(
 
 async function generateSlides(
   label: string,
-  planned: Planned,
+  planned: PlannedSong[],
   withErrors: boolean,
 ): Promise<PlanReply> {
   if (!(await canEdit())) {
     console.info(`${label}: slides refused, the user can't edit songs`);
     return { kind: "notEditor" };
   }
-  const titlesBy: Record<Outcome | "failed", string[]> = {
+  const titlesBy: Record<Outcome | "noArrangement" | "failed", string[]> = {
     generated: [],
     upToDate: [],
     skipped: [],
     noSlides: [],
+    handMade: [],
+    noArrangement: [],
     failed: [],
   };
-  for (const { songId, arrangementId } of planned) {
-    let title = `song ${songId}`;
+  for (const { songId, arrangementId, title: planTitle } of planned) {
+    let title = planTitle;
+    if (!arrangementId) {
+      titlesBy.noArrangement.push(title);
+      continue;
+    }
     try {
       // Each song is loaded inside its own turn, so a fix queued from the panel is never overwritten.
       const outcome = await oneAtATime(async () => {
@@ -559,6 +586,7 @@ async function generateSlides(
   console.info(
     `${label}: ${titlesBy.generated.length} generated, ${titlesBy.upToDate.length} up to date, ` +
       `${titlesBy.skipped.length} skipped, ${titlesBy.noSlides.length} without slides, ` +
+      `${titlesBy.handMade.length} made by hand, ${titlesBy.noArrangement.length} without arrangement, ` +
       `${titlesBy.failed.length} failed`,
   );
   return { kind: "slidesGenerated", ...titlesBy };

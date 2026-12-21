@@ -4,6 +4,7 @@ import { decode, valueAt, type Message } from "./proto.ts";
 import {
   fingerprintIn,
   fingerprintOf,
+  madeByUs,
   slidesFilename,
   slidesOf,
   type SlidesArrangement,
@@ -181,6 +182,8 @@ test("the same song gives the same file, and its fingerprint reads back from it"
   assert.deepEqual(a.bytes, b.bytes);
   assert.equal(fingerprintIn(a.bytes), fingerprintOf(song, arrangement));
   assert.equal(a.id, fingerprintOf(song, arrangement));
+  assert.ok(madeByUs(a.id), "the extension knows the file as its own");
+  assert.ok(!madeByUs("0A1B2C3D-0000-4000-8000-000000000000"));
 });
 
 test("the fingerprint changes with the lyrics, the sequence and the song's details", () => {
@@ -197,7 +200,14 @@ test("the fingerprint changes with the lyrics, the sequence and the song's detai
   assert.notEqual(fingerprintOf({ ...song, title: "Other" }, arrangement), id);
 });
 
-test("lyrics without headers, or with lines before the first header, give no slides", () => {
+test("lyrics without headers, with a header twice, or with lines before the first header, give no slides", () => {
+  assert.equal(
+    slidesOf(song, {
+      ...arrangement,
+      lyrics: "CHORUS\nla\n\nVERSE\nwij\n\nCHORUS\nla",
+    }),
+    null,
+  );
   assert.equal(
     slidesOf(song, { ...arrangement, lyrics: "Wij zingen\nsamen" }),
     null,

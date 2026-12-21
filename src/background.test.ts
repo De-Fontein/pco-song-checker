@@ -142,7 +142,7 @@ Object.assign(globalThis, {
       }
       const path = url.slice(API.length);
       const method = init?.method ?? "GET";
-      const opened = path.match(/^\/attachments\/(\w+)\/open$/);
+      const opened = path.match(/^\/attachments\/([\w-]+)\/open$/);
       if (method === "POST" && opened) {
         return Response.json({
           data: { attributes: { attachment_url: S3 + opened[1] } },
@@ -539,11 +539,21 @@ const uploadedNames = () =>
     .filter((w) => w.path === UPLOAD)
     .map((w) => (w.body as { filename: string }).filename);
 
-test("a slides fix uploads, attaches the new file, then deletes the old one", async () => {
+// Slides the extension made before the song was renamed: its own file, out of date.
+const staleSlides = () =>
+  slidesOf(
+    { ...amazingGrace, title: "Amazing Grace (old)" },
+    amazingGrace.arrangements[0]!,
+  )!.bytes;
+
+test("a slides fix uploads, attaches the new file, then deletes its old one and keeps a hand-made one", async () => {
   permission("Editor");
-  const stale = slidesFile("old", "2026-12-01T10:00:00Z");
-  (docs[attachmentsPath]!.data as unknown[]).push(stale);
-  files["old"] = new TextEncoder().encode("not a presentation");
+  (docs[attachmentsPath]!.data as unknown[]).push(
+    slidesFile("mine", "2026-11-01T10:00:00Z"),
+    slidesFile("old", "2026-12-01T10:00:00Z"),
+  );
+  files["mine"] = new TextEncoder().encode("a presentation made by hand");
+  files["old"] = staleSlides();
   const reply = await fix("ruleSlidesOutdated", arrangementId);
   const slides = slidesOf(amazingGrace, amazingGrace.arrangements[0]!)!;
   assert.deepEqual(writes, [
@@ -577,9 +587,10 @@ test("a slides fix uploads, attaches the new file, then deletes the old one", as
   ]);
   assert.deepEqual(uploads["upload-1"], slides.bytes);
   assert.ok(!attachedFiles().includes("old"));
-  assert.equal(
-    reply.kind === "loaded" && reply.song.arrangements[0]!.slides?.fingerprint,
-    slides.id,
+  assert.ok(attachedFiles().includes("mine"), "a hand-made file stays");
+  assert.deepEqual(
+    reply.kind === "loaded" && reply.song.arrangements[0]!.slides,
+    { fingerprint: slides.id },
     "the song as saved has current slides",
   );
   assert.ok(
@@ -608,13 +619,31 @@ test("other files stay when slides are replaced", async () => {
 
 test("the old slides stay when attaching the new file fails", async () => {
   (docs[attachmentsPath]!.data as unknown[]).push(
-    slidesFile("old", "2026-12-01T10:00:00Z"),
+    slidesFile("old-kept", "2026-12-01T10:00:00Z"),
   );
+  files["old-kept"] = staleSlides();
   attachFails = true;
   const reply = await fix("ruleSlidesOutdated", arrangementId);
   assert.equal(reply.kind, "failed");
   assert.ok(!writes.some((w) => w.method === "DELETE"));
-  assert.ok(attachedFiles().includes("old"));
+  assert.ok(attachedFiles().includes("old-kept"));
+});
+
+test("an old file that is already gone doesn't fail the fix", async () => {
+  (docs[attachmentsPath]!.data as unknown[]).push(
+    slidesFile("old-gone", "2026-12-01T10:00:00Z"),
+  );
+  files["old-gone"] = staleSlides();
+  await withFetch(
+    (url) =>
+      url.endsWith("/attachments/old-gone")
+        ? Promise.resolve(new Response("", { status: 404 }))
+        : null,
+    async () => {
+      const reply = await fix("ruleSlidesOutdated", arrangementId);
+      assert.equal(reply.kind, "loaded");
+    },
+  );
 });
 
 test("an upload without a file id fails before anything is attached", async () => {
@@ -702,14 +731,14 @@ const slidesIn = (song: Song) => slidesOf(song, song.arrangements[0]!)!;
 const attachCurrent = (song: Song) => {
   const path = `/songs/${song.id}/arrangements/${song.arrangements[0]!.id}/attachments?per_page=100`;
   (docs[path]!.data as unknown[]).push({
-    ...slidesFile("current", "2026-12-01T10:00:00Z"),
+    ...slidesFile(`current-${song.id}`, "2026-12-01T10:00:00Z"),
     attributes: {
-      ...slidesFile("current", "").attributes,
+      ...slidesFile(`current-${song.id}`, "").attributes,
       filename: `${song.title}.pro`,
       created_at: "2026-12-01T10:00:00Z",
     },
   });
-  files["current"] = slidesIn(song).bytes;
+  files[`current-${song.id}`] = slidesIn(song).bytes;
 };
 const planSlides = (withErrors?: true) =>
   send({ type: "planSlides", planId: "7", ...(withErrors && { withErrors }) });
@@ -734,6 +763,8 @@ test("songs with errors wait, the others are generated in plan order", async () 
     upToDate: ["Fourth Song"],
     skipped: ["Amazing Grace"],
     noSlides: ["Plain Song"],
+    handMade: [],
+    noArrangement: [],
     failed: [],
   });
   assert.deepEqual(uploadedNames(), ["Second Song.pro"]);
@@ -749,6 +780,8 @@ test("generating all makes the slides of songs with errors too", async () => {
     upToDate: [],
     skipped: [],
     noSlides: [],
+    handMade: [],
+    noArrangement: [],
     failed: [],
   });
   assert.deepEqual(
@@ -769,6 +802,8 @@ test("slides that are up to date are not written again", async () => {
     upToDate: ["Fourth Song"],
     skipped: [],
     noSlides: [],
+    handMade: [],
+    noArrangement: [],
     failed: [],
   });
   assert.deepEqual(writes, []);
@@ -837,22 +872,56 @@ test("a song that fails doesn't lose the report of the others", async () => {
         upToDate: ["Fourth Song"],
         skipped: [],
         noSlides: [],
+        handMade: [],
+        noArrangement: [],
         failed: ["Third Song"],
       });
     },
   );
 });
 
-test("a song that can't be loaded is named by its id", async () => {
+test("a song that can't be loaded is named by its plan title", async () => {
   permission("Editor");
   plan(second, noHeaders);
   delete docs[`/songs/${noHeaders.id}/arrangements?per_page=100`];
   const reply = await planSlides(true);
-  assert.equal(reply.kind === "slidesGenerated" && reply.failed[0], "song 3");
+  assert.equal(
+    reply.kind === "slidesGenerated" && reply.failed[0],
+    "Plain Song",
+  );
   assert.equal(
     reply.kind === "slidesGenerated" && reply.generated[0],
     "Second Song",
   );
+});
+
+test("hand-made slides are left alone, and a song without arrangement is named", async () => {
+  permission("Editor");
+  plan(second);
+  const items = docs["/plans/7/items?per_page=100"]!.data as unknown[];
+  items.push({
+    id: "loose",
+    type: "Item",
+    attributes: { title: "Loose Song" },
+    relationships: { song: { data: { id: "9" } } },
+  });
+  const path = `/songs/${second.id}/arrangements/${second.arrangements[0]!.id}/attachments?per_page=100`;
+  (docs[path]!.data as unknown[]).push(
+    slidesFile("by-hand", "2026-12-01T10:00:00Z"),
+  );
+  files["by-hand"] = new TextEncoder().encode("a presentation made by hand");
+  const reply = await planSlides(true);
+  assert.deepEqual(reply, {
+    kind: "slidesGenerated",
+    generated: [],
+    upToDate: [],
+    skipped: [],
+    noSlides: [],
+    handMade: ["Second Song"],
+    noArrangement: ["Loose Song"],
+    failed: [],
+  });
+  assert.deepEqual(writes, []);
 });
 
 test("signing out during a plan is reported as signed out", async () => {

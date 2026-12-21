@@ -1,4 +1,4 @@
-import { fingerprintIn } from "./propresenter/slides.ts";
+import { fingerprintIn, madeByUs } from "./propresenter/slides.ts";
 import { bilingualFileOf } from "./rules/bilingual.ts";
 import { sungText } from "./rules/chart.ts";
 import { defaults } from "./rules/settings.ts";
@@ -69,7 +69,8 @@ export async function getAll(get: Get, path: string): Promise<Doc> {
   if (!first.meta?.next) {
     return first;
   }
-  const data = list<Record<string, unknown>>(first);
+  // A copy: get may cache the first page, which must stay as PCO sent it.
+  const data = [...list<Record<string, unknown>>(first)];
   const separator = path.includes("?") ? "&" : "?";
   let page = first;
   while (page.meta?.next) {
@@ -119,11 +120,38 @@ async function loadBilingual(
 const isSlidesFile = (f: Resource<AttachmentAttributes>) =>
   /\.pro$/i.test(f.attributes.filename);
 
-// The ids of the ProPresenter files attached to an arrangement, from its attachments document.
-export const slidesFileIds = (attachments: Doc): string[] =>
-  list<AttachmentAttributes>(attachments)
-    .filter(isSlidesFile)
-    .map((f) => f.id);
+// A file never changes under its attachment id (a new upload gets a new one), so each is downloaded once.
+const fingerprints = new Map<string, string | null>();
+
+// The fingerprint in an attached .pro file; undefined when it couldn't be downloaded.
+async function fingerprintOfFile(
+  read: Read,
+  id: string,
+): Promise<string | null | undefined> {
+  if (!fingerprints.has(id)) {
+    const content = await read(id);
+    if (!content) {
+      return undefined;
+    }
+    fingerprints.set(id, fingerprintIn(content.bytes()));
+  }
+  return fingerprints.get(id);
+}
+
+// The ids of the .pro files the extension made, from an arrangement's attachments document. A file that can't be
+// downloaded stays, since it may be a person's.
+export async function ourSlidesFileIds(
+  read: Read,
+  attachments: Doc,
+): Promise<string[]> {
+  const files = list<AttachmentAttributes>(attachments).filter(isSlidesFile);
+  const ours = await Promise.all(
+    files.map(async (f) =>
+      madeByUs((await fingerprintOfFile(read, f.id)) ?? null) ? [f.id] : [],
+    ),
+  );
+  return ours.flat();
+}
 
 // Only the newest .pro counts: an older one may still be there after a failed clean-up.
 async function loadSlides(
@@ -138,8 +166,11 @@ async function loadSlides(
   if (!newest) {
     return null;
   }
-  const content = await read(newest.id);
-  return { fingerprint: content && fingerprintIn(content.bytes()) };
+  const fingerprint = await fingerprintOfFile(read, newest.id);
+  if (fingerprint === undefined) {
+    return "unread";
+  }
+  return fingerprint && madeByUs(fingerprint) ? { fingerprint } : "handMade";
 }
 
 async function loadArrangement(
@@ -256,7 +287,12 @@ export async function loadSong(
   };
 }
 
-export type PlannedSong = { songId: string; arrangementId: string };
+// arrangementId is null when the plan has no arrangement chosen for the song; title is the plan item's.
+export type PlannedSong = {
+  songId: string;
+  arrangementId: string | null;
+  title: string;
+};
 
 const relatedId = (item: Resource, name: string) =>
   item.relationships?.[name]?.data?.id;
@@ -271,14 +307,20 @@ export async function plannedSongs(
     get,
     `/plans/${encodeURIComponent(planId)}/items?per_page=100`,
   );
-  const planned = list<Record<string, unknown>>(doc).flatMap((item) => {
+  const planned = list<{ title: string }>(doc).flatMap((item) => {
     const songId = relatedId(item, "song");
-    const arrangementId = relatedId(item, "arrangement");
-    return songId && arrangementId ? [{ songId, arrangementId }] : [];
+    const arrangementId = relatedId(item, "arrangement") ?? null;
+    return songId
+      ? [{ songId, arrangementId, title: item.attributes.title }]
+      : [];
   });
-  // A Map keeps the first place of a song that is planned twice.
-  const once = new Map(
-    planned.map((p) => [`${p.songId}/${p.arrangementId}`, p]),
-  );
+  // A song planned twice keeps its first item: its place and its title.
+  const once = new Map<string, PlannedSong>();
+  for (const p of planned) {
+    const key = `${p.songId}/${p.arrangementId}`;
+    if (!once.has(key)) {
+      once.set(key, p);
+    }
+  }
   return [...once.values()];
 }

@@ -129,7 +129,10 @@ async function checkAll(): Promise<PlanCheck[]> {
   const result: PlanCheck[] = [];
   for (const p of plans) {
     const songs = await Promise.all(p.songs.map(check));
-    const slidesToFix = songs.filter((s) => s.slidesToFix).length;
+    // A song planned twice is generated once, so it counts once; the url names song and arrangement.
+    const slidesToFix = new Set(
+      songs.filter((s) => s.slidesToFix).map((s) => s.url),
+    ).size;
     result.push({ ...p, songs, slidesToFix, state: readState(p.id) });
   }
   console.log(

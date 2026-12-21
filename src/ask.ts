@@ -6,10 +6,14 @@ export type Ask = {
   (req: Exclude<Request, PlanRequest>): Promise<Reply>;
 };
 
-export const ask: Ask = (req: Request) =>
-  chrome.runtime
-    .sendMessage(req)
-    .catch((e: unknown) => ({ kind: "failed", error: String(e) }));
+// sendMessage throws right away, not in its promise, once an extension update cut this script off.
+export const ask: Ask = async (req: Request) => {
+  try {
+    return await chrome.runtime.sendMessage(req);
+  } catch (e) {
+    return { kind: "failed", error: String(e) };
+  }
+};
 
 // Opens the sign-in window; the reason when it fails, for example because the user closed it.
 export async function signInError(): Promise<string | null> {

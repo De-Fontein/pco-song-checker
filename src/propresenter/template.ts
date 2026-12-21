@@ -2,6 +2,9 @@
 // ProPresenter 22.1. Don't edit by hand: run the script again.
 import type { Message, Schema } from "./proto.ts";
 
+// A hash of everything below, part of each fingerprint: a new template makes every attached file out of date.
+export const styleHash = "0335f5b3477a2c72";
+
 export const schema: Schema = {
   Action: {
     uuid: [1, "message", "UUID"],

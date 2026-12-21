@@ -81,7 +81,7 @@ test("overview counts songs to fix and lists services without a leader", () => {
 });
 
 test("overview with nothing to fix", () => {
-  const clean = plan();
+  const clean = plan({ slidesToFix: 0 });
   clean.songs[0]!.must = [];
   clean.songs[0]!.should = [];
   assert.equal(
@@ -102,6 +102,20 @@ test("overview names the songs with missing or outdated slides, once per plan", 
   assert.ok(mail.text.includes(quote("1 song")));
   assert.equal(mail.text.match(/ProPresenter slides/g)?.length, 2);
   assert.ok(mail.html.includes(quote("2 songs").replace(/"/g, "&quot;")));
+});
+
+test("an overview with only slides to make doesn't say all songs are ready", () => {
+  const p = plan({ slidesToFix: 2 });
+  for (const s of p.songs) {
+    s.must = [];
+    s.should = [];
+  }
+  const mail = overviewEmail([p]);
+  assert.equal(
+    mail.subject,
+    "Songs ready, ProPresenter slides needed for 2 songs",
+  );
+  assert.ok(mail.html.includes("slides needed"), "the preheader says so too");
 });
 
 test("leader emails never mention slides", () => {

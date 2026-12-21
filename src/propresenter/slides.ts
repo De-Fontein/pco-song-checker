@@ -16,6 +16,7 @@ import {
   groupColours,
   rtfHead,
   schema,
+  styleHash,
   timeline,
 } from "./template.ts";
 
@@ -33,8 +34,13 @@ export type SlidesArrangement = Pick<
 >;
 export type Slides = { filename: string; bytes: Uint8Array; id: string };
 
-// Raise it when the slides change for the same song, so every attached file counts as out of date.
+// Raise it when this file changes how slides are made, so every attached file counts as out of date. A new
+// template counts by itself, through its styleHash.
 const generation = 1;
+
+// Every presentation the extension makes has a UUID that starts with this, so it can tell its own files from
+// ones a person attached, and never replaces or deletes those.
+const OURS = "5C5C0DE5";
 
 // Four 32-bit FNV-1a hashes with different seeds: stable everywhere, without crypto APIs Apps Script lacks.
 // It hashes the string's UTF-16 units, which every JavaScript engine gives alike, so it needs no UTF-8.
@@ -62,9 +68,11 @@ export const fingerprintOf = (
   song: SlidesSong,
   arrangement: SlidesArrangement,
 ): string =>
+  OURS +
   uuidOf(
     JSON.stringify([
       generation,
+      styleHash,
       song.title,
       song.author,
       song.copyright,
@@ -73,7 +81,10 @@ export const fingerprintOf = (
       arrangement.sequence,
       arrangement.lyrics,
     ]),
-  );
+  ).slice(OURS.length);
+
+export const madeByUs = (fingerprint: string | null) =>
+  fingerprint?.startsWith(OURS) ?? false;
 
 // The fingerprint of an attached .pro file; null when it isn't one. The UUID is ASCII, so each byte is a character.
 export function fingerprintIn(bytes: Uint8Array): string | null {
@@ -81,7 +92,8 @@ export function fingerprintIn(bytes: Uint8Array): string | null {
     const uuid = fieldIn(bytes, schema.Presentation!.uuid![0]);
     const text = uuid && fieldIn(uuid, schema.UUID!.string![0]);
     return text ? String.fromCharCode(...text) : null;
-  } catch {
+  } catch (e) {
+    console.warn(`not a ProPresenter file: ${String(e)}`);
     return null;
   }
 }
@@ -120,12 +132,17 @@ type Group = { name: string; slides: string[][] };
 export function groupsOf(arrangement: SlidesArrangement): Group[] | null {
   const sections = sectionsOf(linesOf(arrangement.lyrics), defaults);
   const before = sections.find((s) => !isHeaded(s));
-  if (before?.lines.some((l) => !blank(l.text)) || !sections.some(isHeaded)) {
+  const headed = sections.filter(isHeaded);
+  const keys = new Set(headed.map((s) => keyOf(s.header.text)));
+  // A header twice would give two groups one name, and ProPresenter's sequence would only find the last one.
+  // ruleHeaderRepeated reports it.
+  const repeated = keys.size !== headed.length;
+  if (before?.lines.some((l) => !blank(l.text)) || !headed.length || repeated) {
     return null;
   }
   // The group gets the sequence's spelling ("Pre-Chorus"), so ProPresenter matches PCO's sequence to it.
   const spelling = new Map(arrangement.sequence.map((s) => [keyOf(s), s]));
-  return sections.filter(isHeaded).map((s) => {
+  return headed.map((s) => {
     const slides = blocksOf(s.lines).map((block) =>
       block.map((line) => line.text.trimEnd()),
     );
@@ -168,7 +185,8 @@ function ccliOf(song: SlidesSong): Message {
   };
 }
 
-// null when the lyrics have no headers, or lines before the first header: only a person knows their group.
+// null when the lyrics have no headers, a header twice, or lines before the first header: only a person can sort
+// those out.
 export function slidesOf(
   song: SlidesSong,
   arrangement: SlidesArrangement,
@@ -199,6 +217,7 @@ export function slidesOf(
   const byKey = new Map(
     cueGroups.map((g) => [keyOf(g.group.name), g.group.uuid]),
   );
+  // A sequence item without a header has no slides to play; the sequence rules report it.
   const order = arrangement.sequence.flatMap((s) => byKey.get(keyOf(s)) ?? []);
   const arrangementId = { string: uuidOf(`${id}:arrangement`) };
   const presentation: Message = {

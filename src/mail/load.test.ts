@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Doc } from "../pco.ts";
 import type { Summary } from "../rules/check.ts";
-import { fakeApi } from "../fake-pco.ts";
+import { contentOf, fakeApi } from "../fake-pco.ts";
+import { slidesOf } from "../propresenter/slides.ts";
 import { amazingGrace } from "../rules/fixtures/amazing-grace.ts";
 import { checkPlannedSong, findingTitles, loadPlans } from "./load.ts";
 
@@ -184,7 +185,9 @@ test("the mailer reads the .pro file and counts a song with outdated slides", as
     async (path) => api[path]!,
     async (id) => {
       read.push(id);
-      return null;
+      // Slides the extension made before the song was renamed.
+      const renamed = { ...amazingGrace, title: "Amazing Grace (old)" };
+      return contentOf(slidesOf(renamed, amazingGrace.arrangements[0]!)!.bytes);
     },
     {
       songId: amazingGrace.id,

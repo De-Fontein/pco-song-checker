@@ -25,11 +25,15 @@ test("slides made from other lyrics are out of date", () => {
   );
 });
 
-test("a file that can't be read as slides is out of date", () => {
-  assert.equal(
-    rule({ slides: { fingerprint: null } }).rule,
-    "ruleSlidesOutdated",
-  );
+test("slides made by hand, or that couldn't be downloaded, are only noted", () => {
+  assert.deepEqual(rule({ slides: "handMade" }), {
+    rule: "ruleSlidesHandMade",
+    status: "info",
+  });
+  assert.deepEqual(rule({ slides: "unread" }), {
+    rule: "ruleSlidesUnread",
+    status: "info",
+  });
 });
 
 test("slides made from the song as it is now pass", () => {

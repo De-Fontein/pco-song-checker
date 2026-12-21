@@ -312,9 +312,13 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
   const open = songs.filter(isOpen);
   const must = songs.reduce((n, s) => n + s.must.length, 0);
   const should = songs.reduce((n, s) => n + s.should.length, 0);
+  const slidesToFix = plans.reduce((n, p) => n + p.slidesToFix, 0);
+  // "All songs ready" would hide the slides line below it.
   const subject = open.length
     ? tn("mailOverviewSubject", open.length)
-    : t("mailOverviewSubjectNone");
+    : slidesToFix
+      ? t("mailOverviewSubjectSlides", tn("mailSongs", slidesToFix))
+      : t("mailOverviewSubjectNone");
   const preheader = plans
     .map((p) => {
       const n = p.songs.filter(isOpen).length;
@@ -322,7 +326,9 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
         ? t("mailPreNoSongs")
         : n
           ? tn("mailSongs", n)
-          : t("mailPreReady");
+          : p.slidesToFix
+            ? t("mailPreSlides")
+            : t("mailPreReady");
       return `${shortDate(p.date)}: ${status}`;
     })
     .join(" · ");

@@ -8,6 +8,8 @@ type Answer = PlanReply | { kind: "signInFailed"; error: string };
 
 const msg = (name: string, subs?: string[]) =>
   chrome.i18n.getMessage(name, subs);
+// Read now: after an extension update the old script can't reach chrome.i18n any more.
+const reloadText = msg("reloadPage");
 
 const paragraph = (text: string, className = "") =>
   Object.assign(document.createElement("p"), { textContent: text, className });
@@ -33,20 +35,35 @@ function resultOf(
   reply: Extract<PlanReply, { kind: "slidesGenerated" }>,
   asked: Asked,
 ) {
-  const { generated, upToDate, skipped, noSlides, failed } = reply;
-  if (
-    !generated.length &&
-    !skipped.length &&
-    !noSlides.length &&
-    !failed.length
-  ) {
-    return [paragraph(msg("slidesAllUpToDate"))];
+  const {
+    generated,
+    upToDate,
+    skipped,
+    noSlides,
+    handMade,
+    noArrangement,
+    failed,
+  } = reply;
+  const others = [
+    generated,
+    skipped,
+    noSlides,
+    handMade,
+    noArrangement,
+    failed,
+  ];
+  if (others.every((titles) => !titles.length)) {
+    return [
+      paragraph(msg(upToDate.length ? "slidesAllUpToDate" : "slidesNoSongs")),
+    ];
   }
   return [
     ...songsGroup("slidesGenerated", generated, "slidesRefreshHint"),
     ...songsGroup("slidesSongsFailed", failed),
     ...(skipped.length ? questionAbout(skipped, asked) : []),
     ...songsGroup("slidesNoSlides", noSlides),
+    ...songsGroup("slidesNoArrangement", noArrangement),
+    ...songsGroup("slidesHandMade", handMade),
     ...songsGroup("slidesUpToDate", upToDate),
   ];
 }
@@ -84,7 +101,7 @@ async function answerTo(req: PlanRequest): Promise<Answer> {
     return reply;
   }
   const error = await signInError();
-  return error ? { kind: "signInFailed", error } : ask(req);
+  return error !== null ? { kind: "signInFailed", error } : ask(req);
 }
 
 // One run from a button: it shows it is busy, and the note says what was made and what needs a person.
@@ -93,20 +110,27 @@ async function generateFrom(
   note: HTMLElement,
   req: PlanRequest,
 ): Promise<void> {
+  if (!chrome.runtime?.id) {
+    note.replaceChildren(paragraph(reloadText));
+    return;
+  }
   const label = button.textContent;
   button.disabled = true;
   button.textContent = msg("slidesBusy");
   note.replaceChildren();
-  const answer = await answerTo(req);
-  note.replaceChildren(
-    ...noteOf(answer, {
-      generate: () =>
-        void generateFrom(button, note, { ...req, withErrors: true }),
-      skip: () => note.replaceChildren(),
-    }),
-  );
-  button.disabled = false;
-  button.textContent = label;
+  try {
+    const answer = await answerTo(req);
+    note.replaceChildren(
+      ...noteOf(answer, {
+        generate: () =>
+          void generateFrom(button, note, { ...req, withErrors: true }),
+        skip: () => note.replaceChildren(),
+      }),
+    );
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
 }
 
 function noteOf(answer: Answer, asked: Asked): Node[] {
@@ -186,9 +210,19 @@ export function watchPlanPage(): void {
       add.parentElement.prepend(button);
     }
   };
-  place();
-  new MutationObserver(place).observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-  });
+  // Only a plan page is watched; Turbo's navigation to and from one fires turbo:load.
+  const observer = new MutationObserver(place);
+  const watch = () => {
+    place();
+    if (planIdFromUrl(location.href)) {
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+      });
+    } else {
+      observer.disconnect();
+    }
+  };
+  watch();
+  document.addEventListener("turbo:load", watch);
 }

@@ -467,8 +467,8 @@ button.addEventListener("click", async () => {
   const error = await signInError();
   button.disabled = false;
   // A closed sign-in window is an error too; stay signed out and keep the reason in the tooltip.
-  button.title = error ? msg("signInFailed", [error]) : "";
-  if (!error) {
+  button.title = error !== null ? msg("signInFailed", [error]) : "";
+  if (error === null) {
     void load();
   }
 });

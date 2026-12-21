@@ -70,12 +70,14 @@ The extension makes ProPresenter presentations (`.pro` files) from arrangements 
 - The songs are made one at a time, each from the song as PCO has it at that moment, so a fix saved from the panel meanwhile is never overwritten with slides from older lyrics. A song that can't be made is named in the note ("Couldn't generate slides for") and doesn't stop the others.
 - The slides have one group for each header in the lyrics, with the group name spelled as in the sequence, so ProPresenter matches the sequence to the groups. Every block of lyrics is one slide. A header with no lyrics under it gets an empty slide.
 - The slides are made from the selected arrangement's lyrics and sequence. The song's title, author, copyright and CCLI number go in the presentation's copyright details.
-- Lyrics without headers, or with lines before the first header, give no slides, because only a person knows which group they belong to. The header rules already report this.
+- Lyrics without headers, with a header twice, or with lines before the first header, give no slides, because only a person can sort those out. The header rules already report this.
 - The file is named exactly `<song title>.pro`. Only characters Windows or a Mac can't store in a file name become `-`.
-- The slides are up to date when they are made from the song as it is now. _(should)_ The file's UUID is a fingerprint of the title, author, copyright, CCLI number, arrangement name, sequence and lyrics, so the checker can tell from the attached file alone. When several `.pro` files are attached, the newest counts. The fix, "Fix" in the panel, generates the slides again.
-- A new file is attached first, and only then are the arrangement's other `.pro` files deleted, so an arrangement is never without slides.
+- The slides are up to date when they are made from the song as it is now. _(should)_ The file's UUID is a fingerprint of the title, author, copyright, CCLI number, arrangement name, sequence, lyrics and slide style, so the checker can tell from the attached file alone. When several `.pro` files are attached, the newest counts. When it can't be downloaded, the slides aren't judged, and the panel says so. The fix, "Fix" in the panel, generates the slides again.
+- A new file is attached first, and only then are the arrangement's older generated `.pro` files deleted, so an arrangement is never without slides.
+- A `.pro` file someone attached by hand is never replaced or deleted. The UUID of every generated file starts the same way, so the extension knows its own. When the newest `.pro` is one made by hand, the checker only notes it, and the plan button leaves that song alone and names it.
+- A song in the plan without an arrangement chosen is named in the note.
 - ProPresenter keeps the old version of a presentation in its library as "<song title>-1" when it gets a new one. Operators delete these now and then.
-- The song check emails keep the slides out of the worship leader's emails and out of the per-song lists. The Monday overview has one line per plan, with the number of songs whose slides are missing or out of date, and points to the "Generate ProPresenter Slides" button.
+- The song check emails keep the slides out of the worship leader's emails and out of the per-song lists. The Monday overview has one line per plan, with the number of songs whose slides are missing or out of date, and points to the "Generate ProPresenter Slides" button. When only slides are left to do, its subject says so instead of "All songs ready".
 - Slides with the Dutch translation under the English are not made yet. English arrangements still need the `EN-NL.txt` file and the manual steps in ProPresenter.
 
 ## Sequence rules

@@ -8,7 +8,9 @@ import {
   tagsWithControle,
 } from "./pco.ts";
 import type { Content, Doc } from "./pco.ts";
+import { encode } from "./propresenter/proto.ts";
 import { slidesOf } from "./propresenter/slides.ts";
+import { schema } from "./propresenter/template.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
 import { contentOf, fakeApi, groups, tag } from "./fake-pco.ts";
 
@@ -212,23 +214,32 @@ test("an arrangement's slides are the fingerprint of its newest .pro file", asyn
   assert.deepEqual(read, ["new"], "only the newest .pro is read");
 });
 
-test("a .pro file that can't be read or isn't one has no fingerprint", async () => {
+test("a .pro file the extension didn't make is hand-made; one that can't be downloaded is unread", async () => {
   const docs = fakeApi();
   const files = `/songs/${amazingGrace.id}/arrangements/${amazingGrace.arrangements[0]!.id}/attachments?per_page=100`;
-  docs[files] = {
-    data: [slidesFile("1", "Amazing Grace.pro", "2026-12-05T10:00:00Z")],
-  };
-  const load = (bytes: Uint8Array | null) =>
-    loadSong(
+  // Each file gets its own id, as in PCO: the fingerprint of an id is downloaded once.
+  const load = (id: string, bytes: Uint8Array | null) => {
+    docs[files] = {
+      data: [slidesFile(id, "Amazing Grace.pro", "2026-12-05T10:00:00Z")],
+    };
+    return loadSong(
       async (path) => docs[path]!,
       async () => null,
       async () => bytes && contentOf(bytes),
       amazingGrace.id,
     );
-  const notPro = await load(new TextEncoder().encode("VERSE 1\nhello"));
-  assert.deepEqual(notPro.arrangements[0]!.slides, { fingerprint: null });
-  const unreadable = await load(null);
-  assert.deepEqual(unreadable.arrangements[0]!.slides, { fingerprint: null });
+  };
+  const exported = encode(
+    { uuid: { string: "0A1B2C3D-0000-4000-8000-000000000000" } },
+    "Presentation",
+    schema,
+  );
+  const fromProPresenter = await load("exported", exported);
+  assert.equal(fromProPresenter.arrangements[0]!.slides, "handMade");
+  const notPro = await load("text", new TextEncoder().encode("VERSE 1\nhello"));
+  assert.equal(notPro.arrangements[0]!.slides, "handMade");
+  const unreadable = await load("unreadable", null);
+  assert.equal(unreadable.arrangements[0]!.slides, "unread");
 });
 
 test("an arrangement without a .pro file has no slides", async () => {
@@ -241,18 +252,15 @@ test("an arrangement without a .pro file has no slides", async () => {
   assert.equal(song.arrangements[0]!.slides, null);
 });
 
-test("a plan gives its songs in order, a song planned twice once", async () => {
+test("a plan gives its songs in order, a song planned twice once, one without arrangement too", async () => {
   const item = (id: string, songId?: string, arrangementId?: string) => ({
     id,
     type: "Item",
     attributes: { title: id },
-    relationships:
-      songId && arrangementId
-        ? {
-            song: { data: { id: songId } },
-            arrangement: { data: { id: arrangementId } },
-          }
-        : {},
+    relationships: {
+      ...(songId && { song: { data: { id: songId } } }),
+      ...(arrangementId && { arrangement: { data: { id: arrangementId } } }),
+    },
   });
   const docs: Record<string, Doc> = {
     "/plans/7/items?per_page=100": {
@@ -262,6 +270,7 @@ test("a plan gives its songs in order, a song planned twice once", async () => {
         item("two", "s2", "a2"),
         item("again", "s1", "a1"),
         item("other arrangement", "s1", "a3"),
+        item("no arrangement", "s4"),
       ],
     },
   };
@@ -271,9 +280,10 @@ test("a plan gives its songs in order, a song planned twice once", async () => {
     return docs[path]!;
   }, "7");
   assert.deepEqual(songs, [
-    { songId: "s1", arrangementId: "a1" },
-    { songId: "s2", arrangementId: "a2" },
-    { songId: "s1", arrangementId: "a3" },
+    { songId: "s1", arrangementId: "a1", title: "one" },
+    { songId: "s2", arrangementId: "a2", title: "two" },
+    { songId: "s1", arrangementId: "a3", title: "other arrangement" },
+    { songId: "s4", arrangementId: null, title: "no arrangement" },
   ]);
   assert.equal(asked.length, 1);
 });
@@ -307,11 +317,27 @@ test("a plan with more items than one page gives the songs of every page", async
     return docs[path]!;
   }, "7");
   assert.deepEqual(songs, [
-    { songId: "s1", arrangementId: "a1" },
-    { songId: "s2", arrangementId: "a2" },
-    { songId: "s3", arrangementId: "a3" },
+    { songId: "s1", arrangementId: "a1", title: "one" },
+    { songId: "s2", arrangementId: "a2", title: "two" },
+    { songId: "s3", arrangementId: "a3", title: "three" },
   ]);
   assert.equal(asked.length, 3);
+});
+
+test("paging leaves the first page as it came, so a get that caches it reads the same list again", async () => {
+  const resource = (id: string) => ({ id, type: "Tag", attributes: {} });
+  const pages: Record<string, Doc> = {
+    "/tags?per_page=100": {
+      data: [resource("1")],
+      meta: { next: { offset: 100 } },
+    },
+    "/tags?per_page=100&offset=100": { data: [resource("2")] },
+  };
+  const cached = async (path: string) => pages[path]!;
+  const first = await getAll(cached, "/tags?per_page=100");
+  const again = await getAll(cached, "/tags?per_page=100");
+  assert.deepEqual(again.data, first.data);
+  assert.equal((again.data as unknown[]).length, 2);
 });
 
 test("paging adds the offset to a path without a query", async () => {

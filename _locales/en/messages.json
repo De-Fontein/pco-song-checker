@@ -280,6 +280,18 @@
   "ruleSlidesOutdatedTitle": {
     "message": "ProPresenter slides out of date"
   },
+  "ruleSlidesHandMade": {
+    "message": "These ProPresenter slides were attached by hand, so the checker doesn't check or replace them. Remove the file to have the slides generated."
+  },
+  "ruleSlidesHandMadeTitle": {
+    "message": "ProPresenter slides made by hand"
+  },
+  "ruleSlidesUnread": {
+    "message": "The ProPresenter slides couldn't be downloaded, so they aren't checked. Open the song again later."
+  },
+  "ruleSlidesUnreadTitle": {
+    "message": "ProPresenter slides not checked"
+  },
   "ruleLyricsNotEmpty": {
     "message": "The lyrics are not empty."
   },
@@ -799,6 +811,14 @@
   "mailOverviewSubjectNone": {
     "message": "All songs ready for the next 2 weeks"
   },
+  "mailOverviewSubjectSlides": {
+    "message": "Songs ready, ProPresenter slides needed for $SONGS$",
+    "placeholders": {
+      "songs": {
+        "content": "$1"
+      }
+    }
+  },
   "mailSongsOne": {
     "message": "$COUNT$ song",
     "placeholders": {
@@ -817,6 +837,9 @@
   },
   "mailPreReady": {
     "message": "ready"
+  },
+  "mailPreSlides": {
+    "message": "slides needed"
   },
   "mailPreNoSongs": {
     "message": "no songs yet"
@@ -907,11 +930,20 @@
   "slidesNoSlides": {
     "message": "No headers, or lines before the first header"
   },
+  "slidesNoArrangement": {
+    "message": "No arrangement chosen in the plan"
+  },
+  "slidesHandMade": {
+    "message": "Slides made by hand, left alone"
+  },
   "slidesSongsFailed": {
     "message": "Couldn't generate slides"
   },
   "slidesAllUpToDate": {
     "message": "All ProPresenter slides are up to date."
+  },
+  "slidesNoSongs": {
+    "message": "This plan has no songs."
   },
   "slidesNotEditor": {
     "message": "Only song Editors and Administrators can generate ProPresenter slides."

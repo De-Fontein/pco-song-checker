@@ -66,14 +66,3 @@ p {
   padding: 4px 14px;
   font-weight: 500;
 }
-
-/* Like Sign out in the menu: the way out, not a choice. */
-.cancel {
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: #5f6368;
-  cursor: pointer;
-}
