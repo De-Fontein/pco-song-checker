@@ -113,7 +113,11 @@ function bind(t: HTMLTextAreaElement) {
     backdrop.scrollTop = t.scrollTop;
   });
   t.addEventListener("mousemove", (e) => hover(e.clientX, e.clientY));
-  t.addEventListener("mouseleave", hideSoon);
+  // A hover check still waiting for its frame would find the mark again and keep the card.
+  t.addEventListener("mouseleave", () => {
+    cancelAnimationFrame(frame);
+    hideSoon();
+  });
   // Marks point at the text as it was; they come back when the check runs after typing.
   t.addEventListener("input", () => {
     showBackdrop(false);
@@ -187,6 +191,9 @@ function hideSoon() {
 }
 card.addEventListener("mouseenter", () => clearTimeout(hiding));
 card.addEventListener("mouseleave", hideSoon);
+// Scrolling the editor or the page moves the mark away from the pointer without a mouse event, and leaves the
+// card at the old place.
+addEventListener("scroll", hide, { capture: true, passive: true });
 
 function hover(x: number, y: number) {
   cancelAnimationFrame(frame);

@@ -23,7 +23,8 @@ const themed = {
   // Dark is PCO's link blue, not its #006bb3 ring, which is 2.9:1 on surface.
   focus: ["#007acc", "#3e9cda"],
   "status-error": ["#c04330", "#d86f5f"],
-  "status-warning": ["#e6a714", "#e6a714"],
+  // Light is lighter than PCO's #e6a714, so its "!" reads at 9.7:1; the edge gives the shape its contrast.
+  "status-warning": ["#f5bf42", "#e6a714"],
   // The warning triangle's outline and the warning underline: PCO's amber is 2.1:1 on white, under 3:1.
   "status-warning-edge": ["#946800", "#e6a714"],
   // Grey, not PCO's blue: blue means "click me" here.
