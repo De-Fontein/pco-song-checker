@@ -63,10 +63,11 @@ The extension makes ProPresenter presentations (`.pro` files) from arrangements 
 
 - ProPresenter downloads the files attached to an arrangement into the service and links the presentation to that song. It names the presentation after the attachment's file name and builds its arrangement from the sequence in PCS. When the attachment is replaced, ProPresenter updates the service with it.
 - A "Generate ProPresenter Slides" button next to "Add" on a service plan makes the slides of every song in the plan. A song that is in the plan twice is made once.
-- On an arrangement page, the same button is in the checker's menu and makes the slides of that arrangement.
-- Only people whose song permission is Editor or Administrator can generate slides, so the button on an arrangement page is only shown to them. On the plan page everyone sees it, and the others are told they can't.
+- On an arrangement page, the checker's own "Fix" button for the missing or outdated slides finding makes the slides of that arrangement; there is no separate button.
+- Only people whose song permission is Editor or Administrator can generate slides, and only they see the Fix button. On the plan page everyone sees the button, and the others are told they can't.
 - A song that already has current slides is left alone, and the note names it.
 - When songs have errors, the extension asks once for the whole plan: "Generate all", "Skip these" or "Cancel". Nothing is written before the answer.
+- The songs are made one at a time, each from the song as PCO has it at that moment, so a fix saved from the panel meanwhile is never overwritten with slides from older lyrics. A song that can't be made is named in the note ("Couldn't generate slides for") and doesn't stop the others.
 - The slides have one group for each header in the lyrics, with the group name spelled as in the sequence, so ProPresenter matches the sequence to the groups. Every block of lyrics is one slide. A header with no lyrics under it gets an empty slide.
 - The slides are made from the selected arrangement's lyrics and sequence. The song's title, author, copyright and CCLI number go in the presentation's copyright details.
 - Lyrics without headers, or with lines before the first header, give no slides, because only a person knows which group they belong to. The header rules already report this.

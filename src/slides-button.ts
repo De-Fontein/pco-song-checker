@@ -1,13 +1,9 @@
 import css from "./slides-button.css";
-import type { Reply, Request } from "./background.ts";
+import type { PlanReply, PlanRequest } from "./background.ts";
+import { ask, signInError } from "./ask.ts";
 import { planIdFromUrl } from "./page.ts";
 
-type Ask = (req: Request) => Promise<Reply>;
-type SlidesRequest = Extract<
-  Request,
-  { type: "planSlides" | "arrangementSlides" }
->;
-type Answer = Reply | { kind: "signInFailed"; error: string };
+type Answer = PlanReply | { kind: "signInFailed"; error: string };
 
 const msg = (name: string, subs?: string[]) =>
   chrome.i18n.getMessage(name, subs);
@@ -18,9 +14,14 @@ const paragraph = (text: string) =>
 const songsLine = (name: string, songs: string[]) =>
   songs.length ? [paragraph(msg(name, [songs.join(", ")]))] : [];
 
-function resultOf(reply: Extract<Reply, { kind: "slidesGenerated" }>) {
-  const { generated, upToDate, skipped, noSlides } = reply;
-  if (!generated.length && !skipped.length && !noSlides.length) {
+function resultOf(reply: Extract<PlanReply, { kind: "slidesGenerated" }>) {
+  const { generated, upToDate, skipped, noSlides, failed } = reply;
+  if (
+    !generated.length &&
+    !skipped.length &&
+    !noSlides.length &&
+    !failed.length
+  ) {
     return [paragraph(msg("slidesAllUpToDate"))];
   }
   return [
@@ -29,6 +30,7 @@ function resultOf(reply: Extract<Reply, { kind: "slidesGenerated" }>) {
     ...songsLine("slidesUpToDate", upToDate),
     ...songsLine("slidesSkipped", skipped),
     ...songsLine("slidesNoSlides", noSlides),
+    ...songsLine("slidesSongsFailed", failed),
   ];
 }
 
@@ -56,34 +58,30 @@ function questionAbout(
 }
 
 // Signs in first when needed, like the checker's own button.
-async function answerTo(ask: Ask, req: SlidesRequest): Promise<Answer> {
+async function answerTo(req: PlanRequest): Promise<Answer> {
   const reply = await ask(req);
   if (reply.kind !== "signedOut") {
     return reply;
   }
-  const signedIn = await ask({ type: "signIn" });
-  if (signedIn.kind === "failed") {
-    return { kind: "signInFailed", error: signedIn.error };
-  }
-  return ask(req);
+  const error = await signInError();
+  return error ? { kind: "signInFailed", error } : ask(req);
 }
 
 // One run from a button: it shows it is busy, and the note says what was made and what needs a person.
 async function generateFrom(
-  ask: Ask,
   button: HTMLButtonElement,
   note: HTMLElement,
-  req: SlidesRequest,
+  req: PlanRequest,
 ): Promise<void> {
   const label = button.textContent;
   button.disabled = true;
   button.textContent = msg("slidesBusy");
   note.replaceChildren();
-  const answer = await answerTo(ask, req);
+  const answer = await answerTo(req);
   note.replaceChildren(
     ...noteOf(answer, {
       again: (withErrors) =>
-        void generateFrom(ask, button, note, { ...req, withErrors }),
+        void generateFrom(button, note, { ...req, withErrors }),
       cancel: () => note.replaceChildren(),
     }),
   );
@@ -112,44 +110,13 @@ function noteOf(
       return [paragraph(msg("signInFailed", [answer.error]))];
     case "failed":
       return [paragraph(msg("slidesFailed", [answer.error]))];
-    default:
-      return [
-        paragraph(msg("slidesFailed", [`unexpected answer: ${answer.kind}`])),
-      ];
   }
-}
-
-// The checker menu's row on an arrangement page. The next check rebuilds the menu without the note.
-export function arrangementSlides(
-  ask: Ask,
-  songId: string,
-  arrangementId: string,
-): HTMLElement {
-  const note = document.createElement("div");
-  const button = Object.assign(document.createElement("button"), {
-    type: "button",
-    textContent: msg("slidesButton"),
-  });
-  button.addEventListener(
-    "click",
-    () =>
-      void generateFrom(ask, button, note, {
-        type: "arrangementSlides",
-        songId,
-        arrangementId,
-      }),
-  );
-  const row = Object.assign(document.createElement("div"), {
-    className: "slides",
-  });
-  row.append(button, note);
-  return row;
 }
 
 // The plan page is React inside Turbo: the order header with "Add" renders late and again later, so a
 // MutationObserver puts the button back next to it.
 // The note floats on <html>: inside PCS's card, which scrolls and clips its header, it would be cut off.
-export function watchPlanPage(ask: Ask): void {
+export function watchPlanPage(): void {
   // After an update Firefox runs the new script next to the old, dead copy, whose elements would stay.
   for (const old of document.querySelectorAll("[data-pco-song-checker]")) {
     old.remove();
@@ -179,7 +146,7 @@ export function watchPlanPage(ask: Ask): void {
       return;
     }
     floating.hidden = true;
-    await generateFrom(ask, button, note, { type: "planSlides", planId });
+    await generateFrom(button, note, { type: "planSlides", planId });
     const below = button.getBoundingClientRect();
     floating.style.top = `${below.bottom + 6}px`;
     floating.style.right = `${document.documentElement.clientWidth - below.right}px`;

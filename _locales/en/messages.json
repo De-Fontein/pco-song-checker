@@ -924,6 +924,14 @@
       }
     }
   },
+  "slidesSongsFailed": {
+    "message": "Couldn't generate slides for: $SONGS$",
+    "placeholders": {
+      "songs": {
+        "content": "$1"
+      }
+    }
+  },
   "slidesAllUpToDate": {
     "message": "All ProPresenter slides are up to date."
   },

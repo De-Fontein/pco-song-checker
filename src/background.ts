@@ -45,15 +45,14 @@ export type Request =
       arrangementId: string;
       oldChart: string;
     }
-  // withErrors: what to do with songs that have errors, once the user has been asked.
-  | { type: "planSlides"; planId: string; withErrors?: WithErrors }
-  | {
-      type: "arrangementSlides";
-      songId: string;
-      arrangementId: string;
-      withErrors?: WithErrors;
-    };
+  | PlanRequest;
 type WithErrors = "all" | "skip";
+// withErrors: what to do with songs that have errors, once the user has been asked.
+export type PlanRequest = {
+  type: "planSlides";
+  planId: string;
+  withErrors?: WithErrors;
+};
 export type Reply =
   // fixable: the findings with a Fix button (none without edit rights); saved: this request wrote a fix.
   | {
@@ -65,16 +64,20 @@ export type Reply =
     }
   | { kind: "signedOut" }
   | { kind: "signedIn" }
+  | { kind: "failed"; error: string };
+export type PlanReply =
+  | { kind: "signedOut" }
   | { kind: "notEditor" }
   // Nothing is written yet: songs that need slides and have errors, for the page to ask about.
   | { kind: "songErrors"; titles: string[] }
-  // Song titles, for the note after generating.
+  // Song titles, for the note after generating; failed songs didn't stop the others.
   | {
       kind: "slidesGenerated";
       generated: string[];
       upToDate: string[];
       skipped: string[];
       noSlides: string[];
+      failed: string[];
     }
   | { kind: "failed"; error: string };
 
@@ -321,7 +324,8 @@ async function write(song: Song, change: Change): Promise<void> {
 }
 
 // The upload host answers the browser's CORS preflight for extension origins and allows the Authorization header,
-// so, like the API host's S3 links, it needs no host permission. The answer is a File, or a list of them.
+// so, like the API host's S3 links, it needs no host permission.
+// No real upload answer has been seen yet, so it may be a File or a list of them; the first real upload should settle which.
 async function upload(slides: Slides): Promise<string> {
   const form = new FormData();
   // The copy makes the bytes a plain ArrayBuffer view, which is what Blob accepts.
@@ -346,7 +350,12 @@ async function upload(slides: Slides): Promise<string> {
 
 // The old files go only after the new one is attached, so the arrangement is never without slides.
 async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
-  const arrangement = song.arrangements.find((a) => a.id === arrangementId)!;
+  const arrangement = song.arrangements.find((a) => a.id === arrangementId);
+  if (!arrangement) {
+    throw new Error(
+      `slides refused: arrangement ${arrangementId} not in song ${song.id}`,
+    );
+  }
   const slides = slidesOf(song, arrangement);
   if (!slides) {
     throw new Error(`arrangement ${arrangementId} has no slides to make`);
@@ -490,85 +499,100 @@ async function loadPlanned(
   return { song, arrangement };
 }
 
+type Planned = { songId: string; arrangementId: string }[];
+type Outcome = "generated" | "upToDate" | "skipped" | "noSlides";
+
+// The first look at the plan, only to ask about songs that need slides and have errors. Nothing is written here.
+async function titlesToAskAbout(planned: Planned): Promise<string[]> {
+  const titles: string[] = [];
+  // One song at a time keeps the calls within PCO's rate limit.
+  for (const { songId, arrangementId } of planned) {
+    const { song, arrangement } = await loadPlanned(songId, arrangementId);
+    const state = slidesState(song, arrangement);
+    const needsSlides = state === "missing" || state === "outdated";
+    if (needsSlides && hasErrors(song, arrangement)) {
+      titles.push(song.title);
+    }
+  }
+  return titles;
+}
+
+// Decided on the song as it is now, since a fix from the panel may have been saved since the first look.
+async function generateOne(
+  { song, arrangement }: PlannedSlides,
+  withErrors: WithErrors | undefined,
+): Promise<Outcome> {
+  const state = slidesState(song, arrangement);
+  if (state === "impossible") {
+    return "noSlides";
+  }
+  if (state === "current") {
+    return "upToDate";
+  }
+  if (withErrors === "skip" && hasErrors(song, arrangement)) {
+    return "skipped";
+  }
+  await write(song, { kind: "slides", arrangementId: arrangement.id });
+  return "generated";
+}
+
 async function generateSlides(
   label: string,
-  planned: { songId: string; arrangementId: string }[],
+  planned: Planned,
   withErrors: WithErrors | undefined,
-): Promise<Reply> {
-  if (
-    withErrors !== undefined &&
-    withErrors !== "all" &&
-    withErrors !== "skip"
-  ) {
-    throw new Error(`slides refused: withErrors ${String(withErrors)}`);
-  }
+): Promise<PlanReply> {
   if (!(await canEdit())) {
     console.info(`${label}: slides refused, the user can't edit songs`);
     return { kind: "notEditor" };
   }
-  const upToDate: string[] = [];
-  const noSlides: string[] = [];
-  const needed: PlannedSlides[] = [];
-  // One song at a time keeps the calls within PCO's rate limit.
-  for (const { songId, arrangementId } of planned) {
-    const item = await loadPlanned(songId, arrangementId);
-    const state = slidesState(item.song, item.arrangement);
-    if (state === "impossible") {
-      noSlides.push(item.song.title);
-    } else if (state === "current") {
-      upToDate.push(item.song.title);
-    } else {
-      needed.push(item);
+  if (withErrors === undefined) {
+    const titles = await titlesToAskAbout(planned);
+    if (titles.length) {
+      console.info(`${label}: ${titles.length} songs with errors, asking`);
+      return { kind: "songErrors", titles };
     }
   }
-  const wrong = needed.filter((n) => hasErrors(n.song, n.arrangement));
-  if (wrong.length && withErrors === undefined) {
-    console.info(`${label}: ${wrong.length} songs with errors, asking`);
-    return { kind: "songErrors", titles: wrong.map((n) => n.song.title) };
-  }
-  const skipped = withErrors === "skip" ? wrong : [];
-  const generate = needed.filter((n) => !skipped.includes(n));
-  for (const { song, arrangement } of generate) {
-    await oneAtATime(() =>
-      write(song, { kind: "slides", arrangementId: arrangement.id }),
-    );
+  const titlesBy: Record<Outcome | "failed", string[]> = {
+    generated: [],
+    upToDate: [],
+    skipped: [],
+    noSlides: [],
+    failed: [],
+  };
+  for (const { songId, arrangementId } of planned) {
+    let title = `song ${songId}`;
+    try {
+      // Each song is loaded inside its own turn, so a fix queued from the panel is never overwritten.
+      const outcome = await oneAtATime(async () => {
+        const item = await loadPlanned(songId, arrangementId);
+        title = item.song.title;
+        return generateOne(item, withErrors);
+      });
+      titlesBy[outcome].push(title);
+    } catch (e) {
+      if (e instanceof SignedOut) {
+        throw e;
+      }
+      console.warn(`${label}: slides for ${title} failed:`, e);
+      titlesBy.failed.push(title);
+    }
   }
   console.info(
-    `${label}: ${generate.length} generated, ${upToDate.length} up to date, ` +
-      `${skipped.length} skipped, ${noSlides.length} without slides`,
+    `${label}: ${titlesBy.generated.length} generated, ${titlesBy.upToDate.length} up to date, ` +
+      `${titlesBy.skipped.length} skipped, ${titlesBy.noSlides.length} without slides, ` +
+      `${titlesBy.failed.length} failed`,
   );
-  return {
-    kind: "slidesGenerated",
-    generated: generate.map((n) => n.song.title),
-    upToDate,
-    skipped: skipped.map((n) => n.song.title),
-    noSlides,
-  };
+  return { kind: "slidesGenerated", ...titlesBy };
 }
 
 const isId = (id: string) => /^\d+$/.test(id);
 
-function planSlides(req: Extract<Request, { type: "planSlides" }>) {
+function planSlides(req: PlanRequest) {
   if (!isId(req.planId)) {
     throw new Error(`slides refused: plan ${req.planId}`);
   }
   return plannedSongs(get, req.planId).then((planned) =>
     generateSlides(`plan ${req.planId}`, planned, req.withErrors),
-  );
-}
-
-function arrangementSlides(
-  req: Extract<Request, { type: "arrangementSlides" }>,
-) {
-  if (!isId(req.songId) || !isId(req.arrangementId)) {
-    throw new Error(
-      `slides refused: song ${req.songId}, arrangement ${req.arrangementId}`,
-    );
-  }
-  return generateSlides(
-    `arrangement ${req.arrangementId}`,
-    [{ songId: req.songId, arrangementId: req.arrangementId }],
-    req.withErrors,
   );
 }
 
@@ -580,7 +604,7 @@ function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function handle(req: Request): Promise<Reply> {
+async function handle(req: Request): Promise<Reply | PlanReply> {
   if (req.type === "signIn") {
     return signIn().then(() => ({ kind: "signedIn" }));
   }
@@ -597,9 +621,6 @@ async function handle(req: Request): Promise<Reply> {
     if (req.type === "planSlides") {
       return await planSlides(req);
     }
-    if (req.type === "arrangementSlides") {
-      return await arrangementSlides(req);
-    }
     return loaded(await loadSong(get, detect, read, req.songId));
   } catch (e) {
     if (e instanceof SignedOut) {
@@ -615,7 +636,7 @@ chrome.runtime.onMessage.addListener((req: Request, _sender, respond) => {
     respond({
       kind: "failed",
       error: String(e instanceof Error ? e.message : e),
-    } satisfies Reply);
+    } satisfies Reply & PlanReply);
   });
   return true;
 });

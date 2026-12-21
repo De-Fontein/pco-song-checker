@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import type { Reply, Request } from "./background.ts";
+import type { PlanReply, PlanRequest, Reply, Request } from "./background.ts";
 import type { Doc } from "./pco.ts";
 import { fakeApi, tag } from "./fake-pco.ts";
 import { slidesOf } from "./propresenter/slides.ts";
@@ -77,7 +77,7 @@ function detach(path: string) {
 let onMessage: (
   req: Request,
   sender: unknown,
-  respond: (reply: Reply) => void,
+  respond: (reply: Reply | PlanReply) => void,
 ) => void;
 
 Object.assign(globalThis, {
@@ -200,7 +200,9 @@ Object.assign(globalThis, {
 });
 const { accessToken } = await import("./background.ts");
 
-function send(req: Request): Promise<Reply> {
+function send(req: PlanRequest): Promise<PlanReply>;
+function send(req: Exclude<Request, PlanRequest>): Promise<Reply>;
+function send(req: Request): Promise<Reply | PlanReply> {
   return new Promise((respond) => onMessage(req, {}, respond));
 }
 
@@ -751,6 +753,7 @@ test("skipping the songs with errors generates the others, in plan order", async
     upToDate: ["Fourth Song"],
     skipped: ["Amazing Grace"],
     noSlides: ["Plain Song"],
+    failed: [],
   });
   assert.deepEqual(uploadedNames(), ["Second Song.pro"]);
 });
@@ -765,6 +768,7 @@ test("generating all makes the slides of songs with errors too", async () => {
     upToDate: [],
     skipped: [],
     noSlides: [],
+    failed: [],
   });
   assert.deepEqual(
     uploadedNames(),
@@ -784,61 +788,19 @@ test("slides that are up to date are not written again", async () => {
     upToDate: ["Fourth Song"],
     skipped: [],
     noSlides: [],
+    failed: [],
   });
   assert.deepEqual(writes, []);
-});
-
-test("an arrangement with errors asks, and then follows the answer", async () => {
-  permission("Editor");
-  const request = {
-    type: "arrangementSlides",
-    songId: amazingGrace.id,
-    arrangementId,
-  } as const;
-  assert.deepEqual(await send(request), {
-    kind: "songErrors",
-    titles: ["Amazing Grace"],
-  });
-  assert.deepEqual(writes, []);
-  const skipped = await send({ ...request, withErrors: "skip" });
-  assert.equal(skipped.kind === "slidesGenerated" && skipped.skipped.length, 1);
-  assert.deepEqual(writes, []);
-  const all = await send({ ...request, withErrors: "all" });
-  assert.deepEqual(all.kind === "slidesGenerated" && all.generated, [
-    "Amazing Grace",
-  ]);
-  assert.deepEqual(uploadedNames(), ["Amazing Grace.pro"]);
-});
-
-test("an arrangement without errors is generated at once", async () => {
-  permission("Editor");
-  plan(second);
-  const reply = await send({
-    type: "arrangementSlides",
-    songId: second.id,
-    arrangementId: second.arrangements[0]!.id,
-  });
-  assert.equal(reply.kind === "slidesGenerated" && reply.generated.length, 1);
-  assert.deepEqual(uploadedNames(), ["Second Song.pro"]);
 });
 
 test("people who can't edit songs get nothing generated", async () => {
   plan(second);
   for (const level of ["Viewer", "Scheduled Viewer", "Editor"]) {
     permission(level);
-    const replies = await Promise.all([
-      planSlides("all"),
-      send({
-        type: "arrangementSlides",
-        songId: second.id,
-        arrangementId: second.arrangements[0]!.id,
-        withErrors: "all",
-      }),
-    ]);
-    const expected = level === "Editor" ? "slidesGenerated" : "notEditor";
-    assert.deepEqual(
-      replies.map((r) => r.kind),
-      [expected, expected],
+    const reply = await planSlides("all");
+    assert.equal(
+      reply.kind,
+      level === "Editor" ? "slidesGenerated" : "notEditor",
       level,
     );
     if (level !== "Editor") {
@@ -854,43 +816,107 @@ test("a failing permission lookup generates nothing", async () => {
   assert.deepEqual(writes, []);
 });
 
-test("ids that aren't numbers are refused", async () => {
+test("a plan id that isn't a number is refused", async () => {
   permission("Editor");
-  const replies = await Promise.all([
-    send({ type: "planSlides", planId: "7/../../me" }),
-    send({ type: "arrangementSlides", songId: "../people/1", arrangementId }),
-    send({
-      type: "arrangementSlides",
-      songId: amazingGrace.id,
-      arrangementId: "1/../2",
-    }),
-  ]);
-  assert.deepEqual(
-    replies.map((r) => r.kind),
-    ["failed", "failed", "failed"],
+  const reply = await send({ type: "planSlides", planId: "7/../../me" });
+  assert.equal(reply.kind, "failed");
+  assert.deepEqual(writes, []);
+});
+
+// Runs the next fetches through `intercept`, which answers a request or passes null to let it through.
+async function withFetch(
+  intercept: (url: string) => Promise<Response> | null,
+  run: () => Promise<void>,
+) {
+  const original = globalThis.fetch;
+  globalThis.fetch = ((url: string, init: never) =>
+    intercept(url) ?? original(url, init)) as typeof fetch;
+  try {
+    await run();
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+test("slides are made from the song as PCO has it when they are written", async () => {
+  permission("Editor");
+  plan(second);
+  const arrangements = `/songs/${second.id}/arrangements?per_page=100`;
+  const lyrics = "VERSE 1\nA line a fix from the panel put here";
+  let looks = 0;
+  const original = globalThis.fetch;
+  await withFetch(
+    (url) => {
+      if (url !== `${API}${arrangements}` || ++looks > 1) {
+        return null;
+      }
+      // The first look at the plan has its answer; then a fix is saved, before the song is written.
+      return original(url).then((answer) => {
+        const [saved] = docs[arrangements]!.data as Entry[];
+        saved!.attributes.lyrics = lyrics;
+        return answer;
+      });
+    },
+    async () => {
+      const reply = await planSlides();
+      assert.equal(reply.kind, "slidesGenerated");
+    },
   );
-  assert.deepEqual(writes, []);
+  const expected = slidesOf(second, { ...second.arrangements[0]!, lyrics })!;
+  assert.deepEqual(uploads["upload-1"], expected.bytes);
+  assert.notDeepEqual(
+    expected.bytes,
+    slidesOf(second, second.arrangements[0]!)!.bytes,
+    "the edit makes a difference",
+  );
 });
 
-test("an arrangement of another song is refused", async () => {
+test("a song that fails doesn't lose the report of the others", async () => {
   permission("Editor");
-  const reply = await send({
-    type: "arrangementSlides",
-    songId: amazingGrace.id,
-    arrangementId: "999",
-  });
-  assert.equal(reply.kind, "failed");
-  assert.deepEqual(writes, []);
+  const third = cleanSong("5", "Third Song");
+  plan(second, third, current);
+  attachCurrent(current);
+  let uploadsSeen = 0;
+  await withFetch(
+    (url) =>
+      url === UPLOAD && ++uploadsSeen === 2
+        ? Promise.resolve(new Response("", { status: 500 }))
+        : null,
+    async () => {
+      assert.deepEqual(await planSlides("all"), {
+        kind: "slidesGenerated",
+        generated: ["Second Song"],
+        upToDate: ["Fourth Song"],
+        skipped: [],
+        noSlides: [],
+        failed: ["Third Song"],
+      });
+    },
+  );
 });
 
-test("an answer to the question other than all or skip is refused", async () => {
+test("a song that can't be loaded is named by its id", async () => {
   permission("Editor");
-  const reply = await send({
-    type: "arrangementSlides",
-    songId: amazingGrace.id,
-    arrangementId,
-    withErrors: "maybe" as never,
-  });
-  assert.equal(reply.kind, "failed");
-  assert.deepEqual(writes, []);
+  plan(second, noHeaders);
+  delete docs[`/songs/${noHeaders.id}/arrangements?per_page=100`];
+  const reply = await planSlides("all");
+  assert.equal(reply.kind === "slidesGenerated" && reply.failed[0], "song 3");
+  assert.equal(
+    reply.kind === "slidesGenerated" && reply.generated[0],
+    "Second Song",
+  );
+});
+
+test("signing out during a plan is reported as signed out", async () => {
+  permission("Editor");
+  plan(second, current);
+  await withFetch(
+    (url) =>
+      url === `${API}/songs/${current.id}`
+        ? Promise.resolve(new Response("", { status: 401 }))
+        : null,
+    async () => {
+      assert.equal((await planSlides("all")).kind, "signedOut");
+    },
+  );
 });

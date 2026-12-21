@@ -115,23 +115,6 @@ summary:hover {
   border-top: 1px solid #eee;
 }
 
-.slides {
-  padding: 4px 14px 0;
-}
-
-.slides p {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: #2e7d32;
-}
-
-.slides .choice {
-  display: flex;
-  gap: 12px;
-  margin-top: 4px;
-}
-
-.slides button,
 .footer button,
 .footer a {
   padding: 0;
