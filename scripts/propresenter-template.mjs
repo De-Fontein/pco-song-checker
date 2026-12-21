@@ -45,9 +45,15 @@ function parseFile(src) {
     let depth = 0;
     while (i < t.length) {
       const x = t[i++];
-      if (x === "{") depth++;
-      if (x === "}" && --depth <= 0) return;
-      if (x === ";" && depth === 0) return;
+      if (x === "{") {
+        depth++;
+      }
+      if (x === "}" && --depth <= 0) {
+        return;
+      }
+      if (x === ";" && depth === 0) {
+        return;
+      }
     }
   };
   const parseEnum = (scope) => {
@@ -81,14 +87,19 @@ function parseFile(src) {
       if (x === "repeated") {
         repeated = true;
         i++;
-      } else if (x === "optional") i++;
-      if (t[i] === "map")
+      } else if (x === "optional") {
+        i++;
+      }
+      if (t[i] === "map") {
         throw new Error(`map fields are not supported (${full})`);
+      }
       const type = t[i++];
       const name = t[i++];
       i++;
       const num = Number(t[i++]);
-      while (t[i] !== ";") i++;
+      while (t[i] !== ";") {
+        i++;
+      }
       i++;
       msg.raw.push({ name, type, num, repeated, scope: full });
     }
@@ -123,11 +134,17 @@ function parseFile(src) {
 }
 
 function resolve(type, scope) {
-  if (scalars.has(type) || type.startsWith(".")) return type;
+  if (scalars.has(type) || type.startsWith(".")) {
+    return type;
+  }
   for (let s = scope; ; s = s.slice(0, s.lastIndexOf("."))) {
     const candidate = `${s}.${type}`;
-    if (messages.has(candidate) || enums.has(candidate)) return candidate;
-    if (!s) return type;
+    if (messages.has(candidate) || enums.has(candidate)) {
+      return candidate;
+    }
+    if (!s) {
+      return type;
+    }
   }
 }
 
@@ -146,11 +163,18 @@ for (const msg of messages.values()) {
 }
 
 const kindOf = (type) => {
-  if (enums.has(type)) return "varint";
-  if (["int32", "int64", "uint32", "uint64"].includes(type)) return "varint";
-  if (["double", "float", "bool", "string", "bytes"].includes(type))
+  if (enums.has(type)) {
+    return "varint";
+  }
+  if (["int32", "int64", "uint32", "uint64"].includes(type)) {
+    return "varint";
+  }
+  if (["double", "float", "bool", "string", "bytes"].includes(type)) {
     return type;
-  if (messages.has(type)) return "message";
+  }
+  if (messages.has(type)) {
+    return "message";
+  }
   throw new Error(`unsupported type ${type}`);
 };
 
@@ -159,7 +183,9 @@ function readVarint(buf, pos) {
   for (let shift = 0n; ; shift += 7n) {
     const b = buf[pos++];
     result |= BigInt(b & 0x7f) << shift;
-    if (!(b & 0x80)) return [result, pos];
+    if (!(b & 0x80)) {
+      return [result, pos];
+    }
   }
 }
 
@@ -172,7 +198,9 @@ function decode(buf, type) {
     [key, pos] = readVarint(buf, pos);
     const f = msg.fields.get(Number(key >> 3n));
     const wire = Number(key & 7n);
-    if (!f) throw new Error(`unknown field ${key >> 3n} in ${type}`);
+    if (!f) {
+      throw new Error(`unknown field ${key >> 3n} in ${type}`);
+    }
     let value;
     if (wire === 0) {
       let v;
@@ -189,13 +217,21 @@ function decode(buf, type) {
       [len, pos] = readVarint(buf, pos);
       const bytes = buf.subarray(pos, pos + Number(len));
       pos += Number(len);
-      if (f.type === "string") value = bytes.toString("utf8");
-      else if (f.type === "bytes") value = bytes.toString("latin1");
-      else if (kindOf(f.type) === "message") value = decode(bytes, f.type);
-      else throw new Error(`packed ${f.type} in ${type} is not supported`);
+      if (f.type === "string") {
+        value = bytes.toString("utf8");
+      } else if (f.type === "bytes") {
+        value = bytes.toString("latin1");
+      } else if (kindOf(f.type) === "message") {
+        value = decode(bytes, f.type);
+      } else {
+        throw new Error(`packed ${f.type} in ${type} is not supported`);
+      }
     }
-    if (f.repeated) (out[f.name] ??= []).push(value);
-    else out[f.name] = value;
+    if (f.repeated) {
+      (out[f.name] ??= []).push(value);
+    } else {
+      out[f.name] = value;
+    }
   }
   return out;
 }
@@ -239,29 +275,38 @@ const use = (type, name) => {
   const f = [...messages.get(type).fields.values()].find(
     (x) => x.name === name,
   );
-  if (!f) throw new Error(`no field ${name} in ${type}`);
+  if (!f) {
+    throw new Error(`no field ${name} in ${type}`);
+  }
   (used.get(type) ?? used.set(type, new Map()).get(type)).set(name, f);
   return f;
 };
 function walk(value, type) {
-  if (!used.has(type)) used.set(type, new Map());
+  if (!used.has(type)) {
+    used.set(type, new Map());
+  }
   for (const [name, v] of Object.entries(value)) {
     const f = use(type, name);
-    if (kindOf(f.type) === "message")
-      for (const item of f.repeated ? v : [v]) walk(item, f.type);
+    if (kindOf(f.type) === "message") {
+      for (const item of f.repeated ? v : [v]) {
+        walk(item, f.type);
+      }
+    }
   }
 }
 walk(song, ".rv.data.Presentation");
-for (const name of ["selected_arrangement", "ccli"])
+for (const name of ["selected_arrangement", "ccli"]) {
   use(".rv.data.Presentation", name);
+}
 for (const name of [
   "author",
   "song_title",
   "publisher",
   "copyright_year",
   "song_number",
-])
+]) {
   use(".rv.data.Presentation.CCLI", name);
+}
 
 const short = (type) => type.replace(/^\.rv\.data\./, "");
 const schema = {};
