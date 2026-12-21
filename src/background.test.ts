@@ -483,12 +483,12 @@ test("a plan export names the files for the computer's system", async () => {
   const onWindows = await send({ type: "exportPlan", planId: "7" });
   assert.equal(onWindows.kind, "exported");
   assert.deepEqual(onWindows.kind === "exported" && onWindows.files, [
-    { name: "Wie is Hij-.txt", text: "VERSE\nline" },
+    { name: "Wie is Hij-.txt", text: "VERSE\n\nline" },
   ]);
   os = "mac";
   const onMac = await send({ type: "exportPlan", planId: "7" });
   assert.deepEqual(onMac.kind === "exported" && onMac.files, [
-    { name: "Wie is Hij?.txt", text: "VERSE\nline" },
+    { name: "Wie is Hij?.txt", text: "VERSE\n\nline" },
   ]);
 });
 
@@ -507,7 +507,7 @@ test("an arrangement export saves its EN-NL file", async () => {
   assert.deepEqual(reply.kind === "exported" && reply.files, [
     {
       name: `${amazingGrace.title}.txt`,
-      text: "VERSE\nEnglish\n\nNederlands",
+      text: "VERSE\n\nEnglish\n\nNederlands",
     },
   ]);
 });

@@ -29,12 +29,19 @@ export function proPresenterText(text: string): string {
     .replace(/[ \t]+$/gm, "")
     .trim()
     .split(/\n{2,}/)
-    .map((block) =>
-      !block.includes("\n") && headerOf(block, defaults)
-        ? `${block}\n\u200E`
-        : block,
-    )
+    .map(withBlankUnderHeader)
     .join("\n\n");
+}
+
+// ProPresenter's import (Paragraph Break, 1 per slide) skips the first blank line of a group, so the blank line
+// under the header is the one it skips, and each block becomes its own slide. A header without lyrics gets an
+// invisible line, so ProPresenter makes an empty slide.
+function withBlankUnderHeader(block: string): string {
+  const [first, ...lyrics] = block.split("\n");
+  if (!headerOf(first!, defaults)) {
+    return block;
+  }
+  return `${first}\n\n${lyrics.length ? lyrics.join("\n") : "\u200E"}`;
 }
 
 // An arrangement with its song's title, as loadSong and the plan export both give it.
