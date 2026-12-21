@@ -1,4 +1,5 @@
 import type { Email, State } from "./schedule.ts";
+import { light } from "../tokens.ts";
 import { t, tn } from "./text.ts";
 
 export type SongCheck = {
@@ -55,22 +56,35 @@ const esc = (s: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-// Inline styles and tables only: Gmail and Outlook drop most of the rest.
+// Inline styles and tables only: Gmail and Outlook drop most of the rest, CSS variables included.
+// The extension's light tokens; the ground is grey because Planning Center's white canvas would hide the cards.
 const C = {
-  ground: "#f1f3ec",
-  ink: "#1d2119",
-  muted: "#5d6458",
-  line: "#edefe8",
-  green: "#3f6b1f",
-  ready: "#7fa95a",
-  must: "#b3261e",
-  shouldBg: "#fbe7c2",
-  shouldInk: "#6b4400",
+  ground: light["surface-hover"],
+  card: light.surface,
+  ink: light["ink-strong"],
+  muted: light["ink-muted"],
+  line: light.hairline,
+  outline: light["border-strong"],
+  accent: light.accent,
+  accentText: light["accent-text"],
+  onAccent: light["on-accent"],
+  passed: light["status-passed"],
+  passedText: light["text-passed"],
+  passedTint: light["tint-passed"],
+  must: light["status-error"],
+  mustText: light["text-error"],
+  mustTint: light["tint-error"],
+  should: light["status-warning"],
+  shouldBg: light["tint-warning"],
+  shouldInk: light["text-warning"],
+  neutralTint: light["tint-info"],
+  neutralInk: light.ink,
+  // Not the extension's ui-sans-serif: email clients know only named fonts.
   font: "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
 };
 
 const card = (inner: string, padding = "18px") =>
-  `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px"><tr><td style="padding:${padding}">${inner}</td></tr></table></td></tr>`;
+  `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.card};border-radius:16px"><tr><td style="padding:${padding}">${inner}</td></tr></table></td></tr>`;
 
 const page = (preheader: string, rows: string) =>
   `<!doctype html><html lang="${esc(t("mailLanguage"))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>` +
@@ -83,8 +97,8 @@ const page = (preheader: string, rows: string) =>
   `</table></td></tr></table></body></html>`;
 const dateTile = (date: string, tone: "dark" | "red" | "light") => {
   const d = utc(date);
-  const bg = { dark: C.ink, red: C.must, light: "#e6e9df" }[tone];
-  const fg = tone === "light" ? C.ink : "#ffffff";
+  const bg = { dark: C.ink, red: C.must, light: C.neutralTint }[tone];
+  const fg = tone === "light" ? C.ink : C.onAccent;
   return (
     `<td width="52" style="width:52px;background:${bg};color:${fg};border-radius:12px;text-align:center;padding:8px 0;line-height:1.1">` +
     `<div style="font-size:10px;font-weight:700;letter-spacing:1px">${esc(weekday(date).toUpperCase())}</div>` +
@@ -103,8 +117,8 @@ const bar = (songs: SongCheck[]) =>
       const color = s.must.length
         ? C.must
         : s.should.length
-          ? "#f0c46e"
-          : C.ready;
+          ? C.should
+          : C.passed;
       return `<td style="padding-right:4px"><div style="height:8px;border-radius:4px;background:${color}"></div></td>`;
     })
     .join("") +
@@ -112,14 +126,14 @@ const bar = (songs: SongCheck[]) =>
 
 const label = (kind: "must" | "should") =>
   kind === "must"
-    ? `<span style="font-size:11px;font-weight:700;background:${C.must};color:#ffffff;padding:3px 7px;border-radius:6px">${esc(t("mailMustLabel"))}</span>`
+    ? `<span style="font-size:11px;font-weight:700;background:${C.must};color:${C.onAccent};padding:3px 7px;border-radius:6px">${esc(t("mailMustLabel"))}</span>`
     : `<span style="font-size:11px;font-weight:700;background:${C.shouldBg};color:${C.shouldInk};padding:3px 7px;border-radius:6px">${esc(t("mailShouldLabel"))}</span>`;
 
 const button = (href: string, text: string, solid?: string) =>
   `<a href="${esc(href)}" style="display:block;text-align:center;padding:12px;border-radius:10px;font-size:15px;font-weight:600;text-decoration:none;` +
   (solid
-    ? `background:${solid};color:#ffffff`
-    : `border:1.5px solid #c9d1bf;color:#2e5016`) +
+    ? `background:${solid};color:${C.onAccent}`
+    : `border:1.5px solid ${C.outline};color:${C.accentText}`) +
   `">${esc(text)} &rsaquo;</a>`;
 
 const songCard = (s: SongCheck, solid?: string) => {
@@ -171,7 +185,7 @@ export function leaderEmail(plan: PlanCheck, email: Email): Mail {
         card(
           header(plan.date, "light", heading(hi) + lead(body)) +
             `<div style="height:18px"></div>` +
-            button(plan.url, t("mailOpenPlan"), C.green),
+            button(plan.url, t("mailOpenPlan"), C.accent),
           "20px",
         ) + footnote(esc(t("mailAsk"))),
       ),
@@ -201,7 +215,7 @@ export function leaderEmail(plan: PlanCheck, email: Email): Mail {
     ? fixed
         .map(
           (title) =>
-            `<tr><td style="padding:0 0 16px"><div style="background:#e5eedb;border-radius:12px;padding:12px 16px;font-size:14px;color:#2e5016">&#10003; ${esc(t("mailFixed", title))}</div></td></tr>`,
+            `<tr><td style="padding:0 0 16px"><div style="background:${C.passedTint};border-radius:12px;padding:12px 16px;font-size:14px;color:${C.passedText}">&#10003; ${esc(t("mailFixed", title))}</div></td></tr>`,
         )
         .join("")
     : "";
@@ -219,7 +233,7 @@ export function leaderEmail(plan: PlanCheck, email: Email): Mail {
           `<div style="font-size:13px;color:${C.muted};padding-top:8px">${esc(tn("mailReadyOf", plan.songs.length, ready))}</div>`,
         "20px",
       ) +
-        open.map((s) => songCard(s, reminder ? C.must : undefined)).join("") +
+        open.map((s) => songCard(s, reminder ? C.accent : undefined)).join("") +
         thanks +
         footnote(later),
     ),
@@ -268,21 +282,21 @@ function serviceCard(plan: PlanCheck): string {
   const open = plan.songs.filter(isOpen);
   const clean = plan.songs.filter((s) => !isOpen(s));
   const status = !plan.songs.length
-    ? `<span style="font-size:12px;font-weight:700;color:#4a5045;background:#eceee7;padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailNoSongs"))}</span>`
+    ? `<span style="font-size:12px;font-weight:700;color:${C.neutralInk};background:${C.neutralTint};padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailNoSongs"))}</span>`
     : open.length
-      ? `<span style="font-size:12px;font-weight:700;color:${C.must};background:#fbe4e2;padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailToFix", open.length))}</span>`
-      : `<span style="font-size:12px;font-weight:700;color:${C.green};background:#e5eedb;padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailReady"))}</span>`;
+      ? `<span style="font-size:12px;font-weight:700;color:${C.mustText};background:${C.mustTint};padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailToFix", open.length))}</span>`
+      : `<span style="font-size:12px;font-weight:700;color:${C.passedText};background:${C.passedTint};padding:4px 9px;border-radius:999px;white-space:nowrap">${esc(t("mailReady"))}</span>`;
   const leader = plan.leaders.map((l) => esc(firstName(l.name))).join(", ");
   const rows = open
     .map(
       (s) =>
         `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px"><a href="${esc(s.url)}" style="text-decoration:none;color:${C.ink};display:block">` +
         `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:15px;font-weight:600">${esc(s.title)}</div><div style="font-size:13px;color:${C.muted}">${esc(s.arrangement)}</div></td>` +
-        `<td align="right" style="white-space:nowrap">${count(s.must.length, C.must, "#ffffff")}${count(s.should.length, C.shouldBg, C.shouldInk)}</td></tr></table></a></td></tr>`,
+        `<td align="right" style="white-space:nowrap">${count(s.must.length, C.must, C.onAccent)}${count(s.should.length, C.shouldBg, C.shouldInk)}</td></tr></table></a></td></tr>`,
     )
     .join("");
   const ready = clean.length
-    ? `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px;font-size:13px;line-height:1.45;color:${C.muted}"><span style="color:${C.green};font-weight:600">&#10003; ${esc(t("mailReadyList", clean.length))}</span> ${clean.map((s) => esc(s.title)).join(", ")}</td></tr>`
+    ? `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px;font-size:13px;line-height:1.45;color:${C.muted}"><span style="color:${C.passedText};font-weight:600">&#10003; ${esc(t("mailReadyList", clean.length))}</span> ${clean.map((s) => esc(s.title)).join(", ")}</td></tr>`
     : "";
   const slides = slidesLine(plan);
   const slidesRow = slides
@@ -300,7 +314,7 @@ function serviceCard(plan: PlanCheck): string {
       ready +
       slidesRow +
       (note
-        ? `<tr><td style="padding:10px 18px;background:#f7f8f4;font-size:12px;color:${C.muted};border-radius:0 0 16px 16px">${esc(note)}</td></tr>`
+        ? `<tr><td style="padding:10px 18px;background:${C.ground};font-size:12px;color:${C.muted};border-radius:0 0 16px 16px">${esc(note)}</td></tr>`
         : "") +
       `</table>`,
     "0",
@@ -335,7 +349,7 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
   const summary = card(
     `<div style="font-size:40px;font-weight:800;line-height:1">${open.length}</div>` +
       `<div style="font-size:16px;padding:6px 0 14px">${esc(tn("mailSummary", open.length))}</div>` +
-      `<span style="display:inline-block;background:${C.must};color:#ffffff;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600;margin-right:6px">${esc(t("checkMust", must))}</span>` +
+      `<span style="display:inline-block;background:${C.must};color:${C.onAccent};padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600;margin-right:6px">${esc(t("checkMust", must))}</span>` +
       `<span style="display:inline-block;background:${C.shouldBg};color:${C.shouldInk};padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600">${esc(t("checkShould", should))}</span>`,
     "20px",
   );
