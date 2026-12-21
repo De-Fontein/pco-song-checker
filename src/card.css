@@ -1,7 +1,6 @@
 :host {
   position: fixed;
   z-index: 2147483647;
-  display: block;
 }
 
 .pcsc-card {
