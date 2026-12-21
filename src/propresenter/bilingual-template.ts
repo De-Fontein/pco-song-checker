@@ -3,7 +3,7 @@
 import type { Message, Schema } from "./proto.ts";
 
 // A hash of everything below, part of the fingerprint of bilingual slides.
-export const bilingualStyleHash = "7190296fb0cd5a68";
+export const bilingualStyleHash = "48d611fe25b5fe2a";
 
 export const bilingualSchema: Schema = {
   Action: {
@@ -140,12 +140,19 @@ export const bilingualSchema: Schema = {
     uuid: [2, "message", "UUID"],
     name: [3, "string", ""],
     background: [8, "message", "Background"],
+    selected_arrangement: [10, "message", "UUID"],
     cue_groups: [12, "message", "Presentation.CueGroup", true],
     cues: [13, "message", "Cue", true],
     ccli: [14, "message", "Presentation.CCLI"],
     timeline: [17, "message", "Presentation.Timeline"],
   },
-  "Presentation.CCLI": {},
+  "Presentation.CCLI": {
+    author: [1, "string", ""],
+    song_title: [3, "string", ""],
+    publisher: [4, "string", ""],
+    copyright_year: [5, "varint", ""],
+    song_number: [6, "varint", ""],
+  },
   "Presentation.CueGroup": {
     group: [1, "message", "Group"],
     cue_identifiers: [2, "message", "UUID", true],
@@ -179,14 +186,14 @@ export const bilingualSchema: Schema = {
 
 export const englishRtf = {
   head: "{\\rtf0\\ansi\\ansicpg1252{\\fonttbl\\f0\\fnil ArialMT;}{\\colortbl;\\red255\\green255\\blue255;\\red255\\green255\\blue255;}{\\*\\expandedcolortbl;\\csgenericrgb\\c100000\\c100000\\c100000\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c0;}{\\*\\listtable}{\\*\\listoverridetable}\\uc1\\paperw38400\\margl0\\margr0\\margt0\\margb0\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec1\\nosupersub\\ulc0\\highlight2\\cb2 ",
-  paragraph:
-    "\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec1\\nosupersub\\ulc0\\highlight2\\cb2 ",
+  separator:
+    "\\par\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec1\\nosupersub\\ulc0\\highlight2\\cb2 ",
 };
 
 export const dutchRtf = {
   head: "{\\rtf0\\ansi\\ansicpg1252{\\fonttbl\\f0\\fnil ArialMT;}{\\colortbl;\\red255\\green215\\blue0;\\red255\\green255\\blue255;\\red255\\green255\\blue255;}{\\*\\expandedcolortbl;\\csgenericrgb\\c100000\\c84313\\c0\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c0;}{\\*\\listtable}{\\*\\listoverridetable}\\uc1\\paperw38400\\margl0\\margr0\\margt0\\margb0\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec2\\nosupersub\\ulc0\\highlight3\\cb3 ",
-  paragraph:
-    "\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec2\\nosupersub\\ulc0\\highlight3\\cb3 ",
+  separator:
+    "\\par\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec2\\nosupersub\\ulc0\\highlight3\\cb3 ",
 };
 
 export function bilingualCueOf(
