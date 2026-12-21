@@ -113,7 +113,7 @@ function bind(t: HTMLTextAreaElement) {
     backdrop.scrollTop = t.scrollTop;
   });
   t.addEventListener("mousemove", (e) => hover(e.clientX, e.clientY));
-  t.addEventListener("mouseleave", hideSoon);
+  t.addEventListener("mouseleave", (e) => hover(e.clientX, e.clientY));
   // Marks point at the text as it was; they come back when the check runs after typing.
   t.addEventListener("input", () => {
     showBackdrop(false);
@@ -172,41 +172,37 @@ export function clearMarks() {
   showBackdrop(false);
 }
 
-// The card takes clicks for its fix buttons, so it stays a moment after the mouse leaves the mark, to be reached.
 let frame = 0;
-let hiding = 0;
 let shown: (typeof placed)[number] | undefined;
 function hide() {
-  clearTimeout(hiding);
   card.hidden = true;
   shown = undefined;
 }
-function hideSoon() {
-  clearTimeout(hiding);
-  hiding = setTimeout(hide, 300);
-}
-card.addEventListener("mouseenter", () => clearTimeout(hiding));
-card.addEventListener("mouseleave", hideSoon);
+card.addEventListener("mouseleave", (e) => hover(e.clientX, e.clientY));
 
+const contains = (r: DOMRect, x: number, y: number) =>
+  x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+
+// One decision from where the pointer is: the card stays while the pointer is on its mark or on the card, for
+// its Fix button, and goes at once anywhere else. It touches its marked line, so there is no gap to cross.
 function hover(x: number, y: number) {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(() => {
-    const rects = !marksVisible
-      ? []
-      : placed.map((p) => ({
-          p,
-          r: [...p.el.getClientRects()].find(
-            (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
-          ),
-        }));
-    const hit = rects.find((h) => h.r);
-    if (!hit) {
-      return hideSoon();
+    if (!card.hidden && contains(card.getBoundingClientRect(), x, y)) {
+      return;
     }
-    clearTimeout(hiding);
+    const hit = (marksVisible ? placed : [])
+      .map((p) => ({
+        p,
+        r: [...p.el.getClientRects()].find((r) => contains(r, x, y)),
+      }))
+      .find((h) => h.r);
+    if (!hit) {
+      return hide();
+    }
     if (hit.p === shown) {
       return;
-    } // it stays put, so the mouse can move onto it
+    }
     shown = hit.p;
     cardBox.replaceChildren(
       ...hit.p.findings.flatMap((f) => {
@@ -235,12 +231,13 @@ function hover(x: number, y: number) {
       }),
     );
     card.hidden = false;
-    // Right under the marked line, so the mouse reaches the card without crossing other marks.
+    // Against the marked line, so the mouse reaches the card without crossing other marks, and starting a little
+    // left of the pointer, so a slightly crooked move down still lands on it.
     const r = hit.r!;
-    const below = r.bottom + 2 + card.offsetHeight < innerHeight;
+    const below = r.bottom + card.offsetHeight < innerHeight;
     Object.assign(card.style, {
-      left: `${Math.min(x, innerWidth - card.offsetWidth - 8)}px`,
-      top: `${below ? r.bottom + 2 : r.top - 2 - card.offsetHeight}px`,
+      left: `${Math.max(8, Math.min(x - 24, innerWidth - card.offsetWidth - 8))}px`,
+      top: `${below ? r.bottom : r.top - card.offsetHeight}px`,
     });
   });
 }
