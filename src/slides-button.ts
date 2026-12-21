@@ -83,12 +83,13 @@ function resultOf(
       paragraph(msg("slidesRefreshHint"), "pcsc-hint"),
     ]),
     ...songsGroup("slidesSongsFailed", failed, { icon: "error" }),
-    ...questionAbout(skipped, asked),
     ...songsGroup("slidesNoSlides", noSlides, { icon: "info" }),
     ...songsGroup("slidesNoArrangement", noArrangement, { icon: "info" }),
     // No icon: nothing to look at.
     ...songsGroup("slidesHandMade", handMade),
     ...songsGroup("slidesUpToDate", upToDate),
+    // Last, so its buttons close the note: the one thing left to decide.
+    ...questionAbout(skipped, asked),
   ];
 }
 
