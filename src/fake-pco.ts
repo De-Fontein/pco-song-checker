@@ -1,4 +1,4 @@
-import type { Doc } from "./pco.ts";
+import type { Content, Doc } from "./pco.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
 import type { Song } from "./rules/types.ts";
 
@@ -27,6 +27,12 @@ const file = (
     content_type: a.contentType,
     created_at: "2026-12-01T10:00:00Z",
   },
+});
+
+// A downloaded attachment, as Read gives it.
+export const contentOf = (bytes: Uint8Array): Content => ({
+  text: () => new TextDecoder().decode(bytes),
+  bytes: () => bytes,
 });
 
 // The API documents PCO returns for a song (Amazing Grace unless given one), rebuilt from the fixture in PCO's snake_case.

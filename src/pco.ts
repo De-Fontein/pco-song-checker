@@ -1,5 +1,4 @@
 import { fingerprintIn } from "./propresenter/slides.ts";
-import { utf8Text } from "./propresenter/utf8.ts";
 import { bilingualFileOf } from "./rules/bilingual.ts";
 import { sungText } from "./rules/chart.ts";
 import { defaults } from "./rules/settings.ts";
@@ -56,8 +55,11 @@ type NameAttributes = { name: string };
 export type Get = (path: string) => Promise<Doc>;
 // Guesses the language of the sung lyrics; null when it can't.
 export type Detect = (text: string) => Promise<Language | null>;
-// The bytes of an attachment; null when it can't be read.
-export type Read = (attachmentId: string) => Promise<Uint8Array | null>;
+// A downloaded attachment: the EN-NL file is read as text, a .pro file as bytes. Each platform decodes the text
+// with its own tools, since Apps Script has no TextDecoder.
+export type Content = { text(): string; bytes(): Uint8Array };
+// The content of an attachment; null when it can't be read.
+export type Read = (attachmentId: string) => Promise<Content | null>;
 
 const list = <A>(doc: Doc) =>
   (Array.isArray(doc.data) ? doc.data : [doc.data]) as Resource<A>[];
@@ -113,8 +115,8 @@ async function loadBilingual(
   if (!file) {
     return null;
   }
-  const bytes = await read(file.id);
-  return { filename, text: bytes && utf8Text(bytes) };
+  const content = await read(file.id);
+  return { filename, text: content && content.text() };
 }
 
 const isSlidesFile = (f: Resource<AttachmentAttributes>) =>
@@ -139,8 +141,8 @@ async function loadSlides(
   if (!newest) {
     return null;
   }
-  const bytes = await read(newest.id);
-  return { fingerprint: bytes && fingerprintIn(bytes) };
+  const content = await read(newest.id);
+  return { fingerprint: content && fingerprintIn(content.bytes()) };
 }
 
 async function loadArrangement(

@@ -7,13 +7,13 @@ import {
   plannedSongs,
   tagsWithControle,
 } from "./pco.ts";
-import type { Doc } from "./pco.ts";
+import type { Content, Doc } from "./pco.ts";
 import { slidesOf } from "./propresenter/slides.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
-import { fakeApi, groups, tag } from "./fake-pco.ts";
+import { contentOf, fakeApi, groups, tag } from "./fake-pco.ts";
 
 // The fixture keeps no text for its EN-NL file.
-const unread = async (): Promise<Uint8Array | null> => null;
+const unread = async (): Promise<Content | null> => null;
 
 test("loads a song with its tags, arrangements, keys and attachments", async () => {
   const docs = fakeApi(),
@@ -129,7 +129,7 @@ test("the EN-NL file of an arrangement is read by its attachment id", async () =
       async () => null,
       async (id) => {
         read.push(id);
-        return answer;
+        return answer && contentOf(answer);
       },
       amazingGrace.id,
     );
@@ -203,7 +203,8 @@ test("an arrangement's slides are the fingerprint of its newest .pro file", asyn
     async () => null,
     async (id) => {
       read.push(id);
-      return bytesOf.get(id) ?? null;
+      const bytes = bytesOf.get(id);
+      return bytes ? contentOf(bytes) : null;
     },
     amazingGrace.id,
   );
@@ -221,7 +222,7 @@ test("a .pro file that can't be read or isn't one has no fingerprint", async () 
     loadSong(
       async (path) => docs[path]!,
       async () => null,
-      async () => bytes,
+      async () => bytes && contentOf(bytes),
       amazingGrace.id,
     );
   const notPro = await load(new TextEncoder().encode("VERSE 1\nhello"));

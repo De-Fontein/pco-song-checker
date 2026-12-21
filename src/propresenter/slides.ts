@@ -8,7 +8,7 @@ import {
 } from "../rules/chart.ts";
 import { defaults } from "../rules/settings.ts";
 import type { Arrangement, Song } from "../rules/types.ts";
-import { decode, encode, valueAt, type Message } from "./proto.ts";
+import { encode, fieldIn, type Message } from "./proto.ts";
 import {
   applicationInfo,
   chordChart,
@@ -18,11 +18,10 @@ import {
   schema,
   timeline,
 } from "./template.ts";
-import { utf8Bytes } from "./utf8.ts";
 
 // A ProPresenter presentation (.pro) made from an arrangement, to attach to it in PCO. ProPresenter downloads it
 // into the service with the plan, links it to the song and makes the arrangement from PCO's sequence.
-// No browser APIs, so Apps Script can make the same files.
+// The mailer uses only fingerprintOf and fingerprintIn: making the file needs TextEncoder, which Apps Script lacks.
 
 export type SlidesSong = Pick<
   Song,
@@ -38,13 +37,13 @@ export type Slides = { filename: string; bytes: Uint8Array; id: string };
 const generation = 1;
 
 // Four 32-bit FNV-1a hashes with different seeds: stable everywhere, without crypto APIs Apps Script lacks.
+// It hashes the string's UTF-16 units, which every JavaScript engine gives alike, so it needs no UTF-8.
 function hash128(text: string): string {
-  const bytes = utf8Bytes(text);
   return [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b]
     .map((seed) => {
       let h = seed >>> 0;
-      for (const b of bytes) {
-        h = Math.imul(h ^ b, 0x01000193) >>> 0;
+      for (let i = 0; i < text.length; i++) {
+        h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
       }
       return h.toString(16).padStart(8, "0");
     })
@@ -76,15 +75,12 @@ export const fingerprintOf = (
     ]),
   );
 
-// The fingerprint of an attached .pro file; null when it isn't one.
+// The fingerprint of an attached .pro file; null when it isn't one. The UUID is ASCII, so each byte is a character.
 export function fingerprintIn(bytes: Uint8Array): string | null {
   try {
-    const uuid = valueAt(
-      decode(bytes, "Presentation", schema),
-      "uuid",
-      "string",
-    );
-    return typeof uuid === "string" ? uuid : null;
+    const uuid = fieldIn(bytes, schema.Presentation!.uuid![0]);
+    const text = uuid && fieldIn(uuid, schema.UUID!.string![0]);
+    return text ? String.fromCharCode(...text) : null;
   } catch {
     return null;
   }

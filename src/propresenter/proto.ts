@@ -1,6 +1,5 @@
-import { utf8Bytes, utf8Text } from "./utf8.ts";
-
-// The protobuf wire format, only as far as ProPresenter's .pro files need it. No browser APIs, so Apps Script can use it.
+// The protobuf wire format, only as far as ProPresenter's .pro files need it. Apps Script has no TextEncoder or
+// TextDecoder, so the mailer only uses fieldIn: it never makes slides.
 
 export type Kind =
   "varint" | "bool" | "double" | "float" | "string" | "bytes" | "message";
@@ -73,7 +72,7 @@ function field(f: Field, value: Value, schema: Schema, out: number[]): void {
   }
   const body =
     kind === "string"
-      ? utf8Bytes(value as string)
+      ? [...new TextEncoder().encode(value as string)]
       : kind === "bytes"
         ? Array.from({ length: (value as string).length }, (_, i) =>
             (value as string).charCodeAt(i),
@@ -122,6 +121,33 @@ function readVarint(bytes: Uint8Array, at: number): [bigint, number] {
   }
 }
 
+// The body of the first length-delimited field with this number; null when there is none. It skips the other
+// fields unread, so one value can come out of a file without decoding its text.
+export function fieldIn(bytes: Uint8Array, num: number): Uint8Array | null {
+  let at = 0;
+  while (at < bytes.length) {
+    let key: bigint;
+    [key, at] = readVarint(bytes, at);
+    const wire = Number(key & 7n);
+    if (wire === 0) {
+      [, at] = readVarint(bytes, at);
+    } else if (wire === 1 || wire === 5) {
+      at += wire === 1 ? 8 : 4;
+    } else if (wire === 2) {
+      let length: bigint;
+      [length, at] = readVarint(bytes, at);
+      const end = at + Number(length);
+      if (Number(key >> 3n) === num) {
+        return bytes.subarray(at, end);
+      }
+      at = end;
+    } else {
+      throw new Error(`Unsupported wire type ${wire}`);
+    }
+  }
+  return null;
+}
+
 // Fields missing from the schema are skipped, so a file from another ProPresenter version still reads.
 export function decode(
   bytes: Uint8Array,
@@ -157,7 +183,7 @@ export function decode(
         kind === "message"
           ? decode(body, known![1][2], schema)
           : kind === "string"
-            ? utf8Text(body)
+            ? new TextDecoder().decode(body)
             : String.fromCharCode(...body);
     } else {
       throw new Error(`Unsupported wire type ${wire}`);

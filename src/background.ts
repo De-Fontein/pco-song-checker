@@ -400,7 +400,11 @@ const read: Read = async (attachmentId) => {
     if (!file.ok) {
       throw new Error(`HTTP ${file.status}`);
     }
-    return new Uint8Array(await file.arrayBuffer());
+    const buffer = await file.arrayBuffer();
+    return {
+      text: () => new TextDecoder().decode(buffer),
+      bytes: () => new Uint8Array(buffer),
+    };
   } catch (e) {
     if (e instanceof SignedOut) {
       throw e;
