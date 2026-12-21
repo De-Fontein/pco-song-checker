@@ -69,17 +69,17 @@ export type Reply =
 export type PlanReply =
   | { kind: "signedOut" }
   | { kind: "notEditor" }
-  // Song titles, for the note after generating; failed songs didn't stop the others. skipped: songs with
-  // errors that need slides, for the note to ask about.
+  // The songs, for the note after generating, which links each to its arrangement; failed songs didn't stop
+  // the others. skipped: songs with errors that need slides, for the note to ask about.
   | {
       kind: "slidesGenerated";
-      generated: string[];
-      upToDate: string[];
-      skipped: string[];
-      noSlides: string[];
-      handMade: string[];
-      noArrangement: string[];
-      failed: string[];
+      generated: PlannedSong[];
+      upToDate: PlannedSong[];
+      skipped: PlannedSong[];
+      noSlides: PlannedSong[];
+      handMade: PlannedSong[];
+      noArrangement: PlannedSong[];
+      failed: PlannedSong[];
     }
   | { kind: "failed"; error: string };
 
@@ -548,14 +548,14 @@ async function generateOne(
 
 async function generateSlides(
   label: string,
-  planned: PlannedSong[],
+  songs: PlannedSong[],
   withErrors: boolean,
 ): Promise<PlanReply> {
   if (!(await canEdit())) {
     console.info(`${label}: slides refused, the user can't edit songs`);
     return { kind: "notEditor" };
   }
-  const titlesBy: Record<Outcome | "noArrangement" | "failed", string[]> = {
+  const songsBy: Record<Outcome | "noArrangement" | "failed", PlannedSong[]> = {
     generated: [],
     upToDate: [],
     skipped: [],
@@ -564,10 +564,11 @@ async function generateSlides(
     noArrangement: [],
     failed: [],
   };
-  for (const { songId, arrangementId, title: planTitle } of planned) {
-    let title = planTitle;
+  for (const planned of songs) {
+    const { songId, arrangementId } = planned;
+    let title = planned.title;
     if (!arrangementId) {
-      titlesBy.noArrangement.push(title);
+      songsBy.noArrangement.push(planned);
       continue;
     }
     try {
@@ -577,22 +578,22 @@ async function generateSlides(
         title = item.song.title;
         return generateOne(item, withErrors);
       });
-      titlesBy[outcome].push(title);
+      songsBy[outcome].push({ ...planned, title });
     } catch (e) {
       if (e instanceof SignedOut) {
         throw e;
       }
       console.warn(`${label}: slides for ${title} failed:`, e);
-      titlesBy.failed.push(title);
+      songsBy.failed.push({ ...planned, title });
     }
   }
   console.info(
-    `${label}: ${titlesBy.generated.length} generated, ${titlesBy.upToDate.length} up to date, ` +
-      `${titlesBy.skipped.length} skipped, ${titlesBy.noSlides.length} without slides, ` +
-      `${titlesBy.handMade.length} made by hand, ${titlesBy.noArrangement.length} without arrangement, ` +
-      `${titlesBy.failed.length} failed`,
+    `${label}: ${songsBy.generated.length} generated, ${songsBy.upToDate.length} up to date, ` +
+      `${songsBy.skipped.length} skipped, ${songsBy.noSlides.length} without slides, ` +
+      `${songsBy.handMade.length} made by hand, ${songsBy.noArrangement.length} without arrangement, ` +
+      `${songsBy.failed.length} failed`,
   );
-  return { kind: "slidesGenerated", ...titlesBy };
+  return { kind: "slidesGenerated", ...songsBy };
 }
 
 const isId = (id: string) => /^\d+$/.test(id);

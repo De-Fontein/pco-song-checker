@@ -745,6 +745,16 @@ const attachCurrent = (song: Song) => {
   });
   files[`current-${song.id}`] = slidesIn(song).bytes;
 };
+// The note's lists by title only; the songs' ids are checked where they matter.
+const titlesIn = (reply: PlanReply) =>
+  Object.fromEntries(
+    Object.entries(reply).map(([key, value]) => [
+      key,
+      Array.isArray(value)
+        ? value.map((song: { title: string }) => song.title)
+        : value,
+    ]),
+  );
 const planSlides = (withErrors?: true) =>
   send({ type: "planSlides", planId: "7", ...(withErrors && { withErrors }) });
 
@@ -762,7 +772,7 @@ test("songs with errors wait, the others are generated in plan order", async () 
   plan(amazingGrace, second, noHeaders, current);
   attachCurrent(current);
   const reply = await planSlides();
-  assert.deepEqual(reply, {
+  assert.deepEqual(titlesIn(reply), {
     kind: "slidesGenerated",
     generated: ["Second Song"],
     upToDate: ["Fourth Song"],
@@ -772,6 +782,17 @@ test("songs with errors wait, the others are generated in plan order", async () 
     noArrangement: [],
     failed: [],
   });
+  assert.deepEqual(
+    reply.kind === "slidesGenerated" && reply.skipped,
+    [
+      {
+        songId: amazingGrace.id,
+        arrangementId: amazingGrace.arrangements[0]!.id,
+        title: "Amazing Grace",
+      },
+    ],
+    "each song keeps its ids, so the note can link to it",
+  );
   assert.deepEqual(uploadedNames(), ["Second Song.pro"]);
 });
 
@@ -779,7 +800,7 @@ test("generating all makes the slides of songs with errors too", async () => {
   permission("Editor");
   plan(amazingGrace, second, amazingGrace);
   const reply = await planSlides(true);
-  assert.deepEqual(reply, {
+  assert.deepEqual(titlesIn(reply), {
     kind: "slidesGenerated",
     generated: ["Amazing Grace", "Second Song"],
     upToDate: [],
@@ -801,7 +822,7 @@ test("slides that are up to date are not written again", async () => {
   plan(current);
   attachCurrent(current);
   const reply = await planSlides();
-  assert.deepEqual(reply, {
+  assert.deepEqual(titlesIn(reply), {
     kind: "slidesGenerated",
     generated: [],
     upToDate: ["Fourth Song"],
@@ -871,7 +892,7 @@ test("a song that fails doesn't lose the report of the others", async () => {
         ? Promise.resolve(new Response("", { status: 500 }))
         : null,
     async () => {
-      assert.deepEqual(await planSlides(true), {
+      assert.deepEqual(titlesIn(await planSlides(true)), {
         kind: "slidesGenerated",
         generated: ["Second Song"],
         upToDate: ["Fourth Song"],
@@ -891,11 +912,11 @@ test("a song that can't be loaded is named by its plan title", async () => {
   delete docs[`/songs/${noHeaders.id}/arrangements?per_page=100`];
   const reply = await planSlides(true);
   assert.equal(
-    reply.kind === "slidesGenerated" && reply.failed[0],
+    reply.kind === "slidesGenerated" && reply.failed[0]?.title,
     "Plain Song",
   );
   assert.equal(
-    reply.kind === "slidesGenerated" && reply.generated[0],
+    reply.kind === "slidesGenerated" && reply.generated[0]?.title,
     "Second Song",
   );
 });
@@ -916,7 +937,7 @@ test("hand-made slides are left alone, and a song without arrangement is named",
   );
   files["by-hand"] = new TextEncoder().encode("a presentation made by hand");
   const reply = await planSlides(true);
-  assert.deepEqual(reply, {
+  assert.deepEqual(titlesIn(reply), {
     kind: "slidesGenerated",
     generated: [],
     upToDate: [],

@@ -2,6 +2,7 @@ import css from "./slides-button.css";
 import fixCss from "./fix-button.css";
 import type { PlanReply, PlanRequest } from "./background.ts";
 import { ask, signInError } from "./ask.ts";
+import type { PlannedSong } from "./pco.ts";
 import { planIdFromUrl } from "./page.ts";
 
 type Answer = PlanReply | { kind: "signInFailed"; error: string };
@@ -15,7 +16,18 @@ const paragraph = (text: string, className = "") =>
   Object.assign(document.createElement("p"), { textContent: text, className });
 
 // Like the checker's menu: a heading per group and one song per line, since titles hold commas themselves.
-function songsGroup(name: string, songs: string[], hint?: string): Node[] {
+// Opens the song's arrangement in a new tab, so the plan and this note stay.
+function songLink({ songId, arrangementId, title }: PlannedSong) {
+  const arrangement = arrangementId ? `/arrangements/${arrangementId}` : "";
+  return Object.assign(document.createElement("a"), {
+    href: `/songs/${songId}${arrangement}`,
+    target: "_blank",
+    rel: "noopener",
+    textContent: title,
+  });
+}
+
+function songsGroup(name: string, songs: PlannedSong[], hint?: string): Node[] {
   if (!songs.length) {
     return [];
   }
@@ -24,9 +36,11 @@ function songsGroup(name: string, songs: string[], hint?: string): Node[] {
   });
   const list = document.createElement("ul");
   list.append(
-    ...songs.map((title) =>
-      Object.assign(document.createElement("li"), { textContent: title }),
-    ),
+    ...songs.map((song) => {
+      const item = document.createElement("li");
+      item.append(songLink(song));
+      return item;
+    }),
   );
   return hint ? [heading, list, paragraph(msg(hint), "hint")] : [heading, list];
 }
@@ -72,7 +86,7 @@ function resultOf(
 type Asked = { generate: () => void; skip: () => void };
 
 // The other songs are done by now; songs with errors only get slides after a yes.
-function questionAbout(titles: string[], asked: Asked) {
+function questionAbout(songs: PlannedSong[], asked: Asked) {
   const choice = (name: string, className: string, onclick: () => void) =>
     Object.assign(document.createElement("button"), {
       type: "button",
@@ -88,7 +102,7 @@ function questionAbout(titles: string[], asked: Asked) {
     choice("slidesSkip", "fix", asked.skip),
   );
   return [
-    ...songsGroup("slidesErrorsHeading", titles),
+    ...songsGroup("slidesErrorsHeading", songs),
     paragraph(msg("slidesErrorsQuestion")),
     choices,
   ];
