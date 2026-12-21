@@ -185,9 +185,15 @@ test("the mailer reads the .pro file and counts a song with outdated slides", as
     async (path) => api[path]!,
     async (id) => {
       read.push(id);
+      const arrangement = amazingGrace.arrangements[0]!;
+      if (id !== "pro") {
+        return contentOf(
+          new TextEncoder().encode(arrangement.bilingual!.text!),
+        );
+      }
       // Slides the extension made before the song was renamed.
       const renamed = { ...amazingGrace, title: "Amazing Grace (old)" };
-      return contentOf(slidesOf(renamed, amazingGrace.arrangements[0]!)!.bytes);
+      return contentOf(slidesOf(renamed, arrangement)!.bytes);
     },
     {
       songId: amazingGrace.id,

@@ -1,6 +1,8 @@
 // Writes src/propresenter/template.ts from ProPresenter's protobuf definitions and one song saved by ProPresenter.
 // Run it again when a ProPresenter update changes the file format or De Fontein changes the slide style:
 //   node scripts/propresenter-template.mjs <ProPresenter7-Proto/autogen-proto> <song.pro> > src/propresenter/template.ts
+// With --bilingual it takes a song with English and Dutch boxes on each slide, for the slides of English songs:
+//   node scripts/propresenter-template.mjs --bilingual <autogen-proto> <EN-NL.pro> > src/propresenter/bilingual-template.ts
 // The definitions are reverse engineered: https://github.com/greyshirtguy/ProPresenter7-Proto
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -8,10 +10,11 @@ import { join } from "node:path";
 import protobuf from "protobufjs";
 import { encode } from "../src/propresenter/proto.ts";
 
-const [protoDir, songFile] = process.argv.slice(2);
+const bilingual = process.argv[2] === "--bilingual";
+const [protoDir, songFile] = process.argv.slice(bilingual ? 3 : 2);
 if (!protoDir || !songFile) {
   console.error(
-    "usage: node scripts/propresenter-template.mjs <autogen-proto dir> <song.pro>",
+    "usage: node scripts/propresenter-template.mjs [--bilingual] <autogen-proto dir> <song.pro>",
   );
   process.exit(1);
 }
@@ -70,33 +73,79 @@ function plain(message, type) {
 const songBytes = readFileSync(songFile);
 const presentationType = root.lookupType("rv.data.Presentation");
 const song = plain(presentationType.decode(songBytes), presentationType);
-const hasLyrics = (cue) =>
-  /CocoaLigature0 [^\\]/.test(
-    cue.actions[0].slide.presentation.base_slide.elements[0].element.text
-      .rtf_data,
-  );
-const cue = structuredClone(song.cues.find(hasLyrics));
-const element =
-  cue.actions[0].slide.presentation.base_slide.elements[0].element;
-const rtf = element.text.rtf_data;
-const rtfHead = rtf.slice(
-  0,
-  rtf.indexOf("\\CocoaLigature0 ") + "\\CocoaLigature0 ".length,
-);
+const elementsOf = (cue) =>
+  cue.actions[0].slide.presentation.base_slide.elements;
 // The style only: no lyrics or IDs of the song it came from. cueOf fills the gaps in, so these placeholders
 // stand where its parameters go.
 const withUuid = (message, placeholder) => ({
   ...message,
   uuid: { string: placeholder },
 });
-const action = cue.actions[0];
-const baseSlide = action.slide.presentation.base_slide;
-element.text.rtf_data = "@rtf";
-element.text.attributes.custom_attributes[0].range = { end: "@length" };
-baseSlide.elements[0].element = withUuid(element, "@ids.element");
-action.slide.presentation.base_slide = withUuid(baseSlide, "@ids.slide");
-cue.actions[0] = withUuid(action, "@ids.action");
-const cueTemplate = withUuid(cue, "@ids.cue");
+function cueTemplateOf(cue, elementIds) {
+  const action = cue.actions[0];
+  const baseSlide = action.slide.presentation.base_slide;
+  baseSlide.elements.forEach((e, i) => {
+    e.element = withUuid(e.element, elementIds[i]);
+  });
+  action.slide.presentation.base_slide = withUuid(baseSlide, "@ids.slide");
+  cue.actions[0] = withUuid(action, "@ids.action");
+  return withUuid(cue, "@ids.cue");
+}
+
+let rtfHead;
+let rtfStyles;
+let cueTemplate;
+if (!bilingual) {
+  const hasLyrics = (cue) =>
+    /CocoaLigature0 [^\\]/.test(elementsOf(cue)[0].element.text.rtf_data);
+  const cue = structuredClone(song.cues.find(hasLyrics));
+  const element = elementsOf(cue)[0].element;
+  const rtf = element.text.rtf_data;
+  rtfHead = rtf.slice(
+    0,
+    rtf.indexOf("\\CocoaLigature0 ") + "\\CocoaLigature0 ".length,
+  );
+  element.text.rtf_data = "@rtf";
+  element.text.attributes.custom_attributes[0].range = { end: "@length" };
+  cueTemplate = cueTemplateOf(cue, ["@ids.element"]);
+} else {
+  // A slide with two lines in each box: its RTF shows how a line starts, as well as the header.
+  const twoLines = (cue) =>
+    elementsOf(cue).length === 2 &&
+    elementsOf(cue).every((e) =>
+      e.element.text.rtf_data.includes("\\par\\pard"),
+    );
+  const cue = structuredClone(song.cues.find(twoLines));
+  delete cue.name;
+  // The upper box is the English, whatever the operator named the boxes.
+  const [english, dutch] = elementsOf(cue).sort(
+    (a, b) => a.element.bounds.origin.y - b.element.bounds.origin.y,
+  );
+  elementsOf(cue).splice(0, 2, english, dutch);
+  // Each line is a paragraph: "\par", then the paragraph's style, then the text.
+  const styleOf = (rtf) => {
+    const at = rtf.indexOf("\\par\\pard") + "\\par".length;
+    const paragraph = rtf.slice(at).match(/^(\\[a-zA-Z]+-?\d* ?)+/)[0];
+    return {
+      head: rtf.slice(0, rtf.indexOf(paragraph) + paragraph.length),
+      paragraph,
+    };
+  };
+  rtfStyles = [english, dutch].map((e) => styleOf(e.element.text.rtf_data));
+  for (const [e, placeholder] of [
+    [english, "@english"],
+    [dutch, "@dutch"],
+  ]) {
+    // A range would need the text's length, which bilingualCueOf doesn't fill in yet.
+    if (e.element.text.attributes.custom_attributes?.some((a) => a.range)) {
+      throw new Error(
+        "the bilingual text boxes have ranges: fill them in like cueOf",
+      );
+    }
+    e.element.text.rtf_data = placeholder;
+  }
+  cueTemplate = cueTemplateOf(cue, ["@ids.english", "@ids.dutch"]);
+}
 
 const groupColours = Object.fromEntries(
   song.cue_groups.map((g) => [g.group.name, g.group.color]),
@@ -126,17 +175,20 @@ function walk(value, type) {
   }
 }
 walk(song, presentationType);
-for (const name of ["selected_arrangement", "ccli"]) {
-  use(presentationType, name);
-}
-for (const name of [
-  "author",
-  "song_title",
-  "publisher",
-  "copyright_year",
-  "song_number",
-]) {
-  use(root.lookupType("rv.data.Presentation.CCLI"), name);
+// The bilingual template only adds to the main one's table, which already has these.
+if (!bilingual) {
+  for (const name of ["selected_arrangement", "ccli"]) {
+    use(presentationType, name);
+  }
+  for (const name of [
+    "author",
+    "song_title",
+    "publisher",
+    "copyright_year",
+    "song_number",
+  ]) {
+    use(root.lookupType("rv.data.Presentation.CCLI"), name);
+  }
 }
 
 const short = (type) => type.fullName.replace(/^\.rv\.data\./, "");
@@ -177,7 +229,40 @@ const cueLiteral = literal(cueTemplate)
   .replaceAll('"@ids.', "ids.")
   .replace(/ids\.(\w+)"/g, "ids.$1")
   .replaceAll('"@rtf"', "rtf")
-  .replaceAll('"@length"', "length");
+  .replaceAll('"@length"', "length")
+  .replaceAll('"@english"', "english")
+  .replaceAll('"@dutch"', "dutch");
+const hashOf = (text) =>
+  createHash("sha256").update(text).digest("hex").slice(0, 16);
+
+if (bilingual) {
+  const [englishRtf, dutchRtf] = rtfStyles;
+  const style = `export const bilingualSchema: Schema = ${literal(schema)};
+
+export const englishRtf = ${literal(englishRtf)};
+
+export const dutchRtf = ${literal(dutchRtf)};
+
+export function bilingualCueOf(
+  ids: { cue: string; action: string; slide: string; english: string; dutch: string },
+  english: string,
+  dutch: string,
+): Message {
+  return ${cueLiteral};
+}
+`;
+  process.stdout
+    .write(`// Generated by scripts/propresenter-template.mjs --bilingual from ProPresenter's protobuf definitions and a song
+// with English and Dutch boxes on each slide. Don't edit by hand: run the script again.
+import type { Message, Schema } from "./proto.ts";
+
+// A hash of everything below, part of the fingerprint of bilingual slides.
+export const bilingualStyleHash = "${hashOf(style)}";
+
+${style}`);
+  process.exit(0);
+}
+
 const style = `export const schema: Schema = ${literal(schema)};
 
 export const rtfHead = ${literal(rtfHead)};
@@ -204,6 +289,6 @@ process.stdout
 import type { Message, Schema } from "./proto.ts";
 
 // A hash of everything below, part of each fingerprint: a new template makes every attached file out of date.
-export const styleHash = "${createHash("sha256").update(style).digest("hex").slice(0, 16)}";
+export const styleHash = "${hashOf(style)}";
 
 ${style}`);

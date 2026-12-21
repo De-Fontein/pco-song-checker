@@ -78,8 +78,58 @@ export const amazingGrace: Song = {
         },
       ],
       language: null,
-      // The file's text wasn't saved with the fixture.
-      bilingual: { filename: "Amazing Grace EN-NL.txt", text: null },
+      // The file's text wasn't saved with the fixture: this stand-in has the English lyrics and placeholder Dutch.
+      bilingual: {
+        filename: "Amazing Grace EN-NL.txt",
+        text: [
+          "INTRO",
+          "\u200E",
+          "",
+          "\u200E",
+          "",
+          ...[
+            [
+              "VERSE 1",
+              "Amazing grace how sweet the sound",
+              "That saved a wretch like me",
+              "I once was lost but now am found",
+              "Was blind but now I see",
+            ],
+            [
+              "VERSE 2",
+              "'Twas grace that taught my heart to fear",
+              "And grace my fears relieved",
+              "How precious did that grace appear",
+              "The hour I first believed",
+            ],
+            ["INSTRUMENTAL"],
+            [
+              "VERSE 3",
+              "The Lord has promised good to me",
+              "His Word my hope secures",
+              "He will my shield and portion be",
+              "As long as life endures",
+            ],
+            [
+              "VERSE 4",
+              "When we've been there ten thousand years",
+              "Bright shining as the sun",
+              "We've no less days to sing God's praise",
+              "Than when we first begun",
+            ],
+          ].flatMap(([header, ...english]) =>
+            english.length
+              ? [
+                  header!,
+                  ...english,
+                  "",
+                  ...english.map((_, i) => `Nederlands ${i + 1}`),
+                  "",
+                ]
+              : [header!, "\u200E", "", "\u200E", ""],
+          ),
+        ].join("\r\n"),
+      },
       slides: null,
     },
   ],

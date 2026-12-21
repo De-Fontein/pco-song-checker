@@ -10,7 +10,7 @@ export function slidesState(song: Song, a: Arrangement): SlidesState {
   if (a.slides === "handMade" || a.slides === "unread") {
     return a.slides;
   }
-  if (!groupsOf(a)) {
+  if (!groupsOf(song, a)) {
     return "impossible";
   }
   if (!a.slides) {

@@ -43,7 +43,7 @@ Mainly worship leaders and song admins. Admins know most rules but forget the sm
 
 ## Bilingual file rules
 
-Each arrangement of an English song (Taal Engels) has a text file with the English and Dutch lyrics. It is pasted into ProPresenter for slides with the Dutch translation under the English. The file is made by hand, so the checker reads it and compares it with the arrangement's lyrics.
+Each arrangement of an English song (Taal Engels) has a text file with the English and Dutch lyrics. The extension makes the ProPresenter slides from it, with the Dutch translation under the English. The file is made by hand, so the checker reads it and compares it with the arrangement's lyrics.
 
 The file's format: the same headers as the lyrics. Under each header, an English block, a blank line, then its Dutch translation with the same number of lines, and so on. An empty section (intro, instrumental, outro) holds blocks with only an invisible character, so ProPresenter shows an empty slide.
 
@@ -78,7 +78,8 @@ The extension makes ProPresenter presentations (`.pro` files) from arrangements 
 - A song in the plan without an arrangement chosen is named in the note.
 - ProPresenter keeps the old version of a presentation in its library as "<song title>-1" when it gets a new one. Operators delete these now and then.
 - The song check emails keep the slides out of the worship leader's emails and out of the per-song lists. The Monday overview has one line per plan, with the number of songs whose slides are missing or out of date, and points to the "Generate ProPresenter Slides" button. When only slides are left to do, its subject says so instead of "All songs ready".
-- Slides with the Dutch translation under the English are not made yet. English arrangements still need the `EN-NL.txt` file and the manual steps in ProPresenter.
+- An English song's slides show the Dutch translation under the English, made from the arrangement's EN-NL file: each English block and the Dutch block after it share one slide, the English in the upper text box and the Dutch in the lower one. The style comes from a bilingual song saved by ProPresenter. Without the file the slides have the English lyrics only.
+- When the EN-NL file can't be read, or an English block in it has no Dutch block, no slides are made, so they never replace good bilingual slides. The bilingual rules say why.
 
 ## Sequence rules
 

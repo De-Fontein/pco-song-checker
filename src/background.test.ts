@@ -225,7 +225,8 @@ beforeEach(() => {
   docs = fakeApi();
   writes = [];
   rateLimited = 0;
-  files = {};
+  // Amazing Grace's EN-NL file: its arrangement's third attachment, which fake-pco gives id 2.
+  files = { "2": amazingGrace.arrangements[0]!.bilingual!.text! };
   uploads = {};
   attachFails = false;
 });
@@ -514,6 +515,7 @@ test("a song comes with the text of its EN-NL file", async () => {
 });
 
 test("an EN-NL file that can't be read leaves its text out, and the song still loads", async () => {
+  delete files["2"];
   const reply = await send({ type: "loadSong", songId: amazingGrace.id });
   assert.equal(reply.kind, "loaded");
   assert.deepEqual(
