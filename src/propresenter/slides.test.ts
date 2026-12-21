@@ -17,6 +17,7 @@ const song: SlidesSong = {
   author: "Test Author",
   copyright: "© 2024 Test Music",
   ccliNumber: 1234567,
+  taal: "Nederlands",
 };
 const arrangement: SlidesArrangement = {
   name: "Fontein",
@@ -39,6 +40,7 @@ Café, reünie
 VERSE 2
 Tweede couplet
 `,
+  bilingual: null,
 };
 
 type DecodedCue = Message & { uuid: { string: string } };
@@ -237,4 +239,129 @@ test("repeated blank lines don't make empty slides", () => {
   };
   const group = decoded(song, spaced).cue_groups[0]!;
   assert.equal(group.cue_identifiers.length, 2);
+});
+
+const english: SlidesSong = { ...song, title: "O Holy Night", taal: "Engels" };
+// As the files are made: Windows line ends, a byte order mark, and an invisible character on empty slides.
+const enNl = [
+  "\uFEFFINTRO",
+  "\u200E",
+  "",
+  "\u200E",
+  "",
+  "VERSE 1",
+  "O holy night",
+  "the stars are brightly shining.",
+  "",
+  "Licht in de nacht:",
+  "Een ster schijnt door de wolken,",
+  "",
+  "It is the night",
+  "",
+  "dit is de nacht",
+  "",
+].join("\r\n");
+const holyNight: SlidesArrangement = {
+  name: "Engels",
+  sequence: ["Intro", "Verse 1", "Verse 1"],
+  lyrics:
+    "INTRO\n\nVERSE 1\nO holy night\nthe stars are brightly shining.\n\nIt is the night\n",
+  bilingual: { filename: "EN-NL.txt", text: enNl },
+};
+
+// The name and lines of each text box, from the RTF after each box's fixed header.
+const boxesOf = (cue: Message) => {
+  const elements = valueAt(
+    cue,
+    "actions",
+    0,
+    "slide",
+    "presentation",
+    "base_slide",
+    "elements",
+  ) as Message[];
+  return elements.map((e) => ({
+    name: textOf(e, "element", "name"),
+    lines: textOf(e, "element", "text", "rtf_data")
+      .replace(/^.*?\\cb\d /, "")
+      .replace(/\}$/, "")
+      .split(/\\par\\pard.*?\\cb\d /),
+  }));
+};
+
+test("an English song with an EN-NL file shows the Dutch under the English on each slide", () => {
+  const p = decoded(english, holyNight);
+  assert.deepEqual(
+    p.cue_groups.map((g) => [g.group.name, g.cue_identifiers.length]),
+    [
+      ["Intro", 1],
+      ["Verse 1", 2],
+    ],
+  );
+  const [first, second] = slidesOfGroup(p, "Verse 1");
+  assert.deepEqual(boxesOf(first!), [
+    {
+      name: "Engels",
+      lines: ["O holy night", "the stars are brightly shining."],
+    },
+    {
+      name: "Nederlands",
+      lines: ["Licht in de nacht:", "Een ster schijnt door de wolken,"],
+    },
+  ]);
+  assert.deepEqual(
+    boxesOf(second!).map((b) => b.lines),
+    [["It is the night"], ["dit is de nacht"]],
+  );
+  const [intro] = slidesOfGroup(p, "Intro");
+  assert.deepEqual(
+    boxesOf(intro!).map((b) => b.lines),
+    [["\\uc0\\u8206 "], ["\\uc0\\u8206 "]],
+  );
+});
+
+test("a Dutch song, or an English one without an EN-NL file, keeps one box and its fingerprint", () => {
+  const dutch = { ...english, taal: "Nederlands" };
+  const withoutFile = { ...holyNight, bilingual: null };
+  for (const [s, a] of [
+    [dutch, holyNight],
+    [english, withoutFile],
+  ] as const) {
+    const [slide] = slidesOfGroup(decoded(s, a), "Verse 1");
+    assert.equal(boxesOf(slide!).length, 1);
+  }
+  assert.equal(
+    fingerprintOf(dutch, holyNight),
+    fingerprintOf(dutch, withoutFile),
+  );
+});
+
+test("the fingerprint of bilingual slides changes with the Dutch", () => {
+  const changed = {
+    ...holyNight,
+    bilingual: {
+      filename: "EN-NL.txt",
+      text: enNl.replace("nacht:", "nacht!"),
+    },
+  };
+  assert.notEqual(
+    fingerprintOf(english, changed),
+    fingerprintOf(english, holyNight),
+  );
+});
+
+test("an English song gives no slides when its EN-NL file can't be read or a block lacks its Dutch", () => {
+  const unread = {
+    ...holyNight,
+    bilingual: { filename: "EN-NL.txt", text: null },
+  };
+  assert.equal(slidesOf(english, unread), null);
+  const unpaired = {
+    ...holyNight,
+    bilingual: {
+      filename: "EN-NL.txt",
+      text: enNl.replace("\r\ndit is de nacht\r\n", ""),
+    },
+  };
+  assert.equal(slidesOf(english, unpaired), null);
 });

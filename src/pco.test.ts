@@ -14,8 +14,11 @@ import { schema } from "./propresenter/template.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
 import { contentOf, fakeApi, groups, tag } from "./fake-pco.ts";
 
-// The fixture keeps no text for its EN-NL file.
-const unread = async (): Promise<Content | null> => null;
+// The only file these songs have to read is the EN-NL file.
+const enNl = async (): Promise<Content | null> =>
+  contentOf(
+    new TextEncoder().encode(amazingGrace.arrangements[0]!.bilingual!.text!),
+  );
 
 test("loads a song with its tags, arrangements, keys and attachments", async () => {
   const docs = fakeApi(),
@@ -32,7 +35,7 @@ test("loads a song with its tags, arrangements, keys and attachments", async () 
       detected.push(text);
       return null;
     },
-    unread,
+    enNl,
     amazingGrace.id,
   );
   assert.deepEqual(song, amazingGrace);
@@ -57,7 +60,7 @@ test("a song without tags has no Bundel, Taal or Controle", async () => {
   const song = await loadSong(
     async (path) => docs[path]!,
     async () => null,
-    unread,
+    enNl,
     amazingGrace.id,
   );
   assert.equal(song.bundel, null);
@@ -85,7 +88,7 @@ test("loads only the asked arrangement, or none for null", async () => {
   const only = await loadSong(
     get,
     async () => null,
-    unread,
+    enNl,
     amazingGrace.id,
     planned,
   );
@@ -96,7 +99,7 @@ test("loads only the asked arrangement, or none for null", async () => {
   const none = await loadSong(
     get,
     async () => null,
-    unread,
+    enNl,
     amazingGrace.id,
     null,
   );
@@ -246,7 +249,7 @@ test("an arrangement without a .pro file has no slides", async () => {
   const song = await loadSong(
     async (path) => fakeApi()[path]!,
     async () => null,
-    unread,
+    enNl,
     amazingGrace.id,
   );
   assert.equal(song.arrangements[0]!.slides, null);

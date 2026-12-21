@@ -46,10 +46,13 @@ test("Amazing Grace as it is in PCS", () => {
     ruleMidSentenceCapital: "info",
     ruleRepeatMarkers: "pass",
     ruleDirections: "pass",
-    // The fixture's file is named "Amazing Grace EN-NL.txt", and its text wasn't saved.
+    // The fixture's file is named "Amazing Grace EN-NL.txt".
     ruleBilingualFile: "pass",
     ruleBilingualName: "warning",
-    ruleBilingualUnread: "info",
+    ruleBilingualPairs: "pass",
+    ruleBilingualEnglish: "pass",
+    ruleBilingualHeaders: "pass",
+    ruleBilingualBlankLines: "pass",
     ruleSlidesMissing: "warning",
     ruleControleDone: "pass",
   });

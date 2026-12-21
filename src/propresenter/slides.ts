@@ -7,8 +7,16 @@ import {
   sectionsOf,
 } from "../rules/chart.ts";
 import { defaults } from "../rules/settings.ts";
+import { taalOf } from "../rules/song.ts";
 import type { Arrangement, Song } from "../rules/types.ts";
-import { encode, fieldIn, type Message } from "./proto.ts";
+import {
+  bilingualCueOf,
+  bilingualSchema,
+  bilingualStyleHash,
+  dutchRtf,
+  englishRtf,
+} from "./bilingual-template.ts";
+import { encode, fieldIn, type Message, type Schema } from "./proto.ts";
 import {
   applicationInfo,
   chordChart,
@@ -26,11 +34,11 @@ import {
 
 export type SlidesSong = Pick<
   Song,
-  "title" | "author" | "copyright" | "ccliNumber"
+  "title" | "author" | "copyright" | "ccliNumber" | "taal"
 >;
 export type SlidesArrangement = Pick<
   Arrangement,
-  "name" | "sequence" | "lyrics"
+  "name" | "sequence" | "lyrics" | "bilingual"
 >;
 export type Slides = { filename: string; bytes: Uint8Array; id: string };
 
@@ -62,26 +70,45 @@ const uuidOf = (text: string) => {
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
 };
 
-// The presentation's UUID is a fingerprint of everything the slides are made from, so the checker can tell from
-// an attached file whether the song changed since.
-export const fingerprintOf = (
+// What an arrangement's slides are made from: the lyrics, one text box a slide, or an English song's EN-NL file,
+// whose English block and the Dutch block after it share a slide. null when that file couldn't be read: no slides
+// then, rather than English-only ones that would replace the bilingual slides.
+function sourceOf(
   song: SlidesSong,
   arrangement: SlidesArrangement,
-): string =>
-  OURS +
-  uuidOf(
-    JSON.stringify([
-      generation,
-      styleHash,
-      song.title,
-      song.author,
-      song.copyright,
-      song.ccliNumber,
-      arrangement.name,
-      arrangement.sequence,
-      arrangement.lyrics,
-    ]),
-  ).slice(OURS.length);
+): { text: string; boxes: 1 | 2 } | null {
+  const file = taalOf(song) === "en" ? arrangement.bilingual : null;
+  if (!file) {
+    return { text: arrangement.lyrics, boxes: 1 };
+  }
+  if (file.text === null) {
+    return null;
+  }
+  return { text: file.text.replace(/^\uFEFF/, ""), boxes: 2 };
+}
+
+// The presentation's UUID is a fingerprint of everything the slides are made from, so the checker can tell from
+// an attached file whether the song changed since. Slides of the lyrics keep the fingerprint they had before
+// bilingual slides existed.
+export function fingerprintOf(
+  song: SlidesSong,
+  arrangement: SlidesArrangement,
+): string {
+  const source = sourceOf(song, arrangement);
+  const madeFrom = [
+    generation,
+    styleHash,
+    song.title,
+    song.author,
+    song.copyright,
+    song.ccliNumber,
+    arrangement.name,
+    arrangement.sequence,
+    arrangement.lyrics,
+    ...(source?.boxes === 2 ? [bilingualStyleHash, source.text] : []),
+  ];
+  return OURS + uuidOf(JSON.stringify(madeFrom)).slice(OURS.length);
+}
 
 export const madeByUs = (fingerprint: string | null) =>
   fingerprint?.startsWith(OURS) ?? false;
@@ -122,15 +149,57 @@ function rtfLine(line: string): string {
   return out;
 }
 
-const rtfOf = (lines: string[]) =>
-  `${rtfHead}${lines.map(rtfLine).join("\\\n")}}`;
+// How a text box's lines are written: the RTF header up to the first line, and what goes between two lines.
+type RtfStyle = { head: string; separator: string };
+const mainRtf: RtfStyle = { head: rtfHead, separator: "\\\n" };
 
-type Group = { name: string; slides: string[][] };
+const rtfOf = (style: RtfStyle, lines: string[]) =>
+  `${style.head}${lines.map(rtfLine).join(style.separator)}}`;
 
-// The slides of each section: a block is the lines between blank lines. A section without lyrics gets one slide
-// with an invisible character, so ProPresenter shows an empty slide for it.
-export function groupsOf(arrangement: SlidesArrangement): Group[] | null {
-  const sections = sectionsOf(linesOf(arrangement.lyrics), defaults);
+// The lines of each text box on a slide: one box, or the English and the Dutch.
+type Slide = [string[]] | [english: string[], dutch: string[]];
+type Group = { name: string; slides: Slide[] };
+type Section = { name: string; blocks: string[][] };
+
+// ProPresenter shows nothing for an empty box, so an empty slide holds an invisible character.
+const emptyBox = ["\u200E"];
+
+// Consecutive blocks share a slide, one block a box. A section without lyrics gets one empty slide.
+function slidesIn(blocks: string[][], boxes: 1 | 2): Slide[] {
+  const filled = blocks.length
+    ? blocks
+    : Array.from({ length: boxes }, () => emptyBox);
+  const slides: Slide[] = [];
+  for (let i = 0; i < filled.length; i += boxes) {
+    // groupsOf only passes a number of blocks that the boxes divide.
+    slides.push(filled.slice(i, i + boxes) as Slide);
+  }
+  return slides;
+}
+
+// The slides of each section: a block is the lines between blank lines.
+export function groupsOf(
+  song: SlidesSong,
+  arrangement: SlidesArrangement,
+): Group[] | null {
+  const source = sourceOf(song, arrangement);
+  // The lyrics must give slides too, so the header rules on them always explain why there are none.
+  if (!source || !sectionsIn(arrangement.lyrics, arrangement.sequence)) {
+    return null;
+  }
+  const sections = sectionsIn(source.text, arrangement.sequence);
+  // An English block without its Dutch one: ruleBilingualPairs reports it.
+  if (!sections || sections.some((s) => s.blocks.length % source.boxes)) {
+    return null;
+  }
+  return sections.map((s) => ({
+    name: s.name,
+    slides: slidesIn(s.blocks, source.boxes),
+  }));
+}
+
+function sectionsIn(lyrics: string, sequence: string[]): Section[] | null {
+  const sections = sectionsOf(linesOf(lyrics), defaults);
   const before = sections.find((s) => !isHeaded(s));
   const headed = sections.filter(isHeaded);
   const keys = new Set(headed.map((s) => keyOf(s.header.text)));
@@ -141,33 +210,43 @@ export function groupsOf(arrangement: SlidesArrangement): Group[] | null {
     return null;
   }
   // The group gets the sequence's spelling ("Pre-Chorus"), so ProPresenter matches PCO's sequence to it.
-  const spelling = new Map(arrangement.sequence.map((s) => [keyOf(s), s]));
+  const spelling = new Map(sequence.map((s) => [keyOf(s), s]));
   return headed.map((s) => {
-    const slides = blocksOf(s.lines).map((block) =>
-      block.map((line) => line.text.trimEnd()),
-    );
     const fallback = s.header.text
       .toLowerCase()
       .replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase());
     return {
       name: spelling.get(keyOf(s.header.text)) ?? fallback,
-      slides: slides.length ? slides : [["\u200E"]],
+      blocks: blocksOf(s.lines).map((block) =>
+        block.map((line) => line.text.trimEnd()),
+      ),
     };
   });
 }
 
 const cueUuid = (slideId: string) => uuidOf(`${slideId}:cue`);
 
-function slide(slideId: string, lines: string[]): Message {
-  return cueOf(
+function slide(slideId: string, [lines, dutch]: Slide): Message {
+  const ids = {
+    cue: cueUuid(slideId),
+    action: uuidOf(`${slideId}:action`),
+    slide: uuidOf(`${slideId}:slide`),
+  };
+  if (!dutch) {
+    return cueOf(
+      { ...ids, element: uuidOf(`${slideId}:element`) },
+      rtfOf(mainRtf, lines),
+      lines.join("\n").length,
+    );
+  }
+  return bilingualCueOf(
     {
-      cue: cueUuid(slideId),
-      action: uuidOf(`${slideId}:action`),
-      slide: uuidOf(`${slideId}:slide`),
-      element: uuidOf(`${slideId}:element`),
+      ...ids,
+      english: uuidOf(`${slideId}:english`),
+      dutch: uuidOf(`${slideId}:dutch`),
     },
-    rtfOf(lines),
-    lines.join("\n").length,
+    rtfOf(englishRtf, lines),
+    rtfOf(dutchRtf, dutch),
   );
 }
 
@@ -191,16 +270,16 @@ export function slidesOf(
   song: SlidesSong,
   arrangement: SlidesArrangement,
 ): Slides | null {
-  const groups = groupsOf(arrangement);
+  const groups = groupsOf(song, arrangement);
   if (!groups) {
     return null;
   }
   const id = fingerprintOf(song, arrangement);
   const cues: Message[] = [];
   const cueGroups = groups.map((group, g) => {
-    const cueIds = group.slides.map((lines, s) => {
+    const cueIds = group.slides.map((boxes, s) => {
       const slideId = `${id}:${g}:${s}`;
-      cues.push(slide(slideId, lines));
+      cues.push(slide(slideId, boxes));
       return { string: cueUuid(slideId) };
     });
     const colour = groupColours[group.name];
@@ -243,9 +322,16 @@ export function slidesOf(
     ccli: ccliOf(song),
     timeline: timeline,
   };
+  // The bilingual template uses fields the main one lacks, such as the font face. Merged here, so the mailer,
+  // which only reads fingerprints, doesn't carry the bilingual table.
+  const slidesSchema: Schema = Object.fromEntries(
+    [...new Set([...Object.keys(schema), ...Object.keys(bilingualSchema)])].map(
+      (type) => [type, { ...schema[type], ...bilingualSchema[type] }],
+    ),
+  );
   return {
     filename: slidesFilename(song.title),
-    bytes: encode(presentation, "Presentation", schema),
+    bytes: encode(presentation, "Presentation", slidesSchema),
     id,
   };
 }

@@ -14,7 +14,7 @@ const filled = (text: string | null) => !!text?.trim();
 // Tag names are typed by hand in PCS ("Publiek Domein"), so capitals don't count.
 export const inList = (bundel: string | null, list: string[]) =>
   !!bundel && list.some((b) => b.toLowerCase() === bundel.toLowerCase());
-export const taalOf = (song: Song) =>
+export const taalOf = (song: Pick<Song, "taal">) =>
   talen.get(song.taal?.toLowerCase() ?? "") ?? null;
 
 export function songRules(
