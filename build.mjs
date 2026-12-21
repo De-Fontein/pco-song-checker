@@ -82,6 +82,8 @@ const unavailableInAppsScript = {
   atob: /(?<![.\w])atob\(/,
   btoa: /(?<![.\w])btoa\(/,
   timers: /(?<![.\w])(setTimeout|setInterval|clearTimeout|clearInterval)\b/,
+  // Not on Google's list, but Apps Script refused the push of a mailer with `0n` in it: "Unexpected token ILLEGAL".
+  "BigInt literals": /\b(0x[\da-f]+|\d+)n\b/i,
 };
 const unavailable = Object.entries(unavailableInAppsScript)
   .filter(([, pattern]) => pattern.test(mailCode))
