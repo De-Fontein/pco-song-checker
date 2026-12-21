@@ -20,7 +20,7 @@ To delete the tokens, remove the extension.
 
 ## Where data goes
 
-The extension only talks to Planning Center (`api.planningcenteronline.com`), to sign you in, to read songs and to save the fixes you click. There is no server of the developer, no analytics and no tracking.
+The extension only talks to Planning Center (`api.planningcenteronline.com`, and `upload.planningcenteronline.com` for the ProPresenter slides you generate), to sign you in, to read songs and to save the fixes you click. There is no server of the developer, no analytics and no tracking.
 
 ## Contact
 
