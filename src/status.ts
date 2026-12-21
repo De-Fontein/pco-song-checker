@@ -31,7 +31,7 @@ const octagon =
 const triangle =
   "M7.13 1.9a1 1 0 0 1 1.74 0l6.3 11.1a1 1 0 0 1-.87 1.5H1.7a1 1 0 0 1-.87-1.5z";
 
-// Shape and glyph per status, so it reads without colour vision. Paths from the design system's StatusIcon.
+// Shape and glyph per status, so it reads without colour vision.
 function partsOf(status: Status): Element[] {
   const fill = (token: string) => `fill: var(--pcsc-${token})`;
   const stroke = (token: string) =>

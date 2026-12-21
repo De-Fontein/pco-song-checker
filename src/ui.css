@@ -1,4 +1,4 @@
-/* The design system's components, shared by every shadow root. Colours only through --pcsc-* (tokens.ts). */
+/* The shared components of every shadow root. Colours only through --pcsc-* (tokens.ts). */
 
 /* Popover: the checker's menu, the slides note and every other floating layer. */
 .pcsc-popover {

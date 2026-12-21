@@ -9,7 +9,9 @@ Chrome and Firefox extension that checks Planning Center Services songs against 
 - Every user-facing text goes in `_locales/en/messages.json`.
 - Every rule gets a test.
 - The extension never blocks or delays saving in PCS.
-- The design system (https://claude.ai/artifact/QyiWp4dT2FJmh4oZwB4hjZ) is the source of truth for how the extension and the emails look: `src/tokens.ts` mirrors its tokens.json and `src/ui.css` its components. Change it there first, then here.
+- `src/tokens.ts` and `src/ui.css` define how the extension and the emails look, in light and dark. Use a token, never a raw colour; a value that differs from Planning Center's own says why.
+- Never show a status by colour alone: each has its own icon shape (`src/status.ts`), each lyric mark its own underline.
+- One main button per view, and it is the safe choice.
 
 ## PCS pitfalls
 

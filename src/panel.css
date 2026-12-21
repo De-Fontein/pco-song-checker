@@ -34,7 +34,7 @@ h3 {
   margin-top: 0;
 }
 
-/* A finding opens to its explanation; the row itself is the design system's finding row. */
+/* A finding opens to its explanation; the row itself is ui.css's finding row. */
 summary {
   list-style: none;
   cursor: pointer;
