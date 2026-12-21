@@ -1,0 +1,210 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { decode, type Message } from "./proto.ts";
+import {
+  fingerprintIn,
+  fingerprintOf,
+  slidesFilename,
+  slidesOf,
+  type SlidesArrangement,
+  type SlidesSong,
+} from "./slides.ts";
+import { schema } from "./template.ts";
+
+const song: SlidesSong = {
+  title: "Wij zingen één lied",
+  author: "Test Author",
+  copyright: "© 2024 Test Music",
+  ccliNumber: 1234567,
+};
+const arrangement: SlidesArrangement = {
+  name: "Fontein",
+  sequence: ["Intro", "Verse 1", "Pre-Chorus", "Chorus", "Verse 2", "Chorus"],
+  lyrics: `INTRO
+
+VERSE 1
+Wij zingen één lied,
+geëerd is Uw naam.
+
+Wij knielen in ontzag,
+naïef en {oprecht} \\ stil.
+
+PRECHORUS
+Daar komt het
+
+CHORUS
+Café, reünie
+
+VERSE 2
+Tweede couplet
+`,
+};
+
+type Decoded = {
+  name: string;
+  uuid: { string: string };
+  selected_arrangement: { string: string };
+  arrangements: {
+    uuid: { string: string };
+    name: string;
+    group_identifiers: { string: string }[];
+  }[];
+  cue_groups: {
+    group: { uuid: { string: string }; name: string };
+    cue_identifiers: { string: string }[];
+  }[];
+  cues: Message[];
+  ccli: Message;
+};
+
+const decoded = (s: SlidesSong, a: SlidesArrangement) =>
+  decode(slidesOf(s, a)!.bytes, "Presentation", schema) as unknown as Decoded;
+
+// The RTF of a cue, from the end of ProPresenter's fixed header.
+const rtfOf = (cue: Message) => {
+  const text = (
+    (
+      (
+        ((cue.actions as Message[])[0]!.slide as Message)
+          .presentation as Message
+      ).base_slide as Message
+    ).elements as Message[]
+  )[0]!.element as Message;
+  return {
+    body: ((text.text as Message).rtf_data as string).split(
+      "\\CocoaLigature0 ",
+    )[1],
+    end: (
+      (
+        ((text.text as Message).attributes as Message)
+          .custom_attributes as Message[]
+      )[0]!.range as Message
+    ).end,
+  };
+};
+
+const slidesOfGroup = (p: Decoded, name: string) => {
+  const group = p.cue_groups.find((g) => g.group.name === name)!;
+  return group.cue_identifiers.map((id) =>
+    p.cues.find((c) => (c.uuid as Message).string === id.string)!,
+  );
+};
+
+test("every block of lyrics becomes a slide in its section's group", () => {
+  const p = decoded(song, arrangement);
+  assert.deepEqual(
+    p.cue_groups.map((g) => [g.group.name, g.cue_identifiers.length]),
+    [
+      ["Intro", 1],
+      ["Verse 1", 2],
+      ["Pre-Chorus", 1],
+      ["Chorus", 1],
+      ["Verse 2", 1],
+    ],
+  );
+  assert.equal(p.name, "Wij zingen één lied");
+});
+
+test("a group gets the sequence's spelling, so ProPresenter matches PCO's sequence to it", () => {
+  const p = decoded(song, arrangement);
+  assert.ok(p.cue_groups.some((g) => g.group.name === "Pre-Chorus"));
+});
+
+test("a header without lyrics gets one slide with an invisible character", () => {
+  const [intro] = slidesOfGroup(decoded(song, arrangement), "Intro");
+  assert.deepEqual(rtfOf(intro!), { body: "\\uc0\\u8206 }", end: 1 });
+});
+
+test("accented letters, braces and backslashes are written as ProPresenter's RTF", () => {
+  const [first, second] = slidesOfGroup(decoded(song, arrangement), "Verse 1");
+  assert.equal(
+    rtfOf(first!).body,
+    "Wij zingen \\uc0\\u233 \\uc0\\u233 n lied,\\\nge\\uc0\\u235 erd is Uw naam.}",
+  );
+  assert.equal(
+    rtfOf(second!).body,
+    "Wij knielen in ontzag,\\\nna\\uc0\\u239 ef en \\{oprecht\\} \\\\ stil.}",
+  );
+  assert.equal(
+    rtfOf(first!).end,
+    "Wij zingen één lied,\ngeëerd is Uw naam.".length,
+  );
+});
+
+test("the arrangement follows the sequence, repeats included, and is selected", () => {
+  const p = decoded(song, arrangement);
+  const names = new Map(
+    p.cue_groups.map((g) => [g.group.uuid.string, g.group.name]),
+  );
+  const [only] = p.arrangements;
+  assert.equal(only!.name, "Fontein");
+  assert.deepEqual(
+    only!.group_identifiers.map((id) => names.get(id.string)),
+    ["Intro", "Verse 1", "Pre-Chorus", "Chorus", "Verse 2", "Chorus"],
+  );
+  assert.equal(p.selected_arrangement.string, only!.uuid.string);
+});
+
+test("the copyright details come from the song, with the year from the copyright", () => {
+  assert.deepEqual(decoded(song, arrangement).ccli, {
+    author: "Test Author",
+    song_title: "Wij zingen één lied",
+    publisher: "© 2024 Test Music",
+    copyright_year: 2024,
+    song_number: 1234567,
+  });
+});
+
+test("missing copyright details are left out", () => {
+  const bare = { ...song, author: null, copyright: null, ccliNumber: null };
+  assert.deepEqual(decoded(bare, arrangement).ccli, {
+    song_title: "Wij zingen één lied",
+  });
+});
+
+test("the same song gives the same file, and its fingerprint reads back from it", () => {
+  const a = slidesOf(song, arrangement)!;
+  const b = slidesOf(song, arrangement)!;
+  assert.deepEqual(a.bytes, b.bytes);
+  assert.equal(fingerprintIn(a.bytes), fingerprintOf(song, arrangement));
+  assert.equal(a.id, fingerprintOf(song, arrangement));
+});
+
+test("the fingerprint changes with the lyrics, the sequence and the copyright details", () => {
+  const id = fingerprintOf(song, arrangement);
+  assert.notEqual(
+    fingerprintOf(song, { ...arrangement, lyrics: `${arrangement.lyrics}x` }),
+    id,
+  );
+  assert.notEqual(
+    fingerprintOf(song, { ...arrangement, sequence: ["Verse 1"] }),
+    id,
+  );
+  assert.notEqual(fingerprintOf({ ...song, ccliNumber: 7 }, arrangement), id);
+});
+
+test("a file that isn't a presentation has no fingerprint", () => {
+  assert.equal(fingerprintIn(new TextEncoder().encode("VERSE 1\nhello")), null);
+});
+
+test("lyrics without headers, or with lines before the first header, give no slides", () => {
+  assert.equal(
+    slidesOf(song, { ...arrangement, lyrics: "Wij zingen\nsamen" }),
+    null,
+  );
+  assert.equal(
+    slidesOf(song, { ...arrangement, lyrics: "Wij zingen\n\nVERSE\nsamen" }),
+    null,
+  );
+});
+
+test("the file is named after the song, as ProPresenter names the presentation after it", () => {
+  assert.equal(
+    slidesOf(song, arrangement)!.filename,
+    "Wij zingen één lied.pro",
+  );
+  assert.equal(
+    slidesFilename('Wie is Hij? "Jezus": A/B'),
+    "Wie is Hij- -Jezus-- A-B.pro",
+  );
+});
