@@ -29,7 +29,10 @@ function songsGroup(name: string, songs: string[], hint?: string): Node[] {
   return hint ? [heading, list, paragraph(msg(hint), "hint")] : [heading, list];
 }
 
-function resultOf(reply: Extract<PlanReply, { kind: "slidesGenerated" }>) {
+function resultOf(
+  reply: Extract<PlanReply, { kind: "slidesGenerated" }>,
+  asked: Asked,
+) {
   const { generated, upToDate, skipped, noSlides, failed } = reply;
   if (
     !generated.length &&
@@ -42,18 +45,17 @@ function resultOf(reply: Extract<PlanReply, { kind: "slidesGenerated" }>) {
   return [
     ...songsGroup("slidesGenerated", generated, "slidesRefreshHint"),
     ...songsGroup("slidesSongsFailed", failed),
-    ...songsGroup("slidesSkipped", skipped),
+    ...(skipped.length ? questionAbout(skipped, asked) : []),
     ...songsGroup("slidesNoSlides", noSlides),
     ...songsGroup("slidesUpToDate", upToDate),
   ];
 }
 
-// The question about songs with errors, inside the note. Cancel sends nothing.
-function questionAbout(
-  titles: string[],
-  answer: (withErrors: "all" | "skip") => void,
-  cancel: () => void,
-) {
+// What the note does when the user answers the question about songs with errors.
+type Asked = { generate: () => void; skip: () => void };
+
+// The other songs are done by now; songs with errors only get slides after a yes.
+function questionAbout(titles: string[], asked: Asked) {
   const choice = (name: string, className: string, onclick: () => void) =>
     Object.assign(document.createElement("button"), {
       type: "button",
@@ -65,9 +67,8 @@ function questionAbout(
     className: "choice",
   });
   choices.append(
-    choice("slidesAll", "fix", () => answer("all")),
-    choice("slidesSkip", "fix", () => answer("skip")),
-    choice("slidesCancel", "cancel", cancel),
+    choice("slidesAll", "fix", asked.generate),
+    choice("slidesSkip", "fix", asked.skip),
   );
   return [
     ...songsGroup("slidesErrorsHeading", titles),
@@ -99,27 +100,19 @@ async function generateFrom(
   const answer = await answerTo(req);
   note.replaceChildren(
     ...noteOf(answer, {
-      again: (withErrors) =>
-        void generateFrom(button, note, { ...req, withErrors }),
-      cancel: () => note.replaceChildren(),
+      generate: () =>
+        void generateFrom(button, note, { ...req, withErrors: true }),
+      skip: () => note.replaceChildren(),
     }),
   );
   button.disabled = false;
   button.textContent = label;
 }
 
-function noteOf(
-  answer: Answer,
-  asked: {
-    again: (withErrors: "all" | "skip") => void;
-    cancel: () => void;
-  },
-): Node[] {
+function noteOf(answer: Answer, asked: Asked): Node[] {
   switch (answer.kind) {
     case "slidesGenerated":
-      return resultOf(answer);
-    case "songErrors":
-      return questionAbout(answer.titles, asked.again, asked.cancel);
+      return resultOf(answer, asked);
     case "notEditor":
       return [paragraph(msg("slidesNotEditor"))];
     // Still signed out after the sign-in window, for example because it was closed.

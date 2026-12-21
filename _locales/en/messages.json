@@ -890,13 +890,10 @@
     "message": "Generate their slides anyway?"
   },
   "slidesAll": {
-    "message": "Generate all"
+    "message": "Generate them"
   },
   "slidesSkip": {
     "message": "Skip these"
-  },
-  "slidesCancel": {
-    "message": "Cancel"
   },
   "slidesGenerated": {
     "message": "Slides generated"
@@ -906,9 +903,6 @@
   },
   "slidesUpToDate": {
     "message": "Already up to date"
-  },
-  "slidesSkipped": {
-    "message": "Skipped because of errors"
   },
   "slidesNoSlides": {
     "message": "No headers, or lines before the first header"

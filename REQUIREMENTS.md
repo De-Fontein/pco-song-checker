@@ -66,7 +66,7 @@ The extension makes ProPresenter presentations (`.pro` files) from arrangements 
 - On an arrangement page, the checker's own "Fix" button for the missing or outdated slides finding makes the slides of that arrangement; there is no separate button.
 - Only people whose song permission is Editor or Administrator can generate slides, and only they see the Fix button. On the plan page everyone sees the button, and the others are told they can't.
 - A song that already has current slides is left alone, and the note names it.
-- When songs have errors, the extension asks once for the whole plan: "Generate all", "Skip these" or "Cancel". Nothing is written before the answer.
+- Songs with errors wait: the other songs get their slides first, then the note names the songs with errors and asks once: "Generate them" or "Skip these".
 - The songs are made one at a time, each from the song as PCO has it at that moment, so a fix saved from the panel meanwhile is never overwritten with slides from older lyrics. A song that can't be made is named in the note ("Couldn't generate slides for") and doesn't stop the others.
 - The slides have one group for each header in the lyrics, with the group name spelled as in the sequence, so ProPresenter matches the sequence to the groups. Every block of lyrics is one slide. A header with no lyrics under it gets an empty slide.
 - The slides are made from the selected arrangement's lyrics and sequence. The song's title, author, copyright and CCLI number go in the presentation's copyright details.

@@ -25,10 +25,9 @@ let rateLimited = 0;
 // The bytes behind each attachment id, served from the short-lived S3 link PCO's open call answers with.
 const S3 = "https://s3.amazonaws.com/planning_center/";
 let files: Record<string, string | Uint8Array> = {};
-// The upload host: what it was sent is recorded in writes, and its answer is a list of Files or one File.
+// The upload host: what it was sent is recorded in writes, and its answer is a list of Files, as PCO's is.
 const UPLOAD = "https://upload.planningcenteronline.com/v2/files";
 let uploads: Record<string, Uint8Array> = {};
-let uploadAnswersWithOneFile = false;
 // PCO refuses to attach the uploaded file.
 let attachFails = false;
 // A PATCH changes what the next GET returns, as in PCO.
@@ -131,9 +130,7 @@ Object.assign(globalThis, {
         },
       });
       const stored = { id, type: "File", attributes: { name: file.name } };
-      return Response.json({
-        data: uploadAnswersWithOneFile ? stored : [stored],
-      });
+      return Response.json({ data: [stored] });
     }
     if (url.startsWith(API)) {
       if (rateLimited > 0) {
@@ -225,7 +222,6 @@ beforeEach(() => {
   rateLimited = 0;
   files = {};
   uploads = {};
-  uploadAnswersWithOneFile = false;
   attachFails = false;
 });
 
@@ -594,7 +590,6 @@ test("a slides fix uploads, attaches the new file, then deletes the old one", as
 });
 
 test("missing slides are uploaded and attached, with nothing to delete", async () => {
-  uploadAnswersWithOneFile = true;
   await fix("ruleSlidesMissing", arrangementId);
   assert.deepEqual(
     writes.map((w) => `${w.method} ${w.path}`),
@@ -623,36 +618,30 @@ test("the old slides stay when attaching the new file fails", async () => {
 });
 
 test("an upload without a file id fails before anything is attached", async () => {
-  const original = globalThis.fetch;
-  globalThis.fetch = (async (url: string, init: never) =>
-    url === UPLOAD
-      ? Response.json({ data: [] })
-      : original(url, init)) as typeof fetch;
-  try {
-    const reply = await fix("ruleSlidesMissing", arrangementId);
-    assert.equal(reply.kind, "failed");
-    assert.deepEqual(writes, []);
-  } finally {
-    globalThis.fetch = original;
-  }
+  await withFetch(
+    (url) =>
+      url === UPLOAD ? Promise.resolve(Response.json({ data: [] })) : null,
+    async () => {
+      const reply = await fix("ruleSlidesMissing", arrangementId);
+      assert.equal(reply.kind, "failed");
+      assert.deepEqual(writes, []);
+    },
+  );
 });
 
 test("a rate limit answer on the upload waits and tries again", async () => {
-  const original = globalThis.fetch;
   let refused = 2;
-  globalThis.fetch = (async (url: string, init: never) => {
-    if (url === UPLOAD && refused-- > 0) {
-      return new Response("", { status: 429, headers: { "Retry-After": "0" } });
-    }
-    return original(url, init);
-  }) as typeof fetch;
-  try {
-    const reply = await fix("ruleSlidesMissing", arrangementId);
-    assert.equal(reply.kind, "loaded");
-    assert.deepEqual(uploadedNames(), ["Amazing Grace.pro"]);
-  } finally {
-    globalThis.fetch = original;
-  }
+  const limited = () =>
+    new Response("", { status: 429, headers: { "Retry-After": "0" } });
+  await withFetch(
+    (url) =>
+      url === UPLOAD && refused-- > 0 ? Promise.resolve(limited()) : null,
+    async () => {
+      const reply = await fix("ruleSlidesMissing", arrangementId);
+      assert.equal(reply.kind, "loaded");
+      assert.deepEqual(uploadedNames(), ["Amazing Grace.pro"]);
+    },
+  );
 });
 
 // Songs for plans. Second Song is Dutch with its lead sheet, so the checker finds no errors in it;
@@ -722,7 +711,7 @@ const attachCurrent = (song: Song) => {
   });
   files["current"] = slidesIn(song).bytes;
 };
-const planSlides = (withErrors?: "all" | "skip") =>
+const planSlides = (withErrors?: true) =>
   send({ type: "planSlides", planId: "7", ...(withErrors && { withErrors }) });
 
 test("the fixtures: Second Song has no errors, Amazing Grace has", () => {
@@ -734,19 +723,11 @@ test("the fixtures: Second Song has no errors, Amazing Grace has", () => {
   assert.ok(errors(amazingGrace) > 0);
 });
 
-test("a plan with songs that have errors asks first and writes nothing", async () => {
-  permission("Editor");
-  plan(amazingGrace, second);
-  const reply = await planSlides();
-  assert.deepEqual(reply, { kind: "songErrors", titles: ["Amazing Grace"] });
-  assert.deepEqual(writes, []);
-});
-
-test("skipping the songs with errors generates the others, in plan order", async () => {
+test("songs with errors wait, the others are generated in plan order", async () => {
   permission("Editor");
   plan(amazingGrace, second, noHeaders, current);
   attachCurrent(current);
-  const reply = await planSlides("skip");
+  const reply = await planSlides();
   assert.deepEqual(reply, {
     kind: "slidesGenerated",
     generated: ["Second Song"],
@@ -761,7 +742,7 @@ test("skipping the songs with errors generates the others, in plan order", async
 test("generating all makes the slides of songs with errors too", async () => {
   permission("Editor");
   plan(amazingGrace, second, amazingGrace);
-  const reply = await planSlides("all");
+  const reply = await planSlides(true);
   assert.deepEqual(reply, {
     kind: "slidesGenerated",
     generated: ["Amazing Grace", "Second Song"],
@@ -797,7 +778,7 @@ test("people who can't edit songs get nothing generated", async () => {
   plan(second);
   for (const level of ["Viewer", "Scheduled Viewer", "Editor"]) {
     permission(level);
-    const reply = await planSlides("all");
+    const reply = await planSlides(true);
     assert.equal(
       reply.kind,
       level === "Editor" ? "slidesGenerated" : "notEditor",
@@ -811,7 +792,7 @@ test("people who can't edit songs get nothing generated", async () => {
 
 test("a failing permission lookup generates nothing", async () => {
   plan(second);
-  const reply = await planSlides("all");
+  const reply = await planSlides(true);
   assert.equal(reply.kind, "notEditor");
   assert.deepEqual(writes, []);
 });
@@ -838,39 +819,6 @@ async function withFetch(
   }
 }
 
-test("slides are made from the song as PCO has it when they are written", async () => {
-  permission("Editor");
-  plan(second);
-  const arrangements = `/songs/${second.id}/arrangements?per_page=100`;
-  const lyrics = "VERSE 1\nA line a fix from the panel put here";
-  let looks = 0;
-  const original = globalThis.fetch;
-  await withFetch(
-    (url) => {
-      if (url !== `${API}${arrangements}` || ++looks > 1) {
-        return null;
-      }
-      // The first look at the plan has its answer; then a fix is saved, before the song is written.
-      return original(url).then((answer) => {
-        const [saved] = docs[arrangements]!.data as Entry[];
-        saved!.attributes.lyrics = lyrics;
-        return answer;
-      });
-    },
-    async () => {
-      const reply = await planSlides();
-      assert.equal(reply.kind, "slidesGenerated");
-    },
-  );
-  const expected = slidesOf(second, { ...second.arrangements[0]!, lyrics })!;
-  assert.deepEqual(uploads["upload-1"], expected.bytes);
-  assert.notDeepEqual(
-    expected.bytes,
-    slidesOf(second, second.arrangements[0]!)!.bytes,
-    "the edit makes a difference",
-  );
-});
-
 test("a song that fails doesn't lose the report of the others", async () => {
   permission("Editor");
   const third = cleanSong("5", "Third Song");
@@ -883,7 +831,7 @@ test("a song that fails doesn't lose the report of the others", async () => {
         ? Promise.resolve(new Response("", { status: 500 }))
         : null,
     async () => {
-      assert.deepEqual(await planSlides("all"), {
+      assert.deepEqual(await planSlides(true), {
         kind: "slidesGenerated",
         generated: ["Second Song"],
         upToDate: ["Fourth Song"],
@@ -899,7 +847,7 @@ test("a song that can't be loaded is named by its id", async () => {
   permission("Editor");
   plan(second, noHeaders);
   delete docs[`/songs/${noHeaders.id}/arrangements?per_page=100`];
-  const reply = await planSlides("all");
+  const reply = await planSlides(true);
   assert.equal(reply.kind === "slidesGenerated" && reply.failed[0], "song 3");
   assert.equal(
     reply.kind === "slidesGenerated" && reply.generated[0],
@@ -916,7 +864,7 @@ test("signing out during a plan is reported as signed out", async () => {
         ? Promise.resolve(new Response("", { status: 401 }))
         : null,
     async () => {
-      assert.equal((await planSlides("all")).kind, "signedOut");
+      assert.equal((await planSlides(true)).kind, "signedOut");
     },
   );
 });
