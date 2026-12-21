@@ -17,6 +17,7 @@ const plan = (over: Partial<PlanCheck> = {}): PlanCheck => ({
       url: "https://services.planningcenteronline.com/songs/2",
       must: ["No sequence"],
       should: ["No YouTube link or mp3"],
+      slidesToFix: true,
     },
     {
       title: "Goede Vader",
@@ -24,8 +25,10 @@ const plan = (over: Partial<PlanCheck> = {}): PlanCheck => ({
       url: "https://services.planningcenteronline.com/songs/3",
       must: [],
       should: [],
+      slidesToFix: false,
     },
   ],
+  slidesToFix: 1,
   state: {},
   ...over,
 });
@@ -78,11 +81,46 @@ test("overview counts songs to fix and lists services without a leader", () => {
 });
 
 test("overview with nothing to fix", () => {
-  const clean = plan();
+  const clean = plan({ slidesToFix: 0 });
   clean.songs[0]!.must = [];
   clean.songs[0]!.should = [];
   assert.equal(
     overviewEmail([clean]).subject,
     "All songs ready for the next 2 weeks",
   );
+});
+
+test("overview names the songs with missing or outdated slides, once per plan", () => {
+  const mail = overviewEmail([
+    plan({ slidesToFix: 2 }),
+    plan({ id: "2", slidesToFix: 1 }),
+    plan({ id: "3", slidesToFix: 0 }),
+  ]);
+  const quote = (n: string) =>
+    `ProPresenter slides are missing or out of date for ${n}. Click "Generate ProPresenter Slides" on the plan.`;
+  assert.ok(mail.text.includes(quote("2 songs")));
+  assert.ok(mail.text.includes(quote("1 song")));
+  assert.equal(mail.text.match(/ProPresenter slides/g)?.length, 2);
+  assert.ok(mail.html.includes(quote("2 songs").replace(/"/g, "&quot;")));
+});
+
+test("an overview with only slides to make doesn't say all songs are ready", () => {
+  const p = plan({ slidesToFix: 2 });
+  for (const s of p.songs) {
+    s.must = [];
+    s.should = [];
+  }
+  const mail = overviewEmail([p]);
+  assert.equal(
+    mail.subject,
+    "Songs ready, ProPresenter slides needed for 2 songs",
+  );
+  assert.ok(mail.html.includes("slides needed"), "the preheader says so too");
+});
+
+test("leader emails never mention slides", () => {
+  for (const email of ["first", "reminder"] as const) {
+    const mail = leaderEmail(plan({ slidesToFix: 2 }), email);
+    assert.doesNotMatch(mail.html + mail.text, /slides/i);
+  }
 });

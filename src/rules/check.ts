@@ -5,6 +5,7 @@ import { chordRules } from "./chords.ts";
 import { lyricsRules } from "./lyrics.ts";
 import { sequenceRules } from "./sequence.ts";
 import { defaults, type Settings } from "./settings.ts";
+import { slidesRule } from "./slides.ts";
 import { songRules } from "./song.ts";
 import type { Finding, Song, Status } from "./types.ts";
 
@@ -28,6 +29,7 @@ export function checkSong(song: Song, settings: Settings = defaults): Report {
         ...capitalRules(a, song, settings),
         ...chordRules(a, settings),
         ...bilingualRules(a, song, settings),
+        slidesRule(a, song),
       ];
       const open = hasError(songFindings) || hasError(findings);
       findings.push({

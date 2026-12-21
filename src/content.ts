@@ -1,20 +1,18 @@
 import fixCss from "./fix-button.css";
 import css from "./panel.css";
-import type { Reply, Request } from "./background.ts";
+import type { Reply } from "./background.ts";
+import { ask, signInError } from "./ask.ts";
 import { clearMarks, replaceText, selectMark, showMarks } from "./marks.ts";
 import { pageFromUrl } from "./page.ts";
 import { checkSong, summarize } from "./rules/check.ts";
 import { fixes, fixHeaders } from "./rules/fixes.ts";
 import { defaults } from "./rules/settings.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
+import { watchPlanPage } from "./slides-button.ts";
 import { dot } from "./status.ts";
 
 const msg = (name: string, subs?: string[]) =>
   chrome.i18n.getMessage(name, subs);
-const ask = (req: Request): Promise<Reply> =>
-  chrome.runtime
-    .sendMessage(req)
-    .catch((e: unknown) => ({ kind: "failed", error: String(e) }));
 const statusText: Record<Status, string> = {
   error: "statusError",
   warning: "statusWarning",
@@ -466,11 +464,11 @@ button.addEventListener("click", async () => {
     return;
   }
   button.disabled = true;
-  const res = await ask({ type: "signIn" });
+  const error = await signInError();
   button.disabled = false;
   // A closed sign-in window is an error too; stay signed out and keep the reason in the tooltip.
-  button.title = res.kind === "failed" ? msg("signInFailed", [res.error]) : "";
-  if (res.kind !== "failed") {
+  button.title = error !== null ? msg("signInFailed", [error]) : "";
+  if (error === null) {
     void load();
   }
 });
@@ -569,6 +567,7 @@ document.addEventListener("change", (e) => {
 
 update();
 document.addEventListener("turbo:load", update);
+watchPlanPage();
 // PCS drops the button without a turbo:load: a turbo-stream swaps the header after Song Information is saved,
 // and React may re-render the lyrics editor's header. A header that comes back after a gap
 // gets the button back from the floating fallback.

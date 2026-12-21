@@ -14,7 +14,7 @@ Mainly worship leaders and song admins. Admins know most rules but forget the sm
 - Reads songs and arrangements through the PCO API, signing in with OAuth (PKCE, its own "Public" app).
 - Shows a panel on the song page and the arrangement page that lists every rule as passed, warning (orange, _should_) or error (red, _must_).
 - Highlights problems inline in the lyrics & chords editor, with a fix button where a fix is safe. The editor saves by itself after typing, so a fix is saved right away too. Fixes work like typing, so Ctrl+Z undoes them.
-- Outside the editor, and for what the editor can't reach (copyright, arrangement name, Controle), the panel's fix buttons save through the PCO API. Only people whose song permission is Editor or Administrator see them. Each click fixes one thing: it reads the song from PCO again first, so it never undoes a newer edit. There is no undo. PCS keeps showing the values it loaded, so the panel then says that a refresh shows the change.
+- Outside the editor, and for what the editor can't reach (copyright, arrangement name, Controle, ProPresenter slides), the panel's fix buttons save through the PCO API. Only people whose song permission is Editor or Administrator see them. Each click fixes one thing: it reads the song from PCO again first, so it never undoes a newer edit. There is no undo. PCS keeps showing the values it loaded, so the panel then says that a refresh shows the change.
 - Never blocks saving. Admins catch what slips through with the Controle tag.
 - English only, with all texts in `_locales/en/messages.json` so other languages can be added later.
 - The rules live in one plain TypeScript module (song data in, findings out), so a later Google Apps Script can reuse them.
@@ -55,7 +55,30 @@ The file's format: the same headers as the lyrics. Under each header, an English
 - A line with only spaces or tabs, where a blank line belongs, is an error. _(must)_ ProPresenter doesn't see it as blank, so two slides become one.
 - When the file can't be read, the panel says so, and the rules about its content are skipped.
 
-Line endings and encoding are not checked: the ProPresenter export handles them.
+Line endings and encoding are not checked.
+
+## ProPresenter slides
+
+The extension makes ProPresenter presentations (`.pro` files) from arrangements and attaches them in PCS. It replaces the separate export userscript and its own sign-in.
+
+- ProPresenter downloads the files attached to an arrangement into the service and links the presentation to that song. It names the presentation after the attachment's file name and builds its arrangement from the sequence in PCS. When the attachment is replaced, ProPresenter updates the service with it.
+- A "Generate ProPresenter Slides" button next to "Add" on a service plan makes the slides of every song in the plan. A song that is in the plan twice is made once.
+- On an arrangement page, the checker's own "Fix" button for the missing or outdated slides finding makes the slides of that arrangement; there is no separate button.
+- Only people whose song permission is Editor or Administrator can generate slides, and only they see the Fix button. On the plan page everyone sees the button, and the others are told they can't.
+- A song that already has current slides is left alone, and the note names it.
+- Songs with errors wait: the other songs get their slides first, then the note names the songs with errors and asks once: "Generate them" or "Skip these".
+- The songs are made one at a time, each from the song as PCO has it at that moment, so a fix saved from the panel meanwhile is never overwritten with slides from older lyrics. A song that can't be made is named in the note ("Couldn't generate slides for") and doesn't stop the others.
+- The slides have one group for each header in the lyrics, with the group name spelled as in the sequence, so ProPresenter matches the sequence to the groups. Every block of lyrics is one slide. A header with no lyrics under it gets an empty slide.
+- The slides are made from the selected arrangement's lyrics and sequence. The song's title, author, copyright and CCLI number go in the presentation's copyright details.
+- Lyrics without headers, with a header twice, or with lines before the first header, give no slides, because only a person can sort those out. The header rules already report this.
+- The file is named exactly `<song title>.pro`. Only characters Windows or a Mac can't store in a file name become `-`.
+- The slides are up to date when they are made from the song as it is now. _(should)_ The file's UUID is a fingerprint of the title, author, copyright, CCLI number, arrangement name, sequence, lyrics and slide style, so the checker can tell from the attached file alone. When several `.pro` files are attached, the newest counts. When it can't be downloaded, the slides aren't judged, and the panel says so. The fix, "Fix" in the panel, generates the slides again.
+- A new file is attached first, and only then are the arrangement's older generated `.pro` files deleted, so an arrangement is never without slides.
+- A `.pro` file someone attached by hand is never replaced or deleted. The UUID of every generated file starts the same way, so the extension knows its own. When the newest `.pro` is one made by hand, the checker only notes it, and the plan button leaves that song alone and names it.
+- A song in the plan without an arrangement chosen is named in the note.
+- ProPresenter keeps the old version of a presentation in its library as "<song title>-1" when it gets a new one. Operators delete these now and then.
+- The song check emails keep the slides out of the worship leader's emails and out of the per-song lists. The Monday overview has one line per plan, with the number of songs whose slides are missing or out of date, and points to the "Generate ProPresenter Slides" button. When only slides are left to do, its subject says so instead of "All songs ready".
+- Slides with the Dutch translation under the English are not made yet. English arrangements still need the `EN-NL.txt` file and the manual steps in ProPresenter.
 
 ## Sequence rules
 

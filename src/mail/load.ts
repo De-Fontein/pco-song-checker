@@ -1,5 +1,6 @@
 import { loadSong, type Doc, type Get, type Read } from "../pco.ts";
 import { checkSong, summarize, type Summary } from "../rules/check.ts";
+import type { Finding } from "../rules/types.ts";
 import type { SongCheck } from "./render.ts";
 import { daysUntil } from "./schedule.ts";
 import { t } from "./text.ts";
@@ -118,6 +119,11 @@ export async function loadPlans(
 }
 
 // Must = error, should = warning; "info" findings are hints for the editor, not for an email.
+// One button generates the slides of a whole plan, so a per-song list would only add noise:
+// the Monday overview counts these songs instead (see SongCheck.slidesToFix).
+const SLIDES_RULES = new Set(["ruleSlidesMissing", "ruleSlidesOutdated"]);
+const isSlidesFinding = (f: Finding) => SLIDES_RULES.has(f.rule);
+
 export function findingTitles(
   summary: Summary,
   title: (rule: string) => string,
@@ -125,12 +131,15 @@ export function findingTitles(
   const all = [
     ...summary.song,
     ...summary.arrangements.flatMap((a) => a.findings),
-  ];
+  ].filter((f) => !isSlidesFinding(f));
   return {
     must: all.filter((f) => f.status === "error").map((f) => title(f.rule)),
     should: all.filter((f) => f.status === "warning").map((f) => title(f.rule)),
   };
 }
+
+export const hasSlidesWarning = (summary: Summary) =>
+  summary.arrangements.some((a) => a.findings.some(isSlidesFinding));
 
 const SONG_URL = "https://services.planningcenteronline.com/songs";
 
@@ -163,5 +172,6 @@ export async function checkPlannedSong(
     arrangement: arrangement?.name ?? t("mailNoArrangement"),
     url,
     ...findingTitles(summary, title),
+    slidesToFix: hasSlidesWarning(summary),
   };
 }

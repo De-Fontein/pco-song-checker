@@ -65,6 +65,32 @@ const mailCode = `${code}\n${entryPoints}`;
 if (/^\s*(export|import)\b/m.test(mailCode)) {
   throw new Error("dist/mail/Code.js still has an import or export");
 }
+// Google lists these as unavailable in Apps Script's V8 runtime, so the mailer would fail when it runs:
+// https://developers.google.com/apps-script/guides/v8-runtime#unavailable_apis
+const unavailableInAppsScript = {
+  TextEncoder: /\bTextEncoder\b/,
+  TextDecoder: /\bTextDecoder\b/,
+  ReadableStream: /\bReadableStream\b/,
+  WritableStream: /\bWritableStream\b/,
+  fetch: /(?<![.\w])fetch\(/,
+  FormData: /\bFormData\b/,
+  File: /\bnew File\(/,
+  Blob: /\bnew Blob\(/,
+  URL: /\bnew URL\(|(?<![.\w])URL\./,
+  URLSearchParams: /\bURLSearchParams\b/,
+  DOMException: /\bDOMException\b/,
+  atob: /(?<![.\w])atob\(/,
+  btoa: /(?<![.\w])btoa\(/,
+  timers: /(?<![.\w])(setTimeout|setInterval|clearTimeout|clearInterval)\b/,
+};
+const unavailable = Object.entries(unavailableInAppsScript)
+  .filter(([, pattern]) => pattern.test(mailCode))
+  .map(([name]) => name);
+if (unavailable.length) {
+  throw new Error(
+    `dist/mail/Code.js uses what Apps Script lacks: ${unavailable.join(", ")}`,
+  );
+}
 await mkdir("dist/mail", { recursive: true });
 await writeFile("dist/mail/Code.js", mailCode);
 await cp("src/mail/appsscript.json", "dist/mail/appsscript.json");

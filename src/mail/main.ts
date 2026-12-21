@@ -1,5 +1,5 @@
 // Apps Script entry: build.mjs bundles this into dist/mail/Code.js.
-import type { Doc } from "../pco.ts";
+import type { Content, Doc } from "../pco.ts";
 import { checkPlannedSong, loadPlans, type SongRef } from "./load.ts";
 import { header, spacingMs } from "./pace.ts";
 import {
@@ -83,7 +83,7 @@ function callPco(method: "get" | "post", path: string): string {
 
 // PCO answers with a short-lived S3 link, signed on its own, so it gets no Authorization header.
 // A file that can't be read only skips the checks on its text.
-function read(attachmentId: string): Promise<string | null> {
+function read(attachmentId: string): Promise<Content | null> {
   try {
     const open = JSON.parse(
       callPco("post", `/attachments/${attachmentId}/open`),
@@ -95,7 +95,11 @@ function read(attachmentId: string): Promise<string | null> {
     if (file.getResponseCode() !== 200) {
       throw new Error(`HTTP ${file.getResponseCode()}`);
     }
-    return Promise.resolve(file.getContentText("UTF-8"));
+    return Promise.resolve({
+      text: () => file.getContentText("UTF-8"),
+      // Apps Script gives signed bytes; Uint8Array.from wraps them to 0-255.
+      bytes: () => Uint8Array.from(file.getContent()),
+    });
   } catch (e) {
     console.log(`attachment ${attachmentId} couldn't be read: ${String(e)}`);
     return Promise.resolve(null);
@@ -125,7 +129,11 @@ async function checkAll(): Promise<PlanCheck[]> {
   const result: PlanCheck[] = [];
   for (const p of plans) {
     const songs = await Promise.all(p.songs.map(check));
-    result.push({ ...p, songs, state: readState(p.id) });
+    // A song planned twice is generated once, so it counts once; the url names song and arrangement.
+    const slidesToFix = new Set(
+      songs.filter((s) => s.slidesToFix).map((s) => s.url),
+    ).size;
+    result.push({ ...p, songs, slidesToFix, state: readState(p.id) });
   }
   console.log(
     `Checked ${result.length} plans, ${checked.size} songs in ${cache.size} PCO calls, ${spacing} ms apart`,

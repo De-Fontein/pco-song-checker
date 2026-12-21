@@ -1,3 +1,4 @@
+import { fingerprintIn, madeByUs } from "./propresenter/slides.ts";
 import { bilingualFileOf } from "./rules/bilingual.ts";
 import { sungText } from "./rules/chart.ts";
 import { defaults } from "./rules/settings.ts";
@@ -15,7 +16,11 @@ type Resource<A = Record<string, unknown>> = {
   attributes: A;
   relationships?: Record<string, { data: { id: string } | null }>;
 };
-export type Doc = { data: Resource | Resource[] };
+export type Doc = {
+  data: Resource | Resource[];
+  // next.offset is where the next page starts; it is absent on the last page.
+  meta?: { next?: { offset: number } };
+};
 
 // PCO's documented attributes, so a misspelt field fails to compile. Trusted as given, not checked at runtime.
 type SongAttributes = {
@@ -31,6 +36,7 @@ type ArrangementAttributes = {
   sequence: string[];
   chord_chart: string | null;
   chord_chart_key: string | null;
+  lyrics: string | null;
 };
 type KeyAttributes = {
   name: string | null;
@@ -41,17 +47,42 @@ type AttachmentAttributes = {
   filename: string;
   pco_type: string;
   content_type: string | null;
+  created_at: string;
 };
 type NameAttributes = { name: string };
 // Fetches a path below /services/v2 and returns the JSON:API document.
 export type Get = (path: string) => Promise<Doc>;
 // Guesses the language of the sung lyrics; null when it can't.
 export type Detect = (text: string) => Promise<Language | null>;
-// The text of an attachment; null when it can't be read.
-export type Read = (attachmentId: string) => Promise<string | null>;
+// A downloaded attachment: the EN-NL file is read as text, a .pro file as bytes. Each platform decodes the text
+// with its own tools, since Apps Script has no TextDecoder.
+export type Content = { text(): string; bytes(): Uint8Array };
+// The content of an attachment; null when it can't be read.
+export type Read = (attachmentId: string) => Promise<Content | null>;
 
 const list = <A>(doc: Doc) =>
   (Array.isArray(doc.data) ? doc.data : [doc.data]) as Resource<A>[];
+
+// PCO answers a list in pages of at most 100 (per_page), so every list is read page by page until meta.next is gone.
+export async function getAll(get: Get, path: string): Promise<Doc> {
+  const first = await get(path);
+  if (!first.meta?.next) {
+    return first;
+  }
+  // A copy: get may cache the first page, which must stay as PCO sent it.
+  const data = [...list<Record<string, unknown>>(first)];
+  const separator = path.includes("?") ? "&" : "?";
+  let page = first;
+  while (page.meta?.next) {
+    const offset = page.meta.next.offset;
+    page = await get(`${path}${separator}offset=${offset}`);
+    data.push(...list<Record<string, unknown>>(page));
+    if (page.meta?.next && page.meta.next.offset <= offset) {
+      throw new Error(`PCO paging on ${path} doesn't advance past ${offset}`);
+    }
+  }
+  return { data };
+}
 
 type GroupNames = Map<string, string>;
 
@@ -79,7 +110,74 @@ async function loadBilingual(
   const filename = bilingualFileOf(files.map((f) => f.attributes.filename));
   const file =
     filename && files.find((f) => f.attributes.filename === filename);
-  return file ? { filename, text: await read(file.id) } : null;
+  if (!file) {
+    return null;
+  }
+  const content = await read(file.id);
+  return { filename, text: content && content.text() };
+}
+
+const isSlidesFile = (f: Resource<AttachmentAttributes>) =>
+  /\.pro$/i.test(f.attributes.filename);
+
+// A file never changes under its attachment id (a new upload gets a new one), so each is downloaded once.
+const fingerprints = new Map<string, string | null>();
+
+// For a file the extension just attached: PCO only lets it be downloaded a few seconds later, and the song is
+// loaded again right away.
+export const rememberFingerprint = (
+  attachmentId: string,
+  fingerprint: string,
+) => fingerprints.set(attachmentId, fingerprint);
+
+// The fingerprint in an attached .pro file; undefined when it couldn't be downloaded.
+async function fingerprintOfFile(
+  read: Read,
+  id: string,
+): Promise<string | null | undefined> {
+  if (!fingerprints.has(id)) {
+    const content = await read(id);
+    if (!content) {
+      return undefined;
+    }
+    fingerprints.set(id, fingerprintIn(content.bytes()));
+  }
+  return fingerprints.get(id);
+}
+
+// The ids of the .pro files the extension made, from an arrangement's attachments document. A file that can't be
+// downloaded stays, since it may be a person's.
+export async function ourSlidesFileIds(
+  read: Read,
+  attachments: Doc,
+): Promise<string[]> {
+  const files = list<AttachmentAttributes>(attachments).filter(isSlidesFile);
+  const ours = await Promise.all(
+    files.map(async (f) =>
+      madeByUs((await fingerprintOfFile(read, f.id)) ?? null) ? [f.id] : [],
+    ),
+  );
+  return ours.flat();
+}
+
+// Only the newest .pro counts: an older one may still be there after a failed clean-up.
+async function loadSlides(
+  read: Read,
+  files: Resource<AttachmentAttributes>[],
+): Promise<Arrangement["slides"]> {
+  const created = (f: Resource<AttachmentAttributes>) =>
+    Date.parse(f.attributes.created_at);
+  const newest = files
+    .filter(isSlidesFile)
+    .sort((a, b) => created(b) - created(a))[0];
+  if (!newest) {
+    return null;
+  }
+  const fingerprint = await fingerprintOfFile(read, newest.id);
+  if (fingerprint === undefined) {
+    return "unread";
+  }
+  return fingerprint && madeByUs(fingerprint) ? { fingerprint } : "handMade";
 }
 
 async function loadArrangement(
@@ -93,9 +191,9 @@ async function loadArrangement(
   const path = `${songPath}/arrangements/${a.id}`;
   const chordChart = a.attributes.chord_chart ?? "";
   const [tags, keys, attachments, language] = await Promise.all([
-    get(`${path}/tags?per_page=100`),
-    get(`${path}/keys?per_page=100`),
-    get(`${path}/attachments?per_page=100`),
+    getAll(get, `${path}/tags?per_page=100`),
+    getAll(get, `${path}/keys?per_page=100`),
+    getAll(get, `${path}/attachments?per_page=100`),
     detect(sungText(chordChart, defaults)),
   ]);
   const loadedKeys: Key[] = await Promise.all(
@@ -104,7 +202,7 @@ async function loadArrangement(
       startingKey: k.attributes.starting_key,
       startingMinor: k.attributes.starting_minor,
       attachments: list<AttachmentAttributes>(
-        await get(`${path}/keys/${k.id}/attachments?per_page=100`),
+        await getAll(get, `${path}/keys/${k.id}/attachments?per_page=100`),
       ).map(attachment),
     })),
   );
@@ -118,11 +216,13 @@ async function loadArrangement(
     sequence: at.sequence,
     chordChart,
     chordChartKey: at.chord_chart_key,
+    lyrics: at.lyrics ?? "",
     controle: tagsByGroup(tags, groups).get("Controle") ?? null,
     keys: loadedKeys,
     attachments: files.map(attachment),
     language,
     bilingual: await loadBilingual(read, files),
+    slides: await loadSlides(read, files),
   };
 }
 
@@ -155,7 +255,7 @@ export function tagsWithControle(
 }
 
 // One song with its tags, arrangements, keys and attachments; about 4 + 4 per arrangement API calls, plus a read
-// of each EN-NL file.
+// of each EN-NL file and of the newest .pro file.
 // arrangementId limits the arrangements to that one (null: none), to save calls.
 export async function loadSong(
   get: Get,
@@ -167,9 +267,9 @@ export async function loadSong(
   const path = `/songs/${encodeURIComponent(songId)}`;
   const [song, tags, arrangements, tagGroups] = await Promise.all([
     get(path),
-    get(`${path}/tags?per_page=100`),
-    get(`${path}/arrangements?per_page=100`),
-    get("/tag_groups?per_page=100"),
+    getAll(get, `${path}/tags?per_page=100`),
+    getAll(get, `${path}/arrangements?per_page=100`),
+    getAll(get, "/tag_groups?per_page=100"),
   ]);
   const s = list<SongAttributes>(song)[0]!.attributes;
   const groupNames: GroupNames = new Map(
@@ -192,4 +292,42 @@ export async function loadSong(
         .map((a) => loadArrangement(get, detect, read, path, groupNames, a)),
     ),
   };
+}
+
+// arrangementId is null when the plan has no arrangement chosen for the song; title is the plan item's.
+export type PlannedSong = {
+  songId: string;
+  arrangementId: string | null;
+  title: string;
+};
+
+const relatedId = (item: Resource, name: string) =>
+  item.relationships?.[name]?.data?.id;
+
+// The songs of a service plan in plan order, each arrangement once: 1 API call. PCO redirects /plans/<id> to the
+// plan under its service type, on the same host.
+export async function plannedSongs(
+  get: Get,
+  planId: string,
+): Promise<PlannedSong[]> {
+  const doc = await getAll(
+    get,
+    `/plans/${encodeURIComponent(planId)}/items?per_page=100`,
+  );
+  const planned = list<{ title: string }>(doc).flatMap((item) => {
+    const songId = relatedId(item, "song");
+    const arrangementId = relatedId(item, "arrangement") ?? null;
+    return songId
+      ? [{ songId, arrangementId, title: item.attributes.title }]
+      : [];
+  });
+  // A song planned twice keeps its first item: its place and its title.
+  const once = new Map<string, PlannedSong>();
+  for (const p of planned) {
+    const key = `${p.songId}/${p.arrangementId}`;
+    if (!once.has(key)) {
+      once.set(key, p);
+    }
+  }
+  return [...once.values()];
 }

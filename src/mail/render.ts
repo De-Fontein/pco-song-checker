@@ -8,6 +8,8 @@ export type SongCheck = {
   // Short rule titles, as the extension shows them.
   must: string[];
   should: string[];
+  // The slides are missing or out of date: not in the lists above, only counted per plan.
+  slidesToFix: boolean;
 };
 
 export type PlanCheck = {
@@ -19,6 +21,8 @@ export type PlanCheck = {
   leaders: { name: string; email: string }[];
   positions: string[];
   songs: SongCheck[];
+  // Songs with a slides warning; the Monday overview names the number, the leader emails never mention slides.
+  slidesToFix: number;
   state: State;
 };
 
@@ -255,6 +259,11 @@ function nextEmail(plan: PlanCheck): string {
   return "";
 }
 
+const slidesLine = (plan: PlanCheck) =>
+  plan.slidesToFix
+    ? t("mailSlides", tn("mailSongs", plan.slidesToFix), t("slidesButton"))
+    : "";
+
 function serviceCard(plan: PlanCheck): string {
   const open = plan.songs.filter(isOpen);
   const clean = plan.songs.filter((s) => !isOpen(s));
@@ -275,6 +284,10 @@ function serviceCard(plan: PlanCheck): string {
   const ready = clean.length
     ? `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px;font-size:13px;line-height:1.45;color:${C.muted}"><span style="color:${C.green};font-weight:600">&#10003; ${esc(t("mailReadyList", clean.length))}</span> ${clean.map((s) => esc(s.title)).join(", ")}</td></tr>`
     : "";
+  const slides = slidesLine(plan);
+  const slidesRow = slides
+    ? `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px;font-size:13px;line-height:1.45;color:${C.muted}">${esc(slides)}</td></tr>`
+    : "";
   const note = nextEmail(plan);
   return card(
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">` +
@@ -285,6 +298,7 @@ function serviceCard(plan: PlanCheck): string {
       )}</td></tr>` +
       rows +
       ready +
+      slidesRow +
       (note
         ? `<tr><td style="padding:10px 18px;background:#f7f8f4;font-size:12px;color:${C.muted};border-radius:0 0 16px 16px">${esc(note)}</td></tr>`
         : "") +
@@ -298,9 +312,13 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
   const open = songs.filter(isOpen);
   const must = songs.reduce((n, s) => n + s.must.length, 0);
   const should = songs.reduce((n, s) => n + s.should.length, 0);
+  const slidesToFix = plans.reduce((n, p) => n + p.slidesToFix, 0);
+  // "All songs ready" would hide the slides line below it.
   const subject = open.length
     ? tn("mailOverviewSubject", open.length)
-    : t("mailOverviewSubjectNone");
+    : slidesToFix
+      ? t("mailOverviewSubjectSlides", tn("mailSongs", slidesToFix))
+      : t("mailOverviewSubjectNone");
   const preheader = plans
     .map((p) => {
       const n = p.songs.filter(isOpen).length;
@@ -308,7 +326,9 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
         ? t("mailPreNoSongs")
         : n
           ? tn("mailSongs", n)
-          : t("mailPreReady");
+          : p.slidesToFix
+            ? t("mailPreSlides")
+            : t("mailPreReady");
       return `${shortDate(p.date)}: ${status}`;
     })
     .join(" · ");
@@ -329,6 +349,7 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
                 `  ${t("mailTextSong", s.title, s.must.length, s.should.length)}`,
             )
           : [`  ${t("mailTextNoSongs")}`]),
+        ...(slidesLine(p) ? [`  ${slidesLine(p)}`] : []),
       ].join("\n"),
     )
     .join("\n\n");

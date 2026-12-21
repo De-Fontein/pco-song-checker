@@ -202,3 +202,32 @@ test("a Bundel name with several arrangements isn't fixable", () => {
     !fixableFindings(song).some((f) => f.rule === "ruleArrangementBundelName"),
   );
 });
+
+test("missing and out-of-date slides are fixed by making them again", () => {
+  const missing = withArrangement({ slides: null });
+  const outdated = withArrangement({ slides: { fingerprint: "OTHER" } });
+  const change = { kind: "slides", arrangementId: arrangement.id };
+  assert.deepEqual(
+    changeFor(missing, "ruleSlidesMissing", arrangement.id),
+    change,
+  );
+  assert.deepEqual(
+    changeFor(outdated, "ruleSlidesOutdated", arrangement.id),
+    change,
+  );
+  assert.ok(
+    fixableFindings(missing).some((f) => f.rule === "ruleSlidesMissing"),
+  );
+});
+
+test("slides that can't be made get no change", () => {
+  const song = withArrangement({ lyrics: "No headers here", slides: null });
+  const context = {
+    song,
+    arrangement: song.arrangements[0]!,
+    finding: { rule: "ruleSlidesMissing", status: "warning" as const },
+    settings: defaults,
+  };
+  assert.equal(apiFixes.ruleSlidesMissing!(context), null);
+  assert.equal(apiFixes.ruleSlidesOutdated!(context), null);
+});
