@@ -107,14 +107,16 @@ function encodeFields(message: Message, type: string, schema: Schema) {
 export const encode = (message: Message, type: string, schema: Schema) =>
   new Uint8Array(encodeFields(message, type, schema));
 
-function readVarint(bytes: Uint8Array, at: number): [bigint, number] {
-  let result = 0n;
-  for (let shift = 0n; ; shift += 7n) {
+// Plain numbers, not BigInt: the mailer reads .pro files too, and Apps Script can't parse BigInt literals. Keys and
+// lengths stay far below 2^53; a larger value comes out rounded, as Number() rounded it before.
+function readVarint(bytes: Uint8Array, at: number): [number, number] {
+  let result = 0;
+  for (let scale = 1; ; scale *= 128) {
     const byte = bytes[at++];
     if (byte === undefined) {
       throw new Error("Unexpected end of file");
     }
-    result |= BigInt(byte & 0x7f) << shift;
+    result += (byte & 0x7f) * scale;
     if (!(byte & 0x80)) {
       return [result, at];
     }
@@ -126,18 +128,18 @@ function readVarint(bytes: Uint8Array, at: number): [bigint, number] {
 export function fieldIn(bytes: Uint8Array, num: number): Uint8Array | null {
   let at = 0;
   while (at < bytes.length) {
-    let key: bigint;
+    let key: number;
     [key, at] = readVarint(bytes, at);
-    const wire = Number(key & 7n);
+    const wire = key & 7;
     if (wire === 0) {
       [, at] = readVarint(bytes, at);
     } else if (wire === 1 || wire === 5) {
       at += wire === 1 ? 8 : 4;
     } else if (wire === 2) {
-      let length: bigint;
+      let length: number;
       [length, at] = readVarint(bytes, at);
-      const end = at + Number(length);
-      if (Number(key >> 3n) === num) {
+      const end = at + length;
+      if (key >>> 3 === num) {
         return bytes.subarray(at, end);
       }
       at = end;
@@ -158,26 +160,26 @@ export function decode(
   const out: Message = {};
   let at = 0;
   while (at < bytes.length) {
-    let key: bigint;
+    let key: number;
     [key, at] = readVarint(bytes, at);
-    const num = Number(key >> 3n);
-    const wire = Number(key & 7n);
+    const num = key >>> 3;
+    const wire = key & 7;
     const known = fields.find(([, f]) => f[0] === num);
     let value: Value;
     if (wire === 0) {
-      let v: bigint;
+      let v: number;
       [v, at] = readVarint(bytes, at);
-      value = known?.[1][1] === "bool" ? v === 1n : Number(v);
+      value = known?.[1][1] === "bool" ? v === 1 : v;
     } else if (wire === 1 || wire === 5) {
       const size = wire === 1 ? 8 : 4;
       const view = new DataView(bytes.buffer, bytes.byteOffset + at, size);
       value = size === 8 ? view.getFloat64(0, true) : view.getFloat32(0, true);
       at += size;
     } else if (wire === 2) {
-      let length: bigint;
+      let length: number;
       [length, at] = readVarint(bytes, at);
-      const body = bytes.subarray(at, at + Number(length));
-      at += Number(length);
+      const body = bytes.subarray(at, at + length);
+      at += length;
       const kind = known?.[1][1];
       value =
         kind === "message"
