@@ -4,6 +4,8 @@
 // The definitions are reverse engineered: https://github.com/greyshirtguy/ProPresenter7-Proto
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import protobuf from "protobufjs";
+import { encode } from "../src/propresenter/proto.ts";
 
 const [protoDir, songFile] = process.argv.slice(2);
 if (!protoDir || !songFile) {
@@ -13,230 +15,60 @@ if (!protoDir || !songFile) {
   process.exit(1);
 }
 
-const messages = new Map(); // full name -> { fields: Map<number, field> }
-const enums = new Set();
-const scalars = new Set([
-  "double",
-  "float",
-  "int32",
-  "int64",
-  "uint32",
-  "uint64",
-  "sint32",
-  "sint64",
-  "fixed32",
-  "fixed64",
-  "sfixed32",
-  "sfixed64",
-  "bool",
-  "string",
-  "bytes",
-]);
+// keepCase: the field names as ProPresenter's definitions spell them, which the template and slides.ts use.
+const root = new protobuf.Root()
+  .loadSync(
+    readdirSync(protoDir)
+      .filter((f) => f.endsWith(".proto"))
+      .map((f) => join(protoDir, f)),
+    { keepCase: true },
+  )
+  .resolveAll();
 
-function parseFile(src) {
-  const t =
-    src
-      .replace(/\/\/.*$/gm, "")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .match(/"(?:[^"\\]|\\.)*"|[A-Za-z_.][\w.]*|-?\d+|[{}()<>=;,[\]]/g) ?? [];
-  let i = 0;
-  let pkg = "";
-  const skipStatement = () => {
-    let depth = 0;
-    while (i < t.length) {
-      const x = t[i++];
-      if (x === "{") {
-        depth++;
-      }
-      if (x === "}" && --depth <= 0) {
-        return;
-      }
-      if (x === ";" && depth === 0) {
-        return;
-      }
-    }
-  };
-  const parseEnum = (scope) => {
-    enums.add(`${scope}.${t[i++]}`);
-    skipStatement();
-  };
-  const parseBody = (msg, full) => {
-    while (t[i] !== "}") {
-      const x = t[i];
-      if (x === "message") {
-        i++;
-        parseMessage(full);
-        continue;
-      }
-      if (x === "enum") {
-        i++;
-        parseEnum(full);
-        continue;
-      }
-      if (["option", "reserved", "extensions", ";"].includes(x)) {
-        skipStatement();
-        continue;
-      }
-      if (x === "oneof") {
-        i += 3;
-        parseBody(msg, full);
-        i++;
-        continue;
-      }
-      let repeated = false;
-      if (x === "repeated") {
-        repeated = true;
-        i++;
-      } else if (x === "optional") {
-        i++;
-      }
-      if (t[i] === "map") {
-        throw new Error(`map fields are not supported (${full})`);
-      }
-      const type = t[i++];
-      const name = t[i++];
-      i++;
-      const num = Number(t[i++]);
-      while (t[i] !== ";") {
-        i++;
-      }
-      i++;
-      msg.raw.push({ name, type, num, repeated, scope: full });
-    }
-  };
-  const parseMessage = (scope) => {
-    const full = `${scope}.${t[i++]}`;
-    const msg = { raw: [], fields: new Map() };
-    messages.set(full, msg);
-    i++;
-    parseBody(msg, full);
-    i++;
-  };
-  while (i < t.length) {
-    const x = t[i];
-    if (x === "package") {
-      pkg = `.${t[i + 1]}`;
-      i += 3;
-      continue;
-    }
-    if (x === "message") {
-      i++;
-      parseMessage(pkg);
-      continue;
-    }
-    if (x === "enum") {
-      i++;
-      parseEnum(pkg);
-      continue;
-    }
-    skipStatement();
+const kindOf = (field) => {
+  if (field.map) {
+    throw new Error(`map fields are not supported (${field.fullName})`);
   }
-}
-
-function resolve(type, scope) {
-  if (scalars.has(type) || type.startsWith(".")) {
-    return type;
+  if (field.resolvedType) {
+    return field.resolvedType instanceof protobuf.Type ? "message" : "varint";
   }
-  for (let s = scope; ; s = s.slice(0, s.lastIndexOf("."))) {
-    const candidate = `${s}.${type}`;
-    if (messages.has(candidate) || enums.has(candidate)) {
-      return candidate;
-    }
-    if (!s) {
-      return type;
-    }
-  }
-}
-
-for (const f of readdirSync(protoDir).filter((f) => f.endsWith(".proto"))) {
-  parseFile(readFileSync(join(protoDir, f), "utf8"));
-}
-for (const msg of messages.values()) {
-  for (const r of msg.raw) {
-    msg.fields.set(r.num, {
-      name: r.name,
-      num: r.num,
-      type: resolve(r.type, r.scope),
-      repeated: r.repeated,
-    });
-  }
-}
-
-const kindOf = (type) => {
-  if (enums.has(type)) {
+  if (["int32", "int64", "uint32", "uint64"].includes(field.type)) {
     return "varint";
   }
-  if (["int32", "int64", "uint32", "uint64"].includes(type)) {
-    return "varint";
+  if (["double", "float", "bool", "string", "bytes"].includes(field.type)) {
+    return field.type;
   }
-  if (["double", "float", "bool", "string", "bytes"].includes(type)) {
-    return type;
-  }
-  if (messages.has(type)) {
-    return "message";
-  }
-  throw new Error(`unsupported type ${type}`);
+  throw new Error(`unsupported type ${field.type} (${field.fullName})`);
 };
 
-function readVarint(buf, pos) {
-  let result = 0n;
-  for (let shift = 0n; ; shift += 7n) {
-    const b = buf[pos++];
-    result |= BigInt(b & 0x7f) << shift;
-    if (!(b & 0x80)) {
-      return [result, pos];
-    }
-  }
-}
-
-// Decodes with every enum as its number, as the encoder writes it.
-function decode(buf, type) {
-  const msg = messages.get(type);
+// Plain data as the encoder takes it, in field number order: enums and 64-bit numbers as numbers, bytes as a
+// string of byte values. protobufjs puts empty lists on every message, which the file doesn't hold.
+function plain(message, type) {
   const out = {};
-  for (let pos = 0; pos < buf.length;) {
-    let key;
-    [key, pos] = readVarint(buf, pos);
-    const f = msg.fields.get(Number(key >> 3n));
-    const wire = Number(key & 7n);
-    if (!f) {
-      throw new Error(`unknown field ${key >> 3n} in ${type}`);
+  for (const field of [...type.fieldsArray].sort((a, b) => a.id - b.id)) {
+    const value = message[field.name];
+    if (
+      !Object.hasOwn(message, field.name) ||
+      (field.repeated && !value.length)
+    ) {
+      continue;
     }
-    let value;
-    if (wire === 0) {
-      let v;
-      [v, pos] = readVarint(buf, pos);
-      value = f.type === "bool" ? v === 1n : Number(v);
-    } else if (wire === 1) {
-      value = buf.readDoubleLE(pos);
-      pos += 8;
-    } else if (wire === 5) {
-      value = buf.readFloatLE(pos);
-      pos += 4;
-    } else {
-      let len;
-      [len, pos] = readVarint(buf, pos);
-      const bytes = buf.subarray(pos, pos + Number(len));
-      pos += Number(len);
-      if (f.type === "string") {
-        value = bytes.toString("utf8");
-      } else if (f.type === "bytes") {
-        value = bytes.toString("latin1");
-      } else if (kindOf(f.type) === "message") {
-        value = decode(bytes, f.type);
-      } else {
-        throw new Error(`packed ${f.type} in ${type} is not supported`);
-      }
-    }
-    if (f.repeated) {
-      (out[f.name] ??= []).push(value);
-    } else {
-      out[f.name] = value;
-    }
+    const one = (v) =>
+      kindOf(field) === "message"
+        ? plain(v, field.resolvedType)
+        : field.bytes
+          ? Buffer.from(v).toString("latin1")
+          : field.long
+            ? v.toNumber()
+            : v;
+    out[field.name] = field.repeated ? value.map(one) : one(value);
   }
   return out;
 }
 
-const song = decode(readFileSync(songFile), ".rv.data.Presentation");
+const songBytes = readFileSync(songFile);
+const presentationType = root.lookupType("rv.data.Presentation");
+const song = plain(presentationType.decode(songBytes), presentationType);
 const hasLyrics = (cue) =>
   /CocoaLigature0 [^\\]/.test(
     cue.actions[0].slide.presentation.base_slide.elements[0].element.text
@@ -272,11 +104,9 @@ const groupColours = Object.fromEntries(
 // Only the messages and fields a generated presentation uses, so the extension carries a small table.
 const used = new Map();
 const use = (type, name) => {
-  const f = [...messages.get(type).fields.values()].find(
-    (x) => x.name === name,
-  );
+  const f = type.fields[name];
   if (!f) {
-    throw new Error(`no field ${name} in ${type}`);
+    throw new Error(`no field ${name} in ${type.fullName}`);
   }
   (used.get(type) ?? used.set(type, new Map()).get(type)).set(name, f);
   return f;
@@ -287,16 +117,16 @@ function walk(value, type) {
   }
   for (const [name, v] of Object.entries(value)) {
     const f = use(type, name);
-    if (kindOf(f.type) === "message") {
+    if (kindOf(f) === "message") {
       for (const item of f.repeated ? v : [v]) {
-        walk(item, f.type);
+        walk(item, f.resolvedType);
       }
     }
   }
 }
-walk(song, ".rv.data.Presentation");
+walk(song, presentationType);
 for (const name of ["selected_arrangement", "ccli"]) {
-  use(".rv.data.Presentation", name);
+  use(presentationType, name);
 }
 for (const name of [
   "author",
@@ -305,21 +135,33 @@ for (const name of [
   "copyright_year",
   "song_number",
 ]) {
-  use(".rv.data.Presentation.CCLI", name);
+  use(root.lookupType("rv.data.Presentation.CCLI"), name);
 }
 
-const short = (type) => type.replace(/^\.rv\.data\./, "");
+const short = (type) => type.fullName.replace(/^\.rv\.data\./, "");
 const schema = {};
-for (const [type, fields] of [...used].sort(([a], [b]) => a.localeCompare(b))) {
+for (const [type, fields] of [...used].sort(([a], [b]) =>
+  a.fullName.localeCompare(b.fullName),
+)) {
   schema[short(type)] = Object.fromEntries(
     [...fields.values()]
-      .sort((a, b) => a.num - b.num)
+      .sort((a, b) => a.id - b.id)
       .map((f) => {
-        const kind = kindOf(f.type);
-        const entry = [f.num, kind, kind === "message" ? short(f.type) : ""];
+        const kind = kindOf(f);
+        const entry = [
+          f.id,
+          kind,
+          kind === "message" ? short(f.resolvedType) : "",
+        ];
         return [f.name, f.repeated ? [...entry, true] : entry];
       }),
   );
+}
+
+// protobufjs skips fields the definitions lack. The song must encode back byte for byte, or the template would
+// silently miss part of ProPresenter's style.
+if (!songBytes.equals(encode(song, "Presentation", schema))) {
+  throw new Error(`${songFile} doesn't encode back byte for byte`);
 }
 
 // JSON drops the sign of -0, which ProPresenter wrote and the encoder should write back.
