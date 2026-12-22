@@ -75,10 +75,10 @@ test("repeat markers go; a line with only a marker goes without leaving two blan
 test("directions go", () => {
   assert.equal(
     fix(
-      "VERSE\nHeer U bent goed\n(To Chorus)\n\nCHORUS\nHalleluja (Repeat)",
+      "VERSE\nHeer U bent goed\n(To Chorus)\n\nCHORUS\nHalleluja. (Naar Outro)",
       "ruleDirections",
     ),
-    "VERSE\nHeer U bent goed\n\nCHORUS\nHalleluja",
+    "VERSE\nHeer U bent goed\n\nCHORUS\nHalleluja.",
   );
 });
 

@@ -22,6 +22,7 @@ test("Amazing Grace as it is in PCS", () => {
     ruleBpmMeter: "pass",
     ruleMedia: "pass",
     ruleLeadSheet: "error",
+    ruleLeadSheetOnArrangement: "pass",
     ruleSequence: "pass",
     // The fixture's Controle is "To Do".
     ruleControleChecked: "warning",

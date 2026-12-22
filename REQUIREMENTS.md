@@ -36,8 +36,9 @@ Mainly worship leaders and song admins. Admins know most rules but forget the sm
 - While Controle is "To Do" or "In Progress", the panel says a song admin still has to check the lyrics, so worship leaders know the song isn't checked yet. _(should)_ Only a person can check them, so there is no fix.
 - There is at least one key. _(must)_ One key is called "Origineel", and it matches the "Original Key" set in the lyrics & chords editor. _(should)_
 - BPM is filled in and above 0, and the time signature is filled in. _(must)_
-- There is a YouTube link or an mp3. Spotify doesn't count, because Music Stand can't play it. _(must)_
+- There is a YouTube link or an mp3. Spotify doesn't count, because Music Stand can't play it. _(should)_
 - The lead sheet, an uploaded PDF, is on the "Origineel" key, because Music Stand shows the files of the key chosen in the service. The lyrics and chord chart PDFs that PCS makes itself don't count. _(must)_
+- There is no uploaded PDF on the arrangement itself, also when the key has one too: a lead sheet belongs on a key. The PDFs that PCS makes itself are fine. _(must)_
 - There is a sequence. _(must)_
 - The lyrics are in the song's Taal: an arrangement sung in Dutch belongs under a Dutch song, one sung in English under an English song, so the language rules and the CCLI report fit what is sung. The browser detects the language of the lyrics, without headers and chords. Only a reliable result of at least 70% Dutch for an English song, or English for a Dutch song, counts. Overig is not checked. _(should)_
 
@@ -112,8 +113,8 @@ A block is the lines between two blank lines, not counting the header. In ProPre
 - Trailing spaces are removed. _(fix)_
 - Several empty lines in a row become one. _(fix)_
 - Curly quotes, tabs, non-breaking spaces and emoji are replaced with plain characters. _(fix)_
-- Repeat markers like `(x2)` and `2x` are removed. _(fix)_
-- Directions like `(To Chorus)` are removed, using a fixed list so lyrics are never touched. _(fix)_
+- Repeat markers like `(x2)` and `2x` are removed. _(must, fix)_ The sequence does the repeating.
+- Directions like `(To Chorus)`, `(Naar Outro)` and `(Repeat)` are removed. _(must, fix)_ Only the name of a section, in English or Dutch, may follow "to" or "naar", so lyrics are never touched.
 
 **Capitals**
 

@@ -202,6 +202,12 @@
   "ruleLeadSheetTitle": {
     "message": "Lead sheet not on the \"Origineel\" key"
   },
+  "ruleLeadSheetOnArrangement": {
+    "message": "Lead sheets and other uploaded PDFs are on a key, not on the arrangement. Add the file to its key and remove it from the arrangement."
+  },
+  "ruleLeadSheetOnArrangementTitle": {
+    "message": "Lead sheet on the arrangement instead of a key"
+  },
   "ruleSequence": {
     "message": "The arrangement has a sequence."
   },
@@ -407,7 +413,7 @@
     "message": "Repeat markers in the lyrics"
   },
   "ruleDirections": {
-    "message": "There are no directions like (To Chorus). The sequence takes care of that."
+    "message": "There are no directions like (To Chorus) or (Naar Outro). The sequence takes care of that."
   },
   "ruleDirectionsTitle": {
     "message": "Directions in the lyrics"

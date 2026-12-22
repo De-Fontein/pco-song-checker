@@ -1,26 +1,38 @@
 import {
   blank,
+  dutchHeaders,
+  englishOf,
   isHeaded,
+  keyOf,
   lineMark,
   linesOf,
   marksOf,
   sectionsOf,
   sheetMusicSections,
+  type Line,
 } from "./chart.ts";
 import type { Settings } from "./settings.ts";
-import { flag, found, type Arrangement, type Finding } from "./types.ts";
+import {
+  flag,
+  found,
+  type Arrangement,
+  type Finding,
+  type Mark,
+} from "./types.ts";
 
-// A fixed list, so lyrics in parentheses are never touched.
-const directions = [
-  "To Verse",
-  "To Pre-Chorus",
-  "To Chorus",
-  "To Bridge",
-  "To Tag",
-  "To Outro",
-  "Repeat",
-  "Repeat Chorus",
-];
+// "(To Chorus)", "(Naar Outro)", "(Repeat)". A section name must follow "to" or "naar", so sung words in
+// parentheses are never touched.
+const direction =
+  /\(\s*(?:(?:(?:go |back )?to|(?:terug )?naar|repeat|herhaal) ([a-z-]+)|repeat|herhaal|herhaling)(?: \d+)?\s*\)/gi;
+function directionsIn(lines: Line[], settings: Settings): Mark[] {
+  const isSection = (label: string) =>
+    !!englishOf(keyOf(label), settings) || keyOf(label) in dutchHeaders;
+  return lines.flatMap((l) =>
+    [...l.text.matchAll(direction)]
+      .filter(([, label]) => label === undefined || isSection(label))
+      .map((m) => ({ line: l.n, start: m.index, end: m.index + m[0].length })),
+  );
+}
 
 const chord = /^[A-G][#b]?(?:maj|min|m|dim|aug|sus|add)?\d*(?:\/[A-G][#b]?)?$/;
 // Bar marks "[|]" and time signatures "(4/4)" sit between the chords, as SongSelect writes them.
@@ -41,23 +53,24 @@ const repeatMarker =
 export function chordRules(a: Arrangement, settings: Settings): Finding[] {
   const all = linesOf(a.chordChart);
   const lines = all.map((l) => l.text);
-  const directionsRe = new RegExp(
-    `\\((?:${directions.join("|")})(?: \\d+)?\\)`,
-    "gi",
-  );
+  const directionMarks = directionsIn(all, settings);
   // ProPresenter would show these on the slide, so every song is checked for them.
   const everySong = [
     found(
       "ruleRepeatMarkers",
-      "warning",
+      "error",
       [...new Set(lines.flatMap((l) => l.match(repeatMarker) ?? []))],
       marksOf(all, repeatMarker),
     ),
     found(
       "ruleDirections",
-      "warning",
-      [...new Set(lines.flatMap((l) => l.match(directionsRe) ?? []))],
-      marksOf(all, directionsRe),
+      "error",
+      [
+        ...new Set(
+          directionMarks.map((m) => lines[m.line]!.slice(m.start, m.end)),
+        ),
+      ],
+      directionMarks,
     ),
   ];
   if (!lines.some(isChordLine) && !/\[[A-G][^\]]*\]/.test(a.chordChart)) {
