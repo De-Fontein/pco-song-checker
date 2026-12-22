@@ -79,7 +79,7 @@
     "message": "Saved. Refresh to see it in Planning Center."
   },
   "sequenceRenameFailed": {
-    "message": "Couldn't rename the sequence to match the headers: $ERROR$. Change it by hand.",
+    "message": "Couldn't change the sequence to match the labels: $ERROR$. Change it by hand.",
     "placeholders": {
       "error": {
         "content": "$1"
@@ -113,157 +113,157 @@
     "message": "Check"
   },
   "ruleCcliNumber": {
-    "message": "The CCLI number is filled in."
+    "message": "Fill in the CCLI number of the song."
   },
   "ruleCcliNumberTitle": {
     "message": "CCLI number missing"
   },
   "ruleAuthorWithoutCcli": {
-    "message": "Songs from Eigen or Publiek domein have no CCLI number, so the author must be named."
+    "message": "Fill in the author. Songs with Bundel \"Eigen\" or \"Publiek domein\" have no CCLI number, so the author has to be named."
   },
   "ruleAuthorWithoutCcliTitle": {
     "message": "Author missing"
   },
   "ruleCopyrightAuthor": {
-    "message": "Copyright and author are filled in."
+    "message": "Fill in both the copyright and the author."
   },
   "ruleCopyrightAuthorTitle": {
     "message": "Copyright or author missing"
   },
   "ruleCopyrightClean": {
-    "message": "The copyright has no spaces at the start or end, no extra \"©\" or \"Copyright\", and no \"Resterende deel is niet aangesloten\" or \"Remaining portion is unaffiliated\"."
+    "message": "Remove extra spaces, \"©\", \"Copyright\" and \"Remaining portion is unaffiliated\" (or \"Resterende deel is niet aangesloten\") from the copyright."
   },
   "ruleCopyrightCleanTitle": {
-    "message": "Copyright text has noise"
+    "message": "Extra text in the copyright"
   },
   "ruleCopyrightSplit": {
-    "message": "The copyright isn't split into \"Words: …\" and \"Music: …\". Simplify it where you can."
+    "message": "The copyright has separate \"Words: …\" and \"Music: …\" parts. Make it simpler where you can."
   },
   "ruleCopyrightSplitTitle": {
     "message": "Copyright split into Words and Music"
   },
   "ruleOpwekkingSource": {
-    "message": "Opwekking song: take the lead sheet, lyrics and tempo from Opwekking, not from CCLI."
+    "message": "Take the lead sheet, lyrics and tempo from Opwekking, not from CCLI."
   },
   "ruleOpwekkingSourceTitle": {
-    "message": "Opwekking song: use Opwekking's sources"
+    "message": "Opwekking song: use Opwekking's own files"
   },
   "ruleArrangementName": {
-    "message": "The arrangement has a name, and it isn't \"Default\"."
+    "message": "Give the arrangement a name other than \"Default\"."
   },
   "ruleArrangementNameTitle": {
     "message": "Arrangement name missing or \"Default\""
   },
   "ruleArrangementBundelName": {
-    "message": "One of the song's arrangements has exactly the name of the song's Bundel."
+    "message": "Give one of the arrangements exactly the same name as the song's Bundel."
   },
   "ruleArrangementBundelNameTitle": {
     "message": "No arrangement named after the Bundel"
   },
   "ruleArrangementLanguage": {
-    "message": "The lyrics are in the song's Taal. An arrangement sung in another language belongs under the song in that language."
+    "message": "Put this arrangement under the song in the language of the lyrics, or correct the Taal of this song."
   },
   "ruleArrangementLanguageTitle": {
     "message": "Lyrics aren't in the song's Taal"
   },
   "ruleKeys": {
-    "message": "The arrangement has at least one key."
+    "message": "Add at least one key to the arrangement."
   },
   "ruleKeysTitle": {
     "message": "No keys"
   },
   "ruleOrigineelKey": {
-    "message": "One key is called \"Origineel\"."
+    "message": "Name one of the keys \"Origineel\"."
   },
   "ruleOrigineelKeyTitle": {
     "message": "No \"Origineel\" key"
   },
   "ruleOrigineelKeyMatch": {
-    "message": "The \"Origineel\" key matches the Original Key in the lyrics & chords editor."
+    "message": "The \"Origineel\" key and the Original Key in the lyrics & chords editor are different. Correct the one that is wrong."
   },
   "ruleOrigineelKeyMatchTitle": {
     "message": "\"Origineel\" key isn't the Original Key"
   },
   "ruleBpmMeter": {
-    "message": "BPM is above 0 and the time signature is filled in."
+    "message": "Fill in the BPM and the time signature."
   },
   "ruleBpmMeterTitle": {
-    "message": "BPM or meter missing"
+    "message": "BPM or time signature missing"
   },
   "ruleMedia": {
-    "message": "There is a YouTube link or an mp3. Spotify doesn't count, because Music Stand can't play it."
+    "message": "Add a YouTube link or an mp3. Spotify doesn't count, because Music Stand can't play it."
   },
   "ruleMediaTitle": {
     "message": "No YouTube link or mp3"
   },
   "ruleLeadSheet": {
-    "message": "The lead sheet (an uploaded PDF) is on the \"Origineel\" key, because Music Stand shows the files of the key chosen in the service."
+    "message": "Upload the lead sheet as a PDF to the \"Origineel\" key. Music Stand only shows the files of the key chosen for the service."
   },
   "ruleLeadSheetTitle": {
-    "message": "Lead sheet not on the \"Origineel\" key"
+    "message": "No lead sheet on the \"Origineel\" key"
   },
   "ruleLeadSheetOnArrangement": {
-    "message": "Lead sheets and other uploaded PDFs are on a key, not on the arrangement. Add the file to its key and remove it from the arrangement."
+    "message": "Add this PDF to the right key and remove it from the arrangement."
   },
   "ruleLeadSheetOnArrangementTitle": {
     "message": "Lead sheet on the arrangement instead of a key"
   },
   "ruleSequence": {
-    "message": "The arrangement has a sequence."
+    "message": "Add a sequence to the arrangement."
   },
   "ruleSequenceTitle": {
     "message": "No sequence"
   },
   "ruleSheetMusicSections": {
-    "message": "Check the sheet music: if it has an intro, instrumental or outro, add it to both the lyrics and the sequence."
+    "message": "Look at the lead sheet. If it has one of these sections, add it to both the lyrics and the sequence."
   },
   "ruleSheetMusicSectionsTitle": {
-    "message": "Check the intro and outro"
+    "message": "Check for an intro, instrumental or outro"
   },
   "ruleSequenceHeaders": {
-    "message": "Every item in the sequence is a header in the lyrics, and every header is used in the sequence."
+    "message": "Use the same labels in the lyrics and in the sequence. These labels are in only one of the two."
   },
   "ruleSequenceHeadersTitle": {
-    "message": "Sequence and headers don't match"
+    "message": "Sequence and labels don't match"
   },
   "ruleBilingualFile": {
-    "message": "Each arrangement of an English song has a file EN-NL.txt with the English and Dutch lyrics, for slides with the Dutch translation in ProPresenter."
+    "message": "Add a file called EN-NL.txt with the English and Dutch lyrics to the arrangement. The slides show the Dutch translation from this file."
   },
   "ruleBilingualFileTitle": {
     "message": "No EN-NL.txt file"
   },
   "ruleBilingualName": {
-    "message": "The file with English and Dutch lyrics is called exactly EN-NL.txt, so it stays right when the song or arrangement is renamed."
+    "message": "Rename the file with the English and Dutch lyrics to exactly EN-NL.txt."
   },
   "ruleBilingualNameTitle": {
-    "message": "Rename the file to EN-NL.txt"
+    "message": "Wrong name for the EN-NL.txt file"
   },
   "ruleBilingualPairs": {
-    "message": "In EN-NL.txt every English block is followed by a blank line and its Dutch translation, with the same number of lines."
+    "message": "Put an empty line and the Dutch translation after each English block. Both blocks need the same number of lines."
   },
   "ruleBilingualPairsTitle": {
-    "message": "English and Dutch lines don't pair up in EN-NL.txt"
+    "message": "English and Dutch don't line up in EN-NL.txt"
   },
   "ruleBilingualEnglish": {
-    "message": "The English lines in EN-NL.txt are the same as the lyrics of this arrangement, so the slides show what is sung. A line split in two counts as different."
+    "message": "Make the English lines in EN-NL.txt the same as the lyrics of this arrangement, with the same line breaks."
   },
   "ruleBilingualEnglishTitle": {
     "message": "English in EN-NL.txt differs from the lyrics"
   },
   "ruleBilingualHeaders": {
-    "message": "EN-NL.txt has the same headers as the lyrics, in the same order."
+    "message": "Use the same labels in EN-NL.txt as in the lyrics, in the same order."
   },
   "ruleBilingualHeadersTitle": {
-    "message": "Headers in EN-NL.txt differ from the lyrics"
+    "message": "Labels in EN-NL.txt differ from the lyrics"
   },
   "ruleBilingualBlankLines": {
-    "message": "A blank line in EN-NL.txt is really empty. ProPresenter keeps a line with only spaces or tabs, so two slides become one."
+    "message": "Remove the spaces and tabs from the empty lines. Otherwise ProPresenter makes one slide out of two."
   },
   "ruleBilingualBlankLinesTitle": {
-    "message": "Spaces or tabs on a blank line in EN-NL.txt"
+    "message": "Spaces or tabs on an empty line in EN-NL.txt"
   },
   "ruleBilingualUnread": {
-    "message": "EN-NL.txt couldn't be read, so its lines aren't checked. Open the song again later."
+    "message": "The file couldn't be read. Open the song again later."
   },
   "ruleBilingualUnreadTitle": {
     "message": "EN-NL.txt not checked"
@@ -275,166 +275,166 @@
     "message": "ProPresenter slides"
   },
   "ruleSlidesMissing": {
-    "message": "The ProPresenter slides are missing."
+    "message": "Generate the ProPresenter slides for this arrangement."
   },
   "ruleSlidesMissingTitle": {
-    "message": "ProPresenter slides missing"
+    "message": "No ProPresenter slides"
   },
   "ruleSlidesOutdated": {
-    "message": "The ProPresenter slides are out of date."
+    "message": "The song has changed since the slides were made. Generate them again."
   },
   "ruleSlidesOutdatedTitle": {
     "message": "ProPresenter slides out of date"
   },
   "ruleSlidesHandMade": {
-    "message": "These ProPresenter slides were attached by hand, so the checker doesn't check or replace them. Remove the file to have the slides generated."
+    "message": "Someone added these slides by hand, so they aren't checked or replaced. Remove the file if you want to generate the slides."
   },
   "ruleSlidesHandMadeTitle": {
     "message": "ProPresenter slides made by hand"
   },
   "ruleSlidesUnread": {
-    "message": "The ProPresenter slides couldn't be downloaded, so they aren't checked. Open the song again later."
+    "message": "The slides couldn't be downloaded. Open the song again later."
   },
   "ruleSlidesUnreadTitle": {
     "message": "ProPresenter slides not checked"
   },
   "ruleLyricsNotEmpty": {
-    "message": "The lyrics are not empty."
+    "message": "Add the lyrics to the arrangement."
   },
   "ruleLyricsNotEmptyTitle": {
     "message": "No lyrics"
   },
   "ruleHeadersPresent": {
-    "message": "The lyrics have headers. Only a person knows how the song is built, so add them by hand."
+    "message": "Put a label above each section, like VERSE 1 or CHORUS."
   },
   "ruleHeadersPresentTitle": {
-    "message": "No headers in the lyrics"
+    "message": "No labels in the lyrics"
   },
   "ruleHeaderLabels": {
-    "message": "Headers use the section labels of the PCS sequence editor, in English and in capitals: VERSE, CHORUS, BRIDGE, …"
+    "message": "Use the labels from Planning Center's sequence editor, in English and in capitals: VERSE, CHORUS, BRIDGE, …"
   },
   "ruleHeaderLabelsTitle": {
-    "message": "Headers don't use the PCS labels"
+    "message": "Wrong labels in the lyrics"
   },
   "ruleHeaderRepeated": {
-    "message": "A header that occurs more than once has a number: VERSE 1, VERSE 2, …"
+    "message": "Number labels that occur more than once: VERSE 1, VERSE 2, …"
   },
   "ruleHeaderRepeatedTitle": {
-    "message": "Repeated header without a number"
+    "message": "Same label more than once"
   },
   "ruleHeaderSingleNumber": {
-    "message": "A header that occurs once has no number. Change the sequence item too."
+    "message": "Remove the number from a label that occurs only once, in the sequence too."
   },
   "ruleHeaderSingleNumberTitle": {
-    "message": "Single header with a number"
+    "message": "Label doesn't need a number"
   },
   "ruleHeaderBlankLine": {
-    "message": "The lyrics start right under the header, without an empty line. An empty line there becomes an empty slide in ProPresenter."
+    "message": "Start the lyrics right under the label. An empty line there becomes an empty slide in ProPresenter."
   },
   "ruleHeaderBlankLineTitle": {
-    "message": "Empty line under a header"
+    "message": "Empty line under a label"
   },
   "ruleDuplicateSections": {
-    "message": "Two sections with the same lyrics have different headers. Check whether that is right."
+    "message": "Check whether these sections should have the same label."
   },
   "ruleDuplicateSectionsTitle": {
-    "message": "Same lyrics, different headers"
+    "message": "Same lyrics under different labels"
   },
   "ruleBlockLines": {
-    "message": "A block has at most 4 lines in Dutch songs and 2 in other languages, because ProPresenter shows the translation underneath. Split it by hand, the way it is sung."
+    "message": "Split the block with an empty line, where it fits the singing. A block is one slide: at most 4 lines in Dutch songs, and 2 in other languages because the translation goes underneath."
   },
   "ruleBlockLinesTitle": {
-    "message": "Blocks too long"
+    "message": "Too many lines in a block"
   },
   "ruleLineLength": {
-    "message": "A line has at most 44 characters. In a block that already has the most lines, a longer line pushes the last line off the slide."
+    "message": "Shorten or split lines with more than 44 characters. They don't fit on one line of the slide."
   },
   "ruleLineLengthTitle": {
     "message": "Lines too long"
   },
   "ruleTrailingSpaces": {
-    "message": "Lines have no spaces at the end."
+    "message": "Remove the spaces at the end of these lines."
   },
   "ruleTrailingSpacesTitle": {
-    "message": "Spaces at the end of lines"
+    "message": "Spaces at the end of a line"
   },
   "ruleEmptyLines": {
-    "message": "There are no empty lines in a row."
+    "message": "Use only one empty line between blocks."
   },
   "ruleEmptyLinesTitle": {
-    "message": "Empty lines in a row"
+    "message": "Too many empty lines"
   },
   "ruleSpecialCharacters": {
-    "message": "The lyrics have no curly quotes, tabs, non-breaking spaces or emoji."
+    "message": "Replace curly quotes, tabs and special spaces with normal ones, and remove emoji."
   },
   "ruleSpecialCharactersTitle": {
     "message": "Special characters in the lyrics"
   },
   "ruleDivineNames": {
-    "message": "God, Heer, Jezus, Christus and Heilige Geest are written exactly like that: with a capital, and not in all capitals."
+    "message": "Write God, Heer, Jezus, Christus and Heilige Geest exactly like this, not in all capitals."
   },
   "ruleDivineNamesTitle": {
     "message": "Names of God written wrong"
   },
   "ruleDeityPronouns": {
-    "message": "These words may refer to God. Check that their capitals are right."
+    "message": "These words may refer to God. Check whether they need a capital."
   },
   "ruleDeityPronounsTitle": {
-    "message": "Pronouns for God"
+    "message": "Check the capitals in words for God"
   },
   "ruleDivineTitles": {
-    "message": "These names and titles may refer to God. Check that their capitals are right."
+    "message": "These names and titles may refer to God. Check whether they need a capital."
   },
   "ruleDivineTitlesTitle": {
-    "message": "Titles for God"
+    "message": "Check the capitals in titles for God"
   },
   "ruleMidSentenceCapital": {
     "message": "These lines start with a capital in the middle of a sentence. Check whether that is right."
   },
   "ruleMidSentenceCapitalTitle": {
-    "message": "Capitals mid-sentence"
+    "message": "Check the capitals mid-sentence"
   },
   "ruleChordBrackets": {
-    "message": "A line with only chords has brackets: [C] [G] [Am]."
+    "message": "Put brackets around the chords: [C] [G] [Am]."
   },
   "ruleChordBracketsTitle": {
     "message": "Chords without brackets"
   },
   "ruleChordSections": {
-    "message": "An intro, instrumental or outro has a chord line and no lyrics."
+    "message": "Put only chords in these sections, without lyrics."
   },
   "ruleChordSectionsTitle": {
-    "message": "Intro, instrumental or outro not chords only"
+    "message": "Intro, instrumental or outro isn't chords only"
   },
   "ruleRepeatMarkers": {
-    "message": "There are no repeat markers like (x2) or 2x. The sequence does the repeating."
+    "message": "Remove repeats like (x2). Repeat the section in the sequence instead."
   },
   "ruleRepeatMarkersTitle": {
-    "message": "Repeat markers in the lyrics"
+    "message": "Repeats in the lyrics"
   },
   "ruleDirections": {
-    "message": "There are no directions like (To Chorus). The sequence takes care of that."
+    "message": "Remove instructions like (To Chorus). Put the order in the sequence instead."
   },
   "ruleDirectionsTitle": {
-    "message": "Directions in the lyrics"
+    "message": "Instructions in the lyrics"
   },
   "ruleCanonDash": {
-    "message": "In canons, \"(1) -\" is written as \"(1) .\"."
+    "message": "Write \"(1) .\" instead of \"(1) -\"."
   },
   "ruleCanonDashTitle": {
     "message": "Canon written with \"-\""
   },
   "ruleControleDone": {
-    "message": "Controle isn't \"Done\" while errors are still open."
+    "message": "Some things still must be fixed. Fix them first, or set Controle back to \"To Do\"."
   },
   "ruleControleDoneTitle": {
-    "message": "Controle is \"Done\" with open errors"
+    "message": "Controle is \"Done\" too early"
   },
   "ruleControleChecked": {
-    "message": "A song admin still has to check the lyrics of this arrangement. Until then Controle is \"To Do\" or \"In Progress\"."
+    "message": "A song admin still has to check these lyrics and set Controle to \"Done\"."
   },
   "ruleControleCheckedTitle": {
-    "message": "Lyrics not checked yet (Controle)"
+    "message": "Lyrics not checked yet"
   },
   "mailSender": {
     "message": "Song check (De Fontein)"
@@ -913,7 +913,7 @@
     "message": "Generating…"
   },
   "slidesErrorsHeading": {
-    "message": "Songs with errors"
+    "message": "Songs that must be fixed first"
   },
   "slidesErrorsQuestion": {
     "message": "Generate their slides anyway?"
@@ -934,7 +934,7 @@
     "message": "Already up to date"
   },
   "slidesNoSlides": {
-    "message": "No headers, or lines before the first header"
+    "message": "No labels, or lyrics above the first label"
   },
   "slidesNoArrangement": {
     "message": "No arrangement chosen in the plan"
