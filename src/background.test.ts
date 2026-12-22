@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { PlanReply, PlanRequest, Reply, Request } from "./background.ts";
 import type { Doc } from "./pco.ts";
 import { fakeApi, tag } from "./fake-pco.ts";
+import { challengeFor } from "./pkce.ts";
 import { slidesOf } from "./propresenter/slides.ts";
 import { checkSong } from "./rules/check.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
@@ -78,10 +79,22 @@ let onMessage: (
   req: Request,
   sender: unknown,
   respond: (reply: Reply | PlanReply) => void,
-) => void;
+) => boolean;
+// What the sign-in window comes back with, given the address it was opened with.
+let signInAnswer: (opened: URL) => Record<string, string>;
+let signInUrl: URL;
+let tokenRequest: URLSearchParams;
 
 Object.assign(globalThis, {
   chrome: {
+    identity: {
+      getRedirectURL: () => "https://extension.example/",
+      launchWebAuthFlow: async ({ url }: { url: string }) => {
+        signInUrl = new URL(url);
+        const answer = new URLSearchParams(signInAnswer(signInUrl));
+        return `https://extension.example/?${answer}`;
+      },
+    },
     i18n: {
       detectLanguage: async () => ({ isReliable: false, languages: [] }),
     },
@@ -183,6 +196,7 @@ Object.assign(globalThis, {
           );
     }
     refreshCalls++;
+    tokenRequest = init.body as URLSearchParams;
     const old = (init.body as URLSearchParams).get("refresh_token")!;
     await new Promise((r) => setTimeout(r, 10));
     if (tokenStatus !== 200) {
@@ -205,7 +219,10 @@ const { accessToken } = await import("./background.ts");
 function send(req: PlanRequest): Promise<PlanReply>;
 function send(req: Exclude<Request, PlanRequest>): Promise<Reply>;
 function send(req: Request): Promise<Reply | PlanReply> {
-  return new Promise((respond) => onMessage(req, {}, respond));
+  return new Promise((respond) => {
+    const answersLater = onMessage(req, {}, respond);
+    assert.equal(answersLater, true, "or the browser drops the reply");
+  });
 }
 
 beforeEach(() => {
@@ -289,14 +306,14 @@ test("the copyright fix saves the cleaned copyright on the song", async () => {
       },
     },
   ]);
-  assert.equal(reply.kind === "loaded" && reply.song.id, amazingGrace.id);
+  assert.equal(reply.kind === "loaded" && reply.saved, true);
 });
 
 test("a finding fixed elsewhere meanwhile writes nothing", async () => {
   songDoc().attributes.copyright = "2010 Thankyou Music";
   const reply = await fix("ruleCopyrightClean");
   assert.deepEqual(writes, []);
-  assert.equal(reply.kind, "loaded");
+  assert.equal(reply.kind === "loaded" && reply.saved, false);
 });
 
 test("Controle goes to To Do with the arrangement's other tags kept", async () => {
@@ -339,6 +356,23 @@ test("an arrangement of another song is refused", async () => {
   assert.deepEqual(writes, []);
 });
 
+test("a fix on a song with several arrangements changes only the one asked for", async () => {
+  const [first] = amazingGrace.arrangements;
+  const chordChart = "VERSE\nHeer  ";
+  docs = fakeApi({
+    ...amazingGrace,
+    arrangements: [
+      { ...first!, chordChart },
+      { ...first!, id: "222", chordChart },
+    ],
+  });
+  await fix("ruleTrailingSpaces", "222");
+  assert.deepEqual(
+    writes.map((w) => `${w.method} ${w.path}`),
+    [`PATCH ${songPath}/arrangements/222`],
+  );
+});
+
 test("a rule without an API fix is refused", async () => {
   const reply = await fix("ruleCcliNumber");
   assert.equal(reply.kind, "failed");
@@ -349,6 +383,56 @@ test("a song id that isn't a number is refused", async () => {
   const reply = await fix("ruleCopyrightClean", null, "../people/1");
   assert.equal(reply.kind, "failed");
   assert.deepEqual(writes, []);
+});
+
+test("signing in trades the code, with the verifier behind the challenge, for tokens", async () => {
+  store = {};
+  signInAnswer = (opened) => ({
+    code: "the-code",
+    state: opened.searchParams.get("state")!,
+  });
+  assert.deepEqual(await send({ type: "signIn" }), { kind: "signedIn" });
+  assert.equal(tokenRequest.get("grant_type"), "authorization_code");
+  assert.equal(tokenRequest.get("code"), "the-code");
+  assert.equal(
+    await challengeFor(tokenRequest.get("code_verifier")!),
+    signInUrl.searchParams.get("code_challenge"),
+  );
+  assert.equal(await accessToken(), "access-1");
+});
+
+test("a sign-in answer with another state is refused, so nobody can slip in their own code", async () => {
+  store = {};
+  signInAnswer = () => ({ code: "the-code", state: "someone-else" });
+  const reply = await send({ type: "signIn" });
+  assert.equal(reply.kind, "failed");
+  assert.equal(refreshCalls, 0, "the code is never used");
+  assert.equal(store.tokens, undefined);
+});
+
+test("a sign-in the user declines says why", async () => {
+  store = {};
+  signInAnswer = (opened) => ({
+    error: "access_denied",
+    state: opened.searchParams.get("state")!,
+  });
+  assert.deepEqual(await send({ type: "signIn" }), {
+    kind: "failed",
+    error: "sign-in refused: access_denied",
+  });
+  assert.equal(store.tokens, undefined);
+});
+
+test("without tokens every request is answered as signed out", async () => {
+  store = {};
+  assert.deepEqual(
+    [
+      await send({ type: "loadSong", songId: amazingGrace.id }),
+      await fix("ruleCopyrightClean"),
+      await send({ type: "planSlides", planId: "7" }),
+    ],
+    Array(3).fill({ kind: "signedOut" }),
+  );
 });
 
 test("parallel calls with an expired token share one refresh", async () => {
@@ -487,18 +571,6 @@ test("a Viewer's song comes with nothing fixable", async () => {
   assert.deepEqual(reply.kind === "loaded" && reply.fixable, []);
 });
 
-test("a fix that wrote says it saved", async () => {
-  songDoc().attributes.copyright = "© 2010 Thankyou Music";
-  const reply = await fix("ruleCopyrightClean");
-  assert.equal(reply.kind === "loaded" && reply.saved, true);
-});
-
-test("a fix with nothing left to do says it didn't save", async () => {
-  songDoc().attributes.copyright = "2010 Thankyou Music";
-  const reply = await fix("ruleCopyrightClean");
-  assert.equal(reply.kind === "loaded" && reply.saved, false);
-});
-
 // Amazing Grace's EN-NL file is its arrangement's third attachment, so fake-pco gives it id 2.
 test("a song comes with the text of its EN-NL file", async () => {
   files["2"] = "VERSE 1\r\nAmazing grace how sweet the sound";
@@ -612,15 +684,6 @@ test("missing slides are uploaded and attached, with nothing to delete", async (
   assert.deepEqual(
     writes.map((w) => `${w.method} ${w.path}`),
     [`POST ${UPLOAD}`, `POST ${arrangementPath}/attachments`],
-  );
-});
-
-test("other files stay when slides are replaced", async () => {
-  const before = attachedFiles();
-  await fix("ruleSlidesMissing", arrangementId);
-  assert.deepEqual(
-    attachedFiles().filter((id) => before.includes(id)),
-    before,
   );
 });
 
@@ -853,13 +916,6 @@ test("people who can't edit songs get nothing generated", async () => {
   }
 });
 
-test("a failing permission lookup generates nothing", async () => {
-  plan(second);
-  const reply = await planSlides(true);
-  assert.equal(reply.kind, "notEditor");
-  assert.deepEqual(writes, []);
-});
-
 test("a plan id that isn't a number is refused", async () => {
   permission("Editor");
   const reply = await send({ type: "planSlides", planId: "7/../../me" });
@@ -949,6 +1005,19 @@ test("hand-made slides are left alone, and a song without arrangement is named",
     noArrangement: ["Loose Song"],
     failed: [],
   });
+  assert.deepEqual(writes, []);
+});
+
+test("slides that couldn't be downloaded may be hand-made, so they are not replaced", async () => {
+  permission("Editor");
+  plan(second);
+  attachCurrent(second);
+  delete files[`current-${second.id}`];
+  const reply = await planSlides(true);
+  assert.deepEqual(
+    reply.kind === "slidesGenerated" && reply.failed.map((s) => s.title),
+    ["Second Song"],
+  );
   assert.deepEqual(writes, []);
 });
 

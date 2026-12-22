@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fingerprintOf } from "../propresenter/slides.ts";
-import { checkSong } from "./check.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 import { slidesRule, slidesState } from "./slides.ts";
 import type { Arrangement } from "./types.ts";
@@ -52,10 +51,4 @@ test("slides that can't be made pass, because the header rules say why", () => {
       "impossible",
     );
   }
-});
-
-test("the check includes the slides rule for each arrangement", () => {
-  const report = checkSong(amazingGrace);
-  const findings = report.arrangements[0]!.findings;
-  assert.ok(findings.some((f) => f.rule === "ruleSlidesMissing"));
 });

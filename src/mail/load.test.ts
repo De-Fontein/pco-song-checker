@@ -207,3 +207,29 @@ test("the mailer reads the .pro file and counts a song with outdated slides", as
     ![...check.must, ...check.should].some((r) => r.startsWith("ruleSlides")),
   );
 });
+
+test("the window runs from today up to and including two weeks ahead", async () => {
+  const dates = ["2026-12-14", "2026-12-28", "2026-12-29"];
+  const plans = await loadPlans(
+    async (path) => {
+      if (path.startsWith("/service_types?")) {
+        return docs[path]!;
+      }
+      return path.includes("/plans?")
+        ? { data: dates.map((d) => plan(d, `${d}T09:30:00Z`, "")) }
+        : { data: [] };
+    },
+    {
+      today: "2026-12-14",
+      dayOf: (iso) => iso.slice(0, 10),
+      leaderPosition: "Worship Leader",
+    },
+  );
+  assert.deepEqual(
+    plans.map((p) => [p.date, p.days]),
+    [
+      ["2026-12-14", 0],
+      ["2026-12-28", 14],
+    ],
+  );
+});

@@ -23,6 +23,7 @@ const stale: Finding = {
   rule: "stale",
   status: "warning",
   marks: [
+    { line: 1, start: 0, end: 27 }, // one past the end of its line
     { line: 4, start: 0, end: 9 },
     { line: 9, start: 0, end: 1 },
   ],

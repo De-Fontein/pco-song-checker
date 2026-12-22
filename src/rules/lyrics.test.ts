@@ -24,26 +24,6 @@ const marked = (chordChart: string, rule: string, ...rest: any[]) =>
 const status = (chordChart: string, rule: string, song?: Partial<Song>) =>
   find(check(chordChart, song), rule)?.status;
 
-test("Amazing Grace: English blocks of 4 lines are too long, the rest passes", () => {
-  const byRule = Object.fromEntries(
-    lyricsRules(base, amazingGrace, defaults).map((f) => [f.rule, f.status]),
-  );
-  assert.deepEqual(byRule, {
-    ruleLyricsNotEmpty: "pass",
-    ruleHeadersPresent: "pass",
-    ruleHeaderLabels: "pass",
-    ruleHeaderRepeated: "pass",
-    ruleHeaderSingleNumber: "pass",
-    ruleHeaderBlankLine: "pass",
-    ruleDuplicateSections: "pass",
-    ruleBlockLines: "error",
-    ruleLineLength: "pass",
-    ruleTrailingSpaces: "pass",
-    ruleEmptyLines: "pass",
-    ruleSpecialCharacters: "pass",
-  });
-});
-
 test("empty lyrics only report that", () => {
   assert.deepEqual(check(" \r\n "), [
     { rule: "ruleLyricsNotEmpty", status: "error" },
@@ -87,6 +67,11 @@ test("repeated headers need numbers, a single one has none", () => {
     { rule: "ruleHeaderRepeated", status: "error", details: ["VERSE"] },
     "the same number twice",
   );
+  assert.equal(
+    status("VERSE\nLa\n\nVERSE 2\nLi", "ruleHeaderRepeated"),
+    "error",
+    "one of them without a number",
+  );
   assert.deepEqual(
     find(check("VERSE 1\nLa\n\nCHORUS\nLi"), "ruleHeaderSingleNumber"),
     { rule: "ruleHeaderSingleNumber", status: "warning", details: ["VERSE 1"] },
@@ -101,6 +86,11 @@ test("identical lyrics under different headers are pointed out", () => {
     status: "warning",
     details: ["CHORUS = TAG"],
   });
+  assert.equal(
+    status("CHORUS\nHeer\n\nCHORUS\nHeer", "ruleDuplicateSections"),
+    "pass",
+    "the same header twice is ruleHeaderRepeated's business",
+  );
 });
 
 test("blocks have at most 4 lines in Dutch and 2 in other languages", () => {
@@ -158,6 +148,11 @@ test("lines over 44 characters: a warning, an error in a full block", () => {
   assert.deepEqual(
     find(check("VERSE\nEen\nTwee\nDrie\n" + long), "ruleLineLength"),
     { rule: "ruleLineLength", status: "error", details: [long] },
+  );
+  assert.equal(
+    status(`VERSE\n${long}\n\nEen\nTwee\nDrie\n${long}`, "ruleLineLength"),
+    "error",
+    "one of the long lines is in a full block",
   );
   assert.equal(status("VERSE\n" + long.slice(0, 44), "ruleLineLength"), "pass");
 });

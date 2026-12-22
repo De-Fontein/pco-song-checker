@@ -108,6 +108,7 @@ const slidesOfGroup = (p: Decoded, name: string) => {
 
 test("every block of lyrics becomes a slide in its section's group", () => {
   const p = decoded(song, arrangement);
+  // "Pre-Chorus" is the sequence's spelling, by which ProPresenter matches PCO's sequence to the group.
   assert.deepEqual(
     p.cue_groups.map((g) => [g.group.name, g.cue_identifiers.length]),
     [
@@ -119,11 +120,6 @@ test("every block of lyrics becomes a slide in its section's group", () => {
     ],
   );
   assert.equal(p.name, "Wij zingen één lied");
-});
-
-test("a group gets the sequence's spelling, so ProPresenter matches PCO's sequence to it", () => {
-  const p = decoded(song, arrangement);
-  assert.ok(p.cue_groups.some((g) => g.group.name === "Pre-Chorus"));
 });
 
 test("a header without lyrics gets one slide with an invisible character", () => {
@@ -364,4 +360,12 @@ test("an English song gives no slides when its EN-NL file can't be read or a blo
     },
   };
   assert.equal(slidesOf(english, unpaired), null);
+});
+
+test("a section the sequence leaves out keeps a readable group name", () => {
+  const p = decoded(song, { ...arrangement, sequence: ["Verse 1"] });
+  assert.deepEqual(
+    p.cue_groups.map((g) => g.group.name),
+    ["Intro", "Verse 1", "Prechorus", "Chorus", "Verse 2"],
+  );
 });
