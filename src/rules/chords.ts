@@ -1,5 +1,4 @@
 import {
-  blank,
   dutchHeaders,
   englishOf,
   isHeaded,
@@ -47,6 +46,8 @@ const isChordLine = (line: string) =>
 const isBracketed = (line: string) =>
   tokens(line).every((t) => /^\[.*\]$/.test(t));
 
+const inlineChord = /\[[A-G][^\]]*\]/;
+
 const repeatMarker =
   /\(\s*[x×]\s*\d+\s*\)|\(\s*\d+\s*[x×]\s*\)|(?<!\p{L})\d+\s*[x×](?!\p{L})|(?<!\p{L})[x×]\s*\d+(?!\p{L})/giu;
 
@@ -73,7 +74,7 @@ export function chordRules(a: Arrangement, settings: Settings): Finding[] {
       directionMarks,
     ),
   ];
-  if (!lines.some(isChordLine) && !/\[[A-G][^\]]*\]/.test(a.chordChart)) {
+  if (!lines.some(isChordLine) && !inlineChord.test(a.chordChart)) {
     return everySong;
   }
 
@@ -82,8 +83,9 @@ export function chordRules(a: Arrangement, settings: Settings): Finding[] {
     if (!sheetMusicSections.includes(s.header.key)) {
       return false;
     }
-    const filled = s.lines.map((l) => l.text).filter((l) => !blank(l));
-    return !filled.some(isChordLine) || !filled.every(isChordLine);
+    return !s.lines.some(
+      (l) => isChordLine(l.text) || inlineChord.test(l.text),
+    );
   });
 
   const unbracketed = all.filter(
