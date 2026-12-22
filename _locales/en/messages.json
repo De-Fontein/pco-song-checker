@@ -119,7 +119,7 @@
     "message": "CCLI number missing"
   },
   "ruleAuthorWithoutCcli": {
-    "message": "Fill in the author. Songs with Bundel \"Eigen\" or \"Publiek domein\" have no CCLI number, so the author has to be named."
+    "message": "Fill in the author. Songs with Bundel \"Eigen\" or \"Publiek domein\" don't need a CCLI number, but the author has to be named."
   },
   "ruleAuthorWithoutCcliTitle": {
     "message": "Author missing"
@@ -131,19 +131,19 @@
     "message": "Copyright or author missing"
   },
   "ruleCopyrightClean": {
-    "message": "Remove extra spaces, \"©\", \"Copyright\" and \"Remaining portion is unaffiliated\" (or \"Resterende deel is niet aangesloten\") from the copyright."
+    "message": "Remove extra spaces, \"©\", \"Copyright\" and \"Remaining portion is unaffiliated\" from the copyright."
   },
   "ruleCopyrightCleanTitle": {
     "message": "Extra text in the copyright"
   },
   "ruleCopyrightSplit": {
-    "message": "The copyright has separate \"Words: …\" and \"Music: …\" parts. Make it simpler where you can."
+    "message": "The copyright has separate \"Words: …\" and \"Music: …\" parts. Simplify it where you can."
   },
   "ruleCopyrightSplitTitle": {
     "message": "Copyright split into Words and Music"
   },
   "ruleOpwekkingSource": {
-    "message": "Take the lead sheet, lyrics and tempo from Opwekking, not from CCLI."
+    "message": "Take the lead sheet, lyrics, sequence, tempo and time signature from Opwekking, not from CCLI."
   },
   "ruleOpwekkingSourceTitle": {
     "message": "Opwekking song: use Opwekking's own files"
@@ -203,7 +203,7 @@
     "message": "No lead sheet on the \"Origineel\" key"
   },
   "ruleLeadSheetOnArrangement": {
-    "message": "Add this PDF to the right key and remove it from the arrangement."
+    "message": "Move this PDF to the right key."
   },
   "ruleLeadSheetOnArrangementTitle": {
     "message": "Lead sheet on the arrangement instead of a key"
@@ -401,10 +401,10 @@
     "message": "Chords without brackets"
   },
   "ruleChordSections": {
-    "message": "Put only chords in these sections, without lyrics."
+    "message": "Add the chords to these sections. They may have lyrics too."
   },
   "ruleChordSectionsTitle": {
-    "message": "Intro, instrumental or outro isn't chords only"
+    "message": "No chords in the intro, instrumental or outro"
   },
   "ruleRepeatMarkers": {
     "message": "Remove repeats like (x2). Repeat the section in the sequence instead."
