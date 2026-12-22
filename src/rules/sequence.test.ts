@@ -81,3 +81,10 @@ test("hint to check the sheet music for an intro, instrumental or outro the lyri
     undefined,
   );
 });
+
+test("without a sequence the headers are not called unused: ruleSequence reports it", () => {
+  assert.deepEqual(
+    sequenceRules({ ...base, sequence: [] }, defaults).map((f) => f.rule),
+    ["ruleSheetMusicSections"],
+  );
+});

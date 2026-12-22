@@ -121,6 +121,22 @@ test("lead sheet on the Origineel key", () => {
     pcoType: "AttachmentChart::Lyric",
     contentType: null,
   };
+  const upload: Attachment = {
+    filename: "song.mp3",
+    pcoType: "AttachmentS3",
+    contentType: "audio/mpeg",
+  };
+  const ownPdf: Attachment = { ...lyricChart, contentType: "application/pdf" };
+  for (const attachment of [upload, ownPdf]) {
+    assert.equal(
+      status(
+        { keys: [origineel({ attachments: [attachment] })] },
+        "ruleLeadSheet",
+      ),
+      "error",
+      attachment.filename,
+    );
+  }
   assert.equal(status({}, "ruleLeadSheet"), "error");
   assert.equal(status({ keys: [origineel()] }, "ruleLeadSheet"), "pass");
   assert.equal(

@@ -72,6 +72,11 @@ test("copyright split into Words and Music", () => {
     status({ copyright: "2005 Thankyou Music" }, "ruleCopyrightSplit"),
     "pass",
   );
+  assert.equal(
+    status({ copyright: "Music: 2005 Thankyou Music" }, "ruleCopyrightSplit"),
+    "pass",
+    "one of the two is no split",
+  );
 });
 
 test("Opwekking reminder", () => {

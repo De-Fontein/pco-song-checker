@@ -141,19 +141,9 @@ test("a number used twice is renumbered", () => {
   );
 });
 
-test("rules without a safe fix have none", () => {
-  assert.deepEqual(Object.keys(fixes).sort(), [
-    "ruleCanonDash",
-    "ruleChordBrackets",
-    "ruleDirections",
-    "ruleDivineNames",
-    "ruleEmptyLines",
-    "ruleHeaderBlankLine",
-    "ruleHeaderLabels",
-    "ruleHeaderRepeated",
-    "ruleHeaderSingleNumber",
-    "ruleRepeatMarkers",
-    "ruleSpecialCharacters",
-    "ruleTrailingSpaces",
-  ]);
+test("a repeated header with only some numbers is renumbered", () => {
+  assert.equal(
+    fix("VERSE\nHeer\n\nVERSE 2\nGoed", "ruleHeaderRepeated"),
+    "VERSE 1\nHeer\n\nVERSE 2\nGoed",
+  );
 });

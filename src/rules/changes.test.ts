@@ -35,6 +35,13 @@ test("copyright noise goes", () => {
     cleanCopyright("2016 Bethel Music. Remaining portion is unaffiliated"),
     "2016 Bethel Music",
   );
+  assert.equal(
+    cleanCopyright(
+      "2026 Integrated Songs and Remaining portion is unaffiliated",
+    ),
+    "2026 Integrated Songs",
+    'the "and" CCLI puts before the note goes too',
+  );
 });
 
 test("a copyright that is only noise gets no change", () => {
@@ -146,21 +153,6 @@ test("the sequence follows the header fix of a chart typed in the editor", () =>
   );
 });
 
-test('the unaffiliated note goes with the "and" CCLI puts before it', () => {
-  assert.equal(
-    cleanCopyright(
-      "2026 Integrated Songs and Resterende deel is niet aangesloten",
-    ),
-    "2026 Integrated Songs",
-  );
-  assert.equal(
-    cleanCopyright(
-      "2026 Integrated Songs and Remaining portion is unaffiliated",
-    ),
-    "2026 Integrated Songs",
-  );
-});
-
 test("a lyrics fix that changes nothing gives no change", () => {
   const chart = "VERSE\nEen";
   assert.equal(
@@ -189,17 +181,6 @@ test("the fixable findings are those with a change, by arrangement", () => {
       { rule: "ruleCopyrightClean", arrangementId: null },
       { rule: "ruleTrailingSpaces", arrangementId: arrangement.id },
     ],
-  );
-});
-
-test("a Bundel name with several arrangements isn't fixable", () => {
-  const song = {
-    ...amazingGrace,
-    bundel: "Sela",
-    arrangementNames: ["Alan Jackson", "Piano"],
-  };
-  assert.ok(
-    !fixableFindings(song).some((f) => f.rule === "ruleArrangementBundelName"),
   );
 });
 

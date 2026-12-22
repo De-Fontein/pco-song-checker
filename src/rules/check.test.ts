@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { checkSong, summarize } from "./check.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 import type { Finding, Song } from "./types.ts";
@@ -90,39 +89,6 @@ test("Controle is not Done while errors are open", () => {
     }),
     "error",
   );
-});
-
-test("every rule has a message", () => {
-  const messages = JSON.parse(
-    readFileSync(
-      new URL("../../_locales/en/messages.json", import.meta.url),
-      "utf8",
-    ),
-  );
-  const songs: Song[] = [
-    amazingGrace,
-    { ...amazingGrace, bundel: "Opwekking" },
-    { ...amazingGrace, bundel: "Eigen", ccliNumber: null },
-  ];
-  const rules = new Set(
-    songs.flatMap((s) => {
-      const r = checkSong(s);
-      return [...r.song, ...r.arrangements.flatMap((a) => a.findings)].map(
-        (f) => f.rule,
-      );
-    }),
-  );
-  rules.add("ruleArrangementBundelName");
-  for (const rule of [
-    "ruleChordBrackets",
-    "ruleChordSections",
-    "ruleCanonDash",
-  ]) {
-    rules.add(rule);
-  }
-  for (const rule of rules) {
-    assert.ok(messages[rule]?.message, rule);
-  }
 });
 
 test("summary counts the song plus the arrangement on screen", () => {

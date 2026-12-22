@@ -124,3 +124,24 @@ test("leader emails never mention slides", () => {
     assert.doesNotMatch(mail.html + mail.text, /slides/i);
   }
 });
+
+test("the overview says what was or will be mailed for each service", () => {
+  const noteOf = (over: Partial<PlanCheck>) =>
+    overviewEmail([plan(over)]).html.match(/Sanne (got|was|gets)[^<]*/)?.[0];
+  const first = "2026-12-06";
+  assert.equal(
+    noteOf({ days: 2, state: { first, reminder: "2026-12-18" } }),
+    "Sanne got a reminder on Fri 18 Dec",
+  );
+  assert.equal(noteOf({ state: { first } }), "Sanne was emailed on Sun 6 Dec");
+  assert.equal(
+    noteOf({ days: 7, songs: [], state: { noSongs: "2026-12-13" } }),
+    "Sanne was emailed on Sun 13 Dec",
+  );
+  assert.equal(
+    noteOf({ days: 10, songs: [] }),
+    "Sanne gets an email on Sun 13 Dec if it's still empty",
+  );
+  assert.equal(noteOf({ days: 7, songs: [] }), undefined);
+  assert.equal(noteOf({ days: 10 }), undefined);
+});
