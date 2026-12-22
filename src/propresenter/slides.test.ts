@@ -184,18 +184,33 @@ test("the same song gives the same file, and its fingerprint reads back from it"
   assert.ok(!madeByUs("0A1B2C3D-0000-4000-8000-000000000000"));
 });
 
-test("the fingerprint changes with the lyrics, the sequence and the song's details", () => {
+test("the fingerprint changes with the lyrics and the song's details", () => {
   const id = fingerprintOf(song, arrangement);
   assert.notEqual(
     fingerprintOf(song, { ...arrangement, lyrics: `${arrangement.lyrics}x` }),
     id,
   );
-  assert.notEqual(
-    fingerprintOf(song, { ...arrangement, sequence: ["Verse 1"] }),
-    id,
-  );
   assert.notEqual(fingerprintOf({ ...song, ccliNumber: 7 }, arrangement), id);
   assert.notEqual(fingerprintOf({ ...song, title: "Other" }, arrangement), id);
+});
+
+test("another order or number of repeats in the sequence keeps the fingerprint, another spelling of a group doesn't", () => {
+  const withSequence = (sequence: string[]) =>
+    fingerprintOf(song, { ...arrangement, sequence });
+  const id = fingerprintOf(song, arrangement);
+  assert.equal(
+    withSequence([
+      "Verse 1",
+      "Chorus",
+      "Pre-Chorus",
+      "Verse 2",
+      "Chorus",
+      "Chorus",
+    ]),
+    id,
+  );
+  // Without the sequence's "Pre-Chorus" the group is called "Prechorus", which ProPresenter wouldn't match.
+  assert.notEqual(withSequence(["Intro", "Verse 1", "Chorus", "Verse 2"]), id);
 });
 
 test("lyrics without headers, with a header twice, or with lines before the first header, give no slides", () => {

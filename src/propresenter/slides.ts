@@ -88,8 +88,8 @@ function sourceOf(
 }
 
 // The presentation's UUID is a fingerprint of everything the slides are made from, so the checker can tell from
-// an attached file whether the song changed since. Slides of the lyrics keep the fingerprint they had before
-// bilingual slides existed.
+// an attached file whether the song changed since. Of the sequence only the spelling of the group names counts:
+// ProPresenter takes the order from PCO, so another order needs no new slides.
 export function fingerprintOf(
   song: SlidesSong,
   arrangement: SlidesArrangement,
@@ -103,7 +103,7 @@ export function fingerprintOf(
     song.copyright,
     song.ccliNumber,
     arrangement.name,
-    arrangement.sequence,
+    groupsOf(song, arrangement)?.map((group) => group.name),
     arrangement.lyrics,
     ...(source?.boxes === 2 ? [bilingualStyleHash, source.text] : []),
   ];
