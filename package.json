@@ -6,12 +6,15 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test",
+    "test:mutation": "stryker run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "oxlint"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/tap-runner": "10.2.0",
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",
     "oxlint": "1.98.0",

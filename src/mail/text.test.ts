@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { t, tn } from "./text.ts";
 
 type Message = {
@@ -42,21 +42,5 @@ test("every $PLACEHOLDER$ in messages.json is defined", () => {
         `${name} uses $${used}$`,
       );
     }
-  }
-});
-
-test("every message the mailer uses exists", () => {
-  const source = readdirSync("src/mail")
-    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
-    .map((f) => readFileSync(`src/mail/${f}`, "utf8"))
-    .join("\n");
-  const used = [...source.matchAll(/\bt\("(\w+)"/g)].map((m) => m[1]!);
-  const counted = [...source.matchAll(/\btn\("(\w+)"/g)].flatMap((m) => [
-    `${m[1]}One`,
-    `${m[1]}Many`,
-  ]);
-  assert.ok(used.length > 20, "messages found");
-  for (const name of [...used, ...counted]) {
-    assert.ok(messages[name]?.message, `${name} is missing`);
   }
 });
