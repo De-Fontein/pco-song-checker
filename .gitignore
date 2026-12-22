@@ -1,3 +1,5 @@
 node_modules/
 dist/
 .clasprc.json
+reports/
+.stryker-tmp/

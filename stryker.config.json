@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "tap",
+  "tap": {
+    "testFiles": ["src/**/!(messages).test.ts"]
+  },
+  "mutate": [
+    "src/background.ts",
+    "src/page.ts",
+    "src/pco.ts",
+    "src/pieces.ts",
+    "src/pkce.ts",
+    "src/mail/{load,pace,render,schedule,text}.ts",
+    "src/propresenter/{proto,slides}.ts",
+    "src/rules/*.ts",
+    "!src/rules/*.test.ts"
+  ],
+  "ignorePatterns": ["dist", ".claude"],
+  "reporters": ["clear-text", "progress", "html"],
+  "mutator": {
+    "excludedMutations": ["StringLiteral"]
+  },
+  "clearTextReporter": {
+    "logTests": false,
+    "reportTests": false
+  },
+  "thresholds": {
+    "high": 90,
+    "low": 82,
+    "break": 82
+  }
+}
