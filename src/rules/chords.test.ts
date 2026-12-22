@@ -46,6 +46,27 @@ test("a line with only chords gets brackets", () => {
   );
 });
 
+test("an indented chord line is found, sharps and flats in the bass too", () => {
+  assert.deepEqual(
+    find(check("VERSE\n  D/F# Eb/Bb\nHeer U bent goed"), "ruleChordBrackets"),
+    { rule: "ruleChordBrackets", status: "warning", details: ["D/F# Eb/Bb"] },
+  );
+});
+
+test("one chord like [Am] in the lyrics is enough to check the chords", () => {
+  assert.equal(
+    status("INTRO\n\nVERSE\n[Am]Heer U bent goed", "ruleChordSections"),
+    "warning",
+  );
+});
+
+test("chords before the first header don't stop the check", () => {
+  assert.equal(
+    status("[C] [G]\n\nINTRO\n[C]\n\nVERSE\n[C]Heer", "ruleChordSections"),
+    "pass",
+  );
+});
+
 test("an intro, instrumental or outro has a chord line and no lyrics", () => {
   assert.equal(
     status("INTRO\n[C] [G]\n\nVERSE\n[C]Heer U bent goed", "ruleChordSections"),
@@ -65,21 +86,24 @@ test("an intro, instrumental or outro has a chord line and no lyrics", () => {
 });
 
 test("repeat markers, directions and canon dashes", () => {
-  for (const line of [
-    "[C]Heer U bent goed (x2)",
-    "[C]Halleluja 2x",
-    "[C]Amen (3x)",
+  for (const marker of [
+    "(x2)",
+    "( x 12 )",
+    "(3x)",
+    "( 12 × )",
+    "2x",
+    "12 x",
+    "x2",
+    "× 12",
   ]) {
-    assert.equal(
-      status("VERSE\n" + line, "ruleRepeatMarkers"),
-      "warning",
-      line,
+    assert.deepEqual(
+      find(check(`VERSE\n[C]Heer ${marker} goed`), "ruleRepeatMarkers"),
+      { rule: "ruleRepeatMarkers", status: "warning", details: [marker] },
     );
   }
-  assert.equal(
-    status("VERSE\n[C]Heer U bent goed", "ruleRepeatMarkers"),
-    "pass",
-  );
+  for (const line of ["[C]Heer U bent goed", "[C]Max 2 of 3 xylofoons"]) {
+    assert.equal(status("VERSE\n" + line, "ruleRepeatMarkers"), "pass", line);
+  }
   assert.deepEqual(
     find(
       check("VERSE\n[C]Heer (To Chorus)\n[G]Amen (to verse 2)"),
@@ -98,7 +122,7 @@ test("repeat markers, directions and canon dashes", () => {
 
 test("bar marks and time signatures belong to a chord line", () => {
   const chart =
-    "INTRO\n[|] [Bb]    [Gm]    [|] [Eb]    [Cm7]    (2/4)[|]\n[|] [Fsus]   (4/4)[|] [Bb]   [|]\n\nVERSE 1\nIn de [Bb]kerstnacht";
+    "INTRO\n[|] [Bb]    [Gm]    [|] [Eb]    [Cm7]    (2/4)[|]\n[|] [Fsus]   (12/8)[|] [Bb]   [|]\n\nVERSE 1\nIn de [Bb]kerstnacht";
   assert.equal(status(chart, "ruleChordSections"), "pass");
   assert.equal(status(chart, "ruleChordBrackets"), "pass");
 });
