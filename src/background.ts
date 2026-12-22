@@ -632,7 +632,8 @@ async function handle(req: Request): Promise<Reply | PlanReply> {
     if (req.type === "planSlides") {
       return await planSlides(req);
     }
-    return loaded(await loadSong(get, detect, read, req.songId));
+    // Awaited, so a sign-out during its permission lookup reaches the catch below.
+    return await loaded(await loadSong(get, detect, read, req.songId));
   } catch (e) {
     if (e instanceof SignedOut) {
       return { kind: "signedOut" };

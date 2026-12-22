@@ -273,6 +273,21 @@ test("a failing permission lookup means no editing", async () => {
   assert.equal(reply.kind === "loaded" && reply.canEdit, false);
 });
 
+// A failed lookup only hides the fix buttons, but a refused token must not be taken for one.
+test("a token PCO refuses on the permission lookup signs the user out", async () => {
+  await withFetch(
+    (url) =>
+      url === `${API}/me`
+        ? Promise.resolve(new Response("", { status: 401 }))
+        : null,
+    async () => {
+      const reply = await send({ type: "loadSong", songId: amazingGrace.id });
+      assert.equal(reply.kind, "signedOut");
+      assert.equal(store.tokens, undefined);
+    },
+  );
+});
+
 test("the copyright fix saves the cleaned copyright on the song", async () => {
   songDoc().attributes.copyright = " © 2010 Thankyou Music";
   const reply = await fix("ruleCopyrightClean");
