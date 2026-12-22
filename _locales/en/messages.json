@@ -413,7 +413,7 @@
     "message": "Repeat markers in the lyrics"
   },
   "ruleDirections": {
-    "message": "There are no directions like (To Chorus) or (Naar Outro). The sequence takes care of that."
+    "message": "There are no directions like (To Chorus). The sequence takes care of that."
   },
   "ruleDirectionsTitle": {
     "message": "Directions in the lyrics"
