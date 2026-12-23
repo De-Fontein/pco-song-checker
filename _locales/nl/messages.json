@@ -125,19 +125,19 @@
     "message": "Auteur ontbreekt"
   },
   "ruleCopyrightAuthor": {
-    "message": "Vul zowel het copyright als de auteur in."
+    "message": "Vul copyright en auteur in."
   },
   "ruleCopyrightAuthorTitle": {
     "message": "Copyright of auteur ontbreekt"
   },
   "ruleCopyrightClean": {
-    "message": "Verwijder extra spaties, \"©\", \"Copyright\" en \"Resterende deel is niet aangesloten\" uit het copyright."
+    "message": "Verwijder extra spaties, \"©\", \"Copyright\" en \"Resterende deel is niet aangesloten\" uit de copyrighttekst."
   },
   "ruleCopyrightCleanTitle": {
-    "message": "Overbodige tekst in het copyright"
+    "message": "Overbodige tekst bij copyright"
   },
   "ruleCopyrightSplit": {
-    "message": "Het copyright heeft aparte delen voor \"Words: …\" en \"Music: …\". Maak het eenvoudiger waar dat kan."
+    "message": "De copyrighttekst heeft aparte delen voor \"Words: …\" en \"Music: …\". Maak het eenvoudiger waar dat kan."
   },
   "ruleCopyrightSplitTitle": {
     "message": "Copyright gesplitst in Words en Music"
