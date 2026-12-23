@@ -191,7 +191,7 @@
     "message": "BPM of maatsoort ontbreekt"
   },
   "ruleMedia": {
-    "message": "Voeg een YouTube-link of een mp3 toe. Spotify telt niet mee, want Music Stand kan dat niet afspelen."
+    "message": "Voeg een YouTube-link of een mp3 toe."
   },
   "ruleMediaTitle": {
     "message": "Geen YouTube-link of mp3"

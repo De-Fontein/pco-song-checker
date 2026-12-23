@@ -191,7 +191,7 @@
     "message": "BPM or time signature missing"
   },
   "ruleMedia": {
-    "message": "Add a YouTube link or an mp3. Spotify doesn't count, because Music Stand can't play it."
+    "message": "Add a YouTube link or an mp3."
   },
   "ruleMediaTitle": {
     "message": "No YouTube link or mp3"
