@@ -401,7 +401,7 @@
     "message": "Chords without brackets"
   },
   "ruleChordSections": {
-    "message": "Add the chords to these sections. They may have lyrics too."
+    "message": "Add the chords to these sections."
   },
   "ruleChordSectionsTitle": {
     "message": "No chords in the intro, instrumental or outro"

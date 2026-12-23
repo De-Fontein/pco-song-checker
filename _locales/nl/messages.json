@@ -401,7 +401,7 @@
     "message": "Akkoorden zonder haken"
   },
   "ruleChordSections": {
-    "message": "Voeg de akkoorden toe aan deze gedeeltes. Er mag ook liedtekst in staan."
+    "message": "Voeg de akkoorden toe aan deze gedeeltes."
   },
   "ruleChordSectionsTitle": {
     "message": "Geen akkoorden in de intro, instrumental of outro"
