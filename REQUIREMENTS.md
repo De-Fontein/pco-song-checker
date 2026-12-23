@@ -26,7 +26,7 @@ Every text in the extension and the emails uses the same word for the same thing
 - **section** (_gedeelte_): a part of a song, like a verse or chorus
 - **label** (_label_): the line above a section in the lyrics, like VERSE 1, and the same name in the sequence
 - **block** (_blok_): the lines between two empty lines; one slide in ProPresenter
-- **empty line** (_lege regel_), **lead sheet** (_bladmuziek_), **time signature** (_maatsoort_), **key** (_toonsoort_), **lyrics** (_songtekst_), **sequence** (_sequence_)
+- **empty line** (_lege regel_), **lead sheet** (_bladmuziek_), **time signature** (_maatsoort_), **key** (_toonsoort_), **lyrics** (_songtekst_), **sequence** (_volgorde_)
 - **instruction** (_aanwijzing_): a note like (To Chorus)
 - **repeat** (_herhaling_): a note like (x2)
 - **must fix** (_verplicht_) and **should fix** (_aanbevolen_): how serious a finding is

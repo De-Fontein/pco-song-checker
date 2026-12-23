@@ -79,7 +79,7 @@
     "message": "Opgeslagen. Ververs de pagina om het in Planning Center te zien."
   },
   "sequenceRenameFailed": {
-    "message": "De sequence kon niet worden aangepast aan de labels: $ERROR$. Pas de sequence zelf aan.",
+    "message": "De volgorde kon niet worden aangepast aan de labels: $ERROR$. Pas de volgorde zelf aan.",
     "placeholders": {
       "error": {
         "content": "$1"
@@ -143,7 +143,7 @@
     "message": "Copyright gesplitst in Words en Music"
   },
   "ruleOpwekkingSource": {
-    "message": "Neem de bladmuziek, de songtekst, de sequence, het tempo en de maatsoort over van Opwekking, niet van CCLI."
+    "message": "Neem de bladmuziek, de songtekst, de volgorde, het tempo en de maatsoort over van Opwekking, niet van CCLI."
   },
   "ruleOpwekkingSourceTitle": {
     "message": "Opwekkingslied: gebruik de bestanden van Opwekking"
@@ -209,22 +209,22 @@
     "message": "Bladmuziek bij het arrangement in plaats van een toonsoort"
   },
   "ruleSequence": {
-    "message": "Voeg een sequence toe aan het arrangement."
+    "message": "Vul de volgorde (Sequence) van het arrangement in."
   },
   "ruleSequenceTitle": {
-    "message": "Geen sequence"
+    "message": "Geen volgorde"
   },
   "ruleSheetMusicSections": {
-    "message": "Kijk in de bladmuziek. Staat een van deze gedeeltes erin? Voeg het dan toe aan de songtekst en aan de sequence."
+    "message": "Voeg deze gedeeltes toe aan de songtekst en aan de volgorde als ze in de bladmuziek staan."
   },
   "ruleSheetMusicSectionsTitle": {
     "message": "Controleer op een intro, instrumental of outro"
   },
   "ruleSequenceHeaders": {
-    "message": "Gebruik dezelfde labels in de songtekst en in de sequence. Deze labels staan maar in een van de twee."
+    "message": "Gebruik dezelfde labels in de songtekst en in de volgorde. Deze labels staan maar in een van de twee."
   },
   "ruleSequenceHeadersTitle": {
-    "message": "Sequence en labels komen niet overeen"
+    "message": "Volgorde en labels komen niet overeen"
   },
   "ruleBilingualFile": {
     "message": "Voeg een bestand met de naam EN-NL.txt toe aan het arrangement, met de Engelse en Nederlandse songtekst. De Nederlandse vertaling op de slides komt uit dit bestand."
@@ -311,7 +311,7 @@
     "message": "Geen labels in de songtekst"
   },
   "ruleHeaderLabels": {
-    "message": "Gebruik de labels uit de sequence-editor van Planning Center, in het Engels en in hoofdletters: VERSE, CHORUS, BRIDGE, …"
+    "message": "Gebruik de labels uit de volgorde-editor van Planning Center, in het Engels en in hoofdletters: VERSE, CHORUS, BRIDGE, …"
   },
   "ruleHeaderLabelsTitle": {
     "message": "Verkeerde labels in de songtekst"
@@ -323,7 +323,7 @@
     "message": "Hetzelfde label komt vaker voor"
   },
   "ruleHeaderSingleNumber": {
-    "message": "Verwijder het nummer bij een label dat maar één keer voorkomt, ook in de sequence."
+    "message": "Verwijder het nummer bij een label dat maar één keer voorkomt, ook in de volgorde."
   },
   "ruleHeaderSingleNumberTitle": {
     "message": "Label heeft geen nummer nodig"
@@ -407,13 +407,13 @@
     "message": "Geen akkoorden in de intro, instrumental of outro"
   },
   "ruleRepeatMarkers": {
-    "message": "Verwijder herhalingen zoals (x2). Herhaal het gedeelte in de sequence."
+    "message": "Verwijder herhalingen zoals (x2). Herhaal het gedeelte in de volgorde."
   },
   "ruleRepeatMarkersTitle": {
     "message": "Herhalingen in de songtekst"
   },
   "ruleDirections": {
-    "message": "Verwijder aanwijzingen zoals (Naar Outro). Zet de volgorde in de sequence."
+    "message": "Verwijder aanwijzingen zoals (Naar Outro). Gebruik daarvoor de volgorde."
   },
   "ruleDirectionsTitle": {
     "message": "Aanwijzingen in de songtekst"
