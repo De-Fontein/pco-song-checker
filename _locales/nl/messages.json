@@ -365,7 +365,7 @@
     "message": "Te veel lege regels"
   },
   "ruleSpecialCharacters": {
-    "message": "Vervang gekrulde aanhalingstekens, tabs en speciale spaties door gewone, en verwijder emoji's."
+    "message": "Gebruik \" en ' in plaats van “ ” en ‘ ’. Vervang tabs en speciale spaties door gewone spaties, en verwijder emoji's."
   },
   "ruleSpecialCharactersTitle": {
     "message": "Speciale tekens in de liedtekst"

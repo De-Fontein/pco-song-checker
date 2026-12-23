@@ -365,7 +365,7 @@
     "message": "Too many empty lines"
   },
   "ruleSpecialCharacters": {
-    "message": "Replace curly quotes, tabs and special spaces with normal ones, and remove emoji."
+    "message": "Use \" and ' instead of “ ” and ‘ ’. Replace tabs and special spaces with normal spaces, and remove emoji."
   },
   "ruleSpecialCharactersTitle": {
     "message": "Special characters in the lyrics"
