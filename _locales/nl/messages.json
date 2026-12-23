@@ -431,7 +431,7 @@
     "message": "Controle staat te vroeg op \"Done\""
   },
   "ruleControleChecked": {
-    "message": "Een liedbeheerder moet deze liedtekst nog controleren en Controle op \"Done\" zetten."
+    "message": "Een liedbeheerder moet deze liedtekst nog controleren."
   },
   "ruleControleCheckedTitle": {
     "message": "Liedtekst nog niet gecontroleerd"

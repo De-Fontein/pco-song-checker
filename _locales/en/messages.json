@@ -431,7 +431,7 @@
     "message": "Controle is \"Done\" too early"
   },
   "ruleControleChecked": {
-    "message": "A song admin still has to check these lyrics and set Controle to \"Done\"."
+    "message": "A song admin still has to check these lyrics."
   },
   "ruleControleCheckedTitle": {
     "message": "Lyrics not checked yet"
