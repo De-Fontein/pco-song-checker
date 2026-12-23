@@ -6,7 +6,7 @@ Chrome and Firefox extension that checks Planning Center Services songs against 
 
 - No runtime dependencies, and no Vite or frameworks: the build stays one short Rolldown script, for the extension and the Apps Script mailer.
 - `src/rules/` stays free of browser APIs, so a Google Apps Script can reuse it later.
-- Every user-facing text goes in `_locales/en/messages.json`.
+- Every user-facing text goes in `_locales/en/messages.json` and `_locales/nl/messages.json` (emails: English only), with the words from "Words" in REQUIREMENTS.md.
 - Every rule gets a test.
 - The extension never blocks or delays saving in PCS.
 - `src/tokens.ts` and `src/ui.css` define how the extension and the emails look, in light and dark. Use a token, never a raw colour; a value that differs from Planning Center's own says why.

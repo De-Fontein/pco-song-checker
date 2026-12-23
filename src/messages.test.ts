@@ -36,3 +36,24 @@ test("every message the mailer uses exists", () => {
     assert.ok(messages[name]?.message, `${name} is missing`);
   }
 });
+
+// The emails are in English only, so their texts have no Dutch version.
+test("every text of the extension has a Dutch version with the same placeholders", () => {
+  const dutch = JSON.parse(readFileSync("_locales/nl/messages.json", "utf8"));
+  const shown = Object.keys(messages).filter((k) => !k.startsWith("mail"));
+  assert.deepEqual(Object.keys(dutch), shown);
+  const placeholdersIn = (text: string) => text.match(/\$[A-Z]+\$/g) ?? [];
+  for (const name of shown) {
+    assert.ok(dutch[name].message, `${name} is empty`);
+    assert.deepEqual(
+      dutch[name].placeholders,
+      messages[name].placeholders,
+      name,
+    );
+    assert.deepEqual(
+      placeholdersIn(dutch[name].message),
+      placeholdersIn(messages[name].message),
+      name,
+    );
+  }
+});
