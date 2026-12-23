@@ -16,7 +16,7 @@ import {
 const isUploadedPdf = (f: Attachment) =>
   f.pcoType === "AttachmentS3" && f.contentType === "application/pdf";
 
-// How Opwekking names its lead sheets, such as "OPWV0867LS.pdf", sometimes with more text after it.
+// How Opwekking names its lead sheets, such as "OPWV0123LS.pdf", sometimes with more text after it.
 // Kids and Tieners may use other names, so only the Bundel Opwekking is checked.
 const opwekkingLeadSheet = /^OPWV\d{4}LS(?![a-z0-9])/i;
 
