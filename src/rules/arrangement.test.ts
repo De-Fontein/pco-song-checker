@@ -155,6 +155,54 @@ test("lead sheet on the Origineel key", () => {
   );
 });
 
+test("an Opwekking lead sheet has Opwekking's own file name", () => {
+  const rule = "ruleOpwekkingLeadSheet";
+  const opwekking: Partial<Song> = { bundel: "Opwekking" };
+  const named = (...filenames: string[]): Partial<Arrangement> => ({
+    keys: [
+      origineel({
+        attachments: filenames.map((filename) => ({ ...pdf, filename })),
+      }),
+    ],
+  });
+  for (const filename of [
+    "OPWV0867LS.pdf",
+    "OPWV0867LS",
+    "opwv0867ls.pdf",
+    "OPWV0812LS Vocals.pdf",
+  ]) {
+    assert.equal(status(named(filename), rule, opwekking), "pass", filename);
+  }
+  for (const filename of [
+    "lead.pdf",
+    "OPWV867LS.pdf",
+    "OPWV0867LSX.pdf",
+    "Copy of OPWV0867LS.pdf",
+  ]) {
+    assert.equal(status(named(filename), rule, opwekking), "warning", filename);
+  }
+  assert.deepEqual(
+    arrangementRules(
+      { ...base, ...named("lead.pdf", "vocal.pdf") },
+      { ...amazingGrace, ...opwekking },
+    ).find((f) => f.rule === rule),
+    { rule, status: "warning", details: ["lead.pdf", "vocal.pdf"], marks: [] },
+  );
+  assert.equal(
+    status(named("vocal.pdf", "OPWV0867LS.pdf"), rule, opwekking),
+    "pass",
+    "one original is enough",
+  );
+  assert.equal(
+    status(named(), rule, opwekking),
+    undefined,
+    "without a lead sheet only ruleLeadSheet reports",
+  );
+  for (const bundel of ["Sela", "Opwekking Kids", "Opwekking Tieners", null]) {
+    assert.equal(status(named("lead.pdf"), rule, { bundel }), undefined);
+  }
+});
+
 test("no uploaded PDF on the arrangement itself", () => {
   const rule = "ruleLeadSheetOnArrangement";
   const madeByPcs: Attachment = {

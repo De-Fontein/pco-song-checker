@@ -1,4 +1,4 @@
-import { taalOf } from "./song.ts";
+import { inList, taalOf } from "./song.ts";
 
 // Chrome read a repetitive Dutch song as Japanese, so only a reliable, clear result for the other language counts.
 const minLanguagePercentage = 70;
@@ -15,6 +15,10 @@ import {
 // The lyric and chord chart PDFs PCS makes itself have another pcoType.
 const isUploadedPdf = (f: Attachment) =>
   f.pcoType === "AttachmentS3" && f.contentType === "application/pdf";
+
+// How Opwekking names its lead sheets, such as "OPWV0867LS.pdf", sometimes with more text after it.
+// Kids and Tieners may use other names, so only the Bundel Opwekking is checked.
+const opwekkingLeadSheet = /^OPWV\d{4}LS(?![a-z0-9])/i;
 
 export function arrangementRules(a: Arrangement, song: Song): Finding[] {
   const name = a.name.trim();
@@ -38,7 +42,7 @@ export function arrangementRules(a: Arrangement, song: Song): Finding[] {
       f.contentType === "audio/mpeg" ||
       /\.mp3$/i.test(f.filename),
   );
-  const leadSheet = origineel?.attachments.some(isUploadedPdf);
+  const leadSheets = origineel?.attachments.filter(isUploadedPdf) ?? [];
   const misplaced = a.attachments.filter(isUploadedPdf);
   findings.push(
     { rule: "ruleKeys", status: a.keys.length > 0 ? "pass" : "error" },
@@ -48,7 +52,7 @@ export function arrangementRules(a: Arrangement, song: Song): Finding[] {
       status: a.bpm && a.bpm > 0 && a.meter?.trim() ? "pass" : "error",
     },
     { rule: "ruleMedia", status: playable ? "pass" : "warning" },
-    { rule: "ruleLeadSheet", status: leadSheet ? "pass" : "error" },
+    { rule: "ruleLeadSheet", status: leadSheets.length ? "pass" : "error" },
     found(
       "ruleLeadSheetOnArrangement",
       "error",
@@ -61,6 +65,19 @@ export function arrangementRules(a: Arrangement, song: Song): Finding[] {
       status: unchecked.includes(a.controle ?? "") ? "warning" : "pass",
     },
   );
+  if (leadSheets.length && inList(song.bundel, ["Opwekking"])) {
+    const hasOriginal = leadSheets.some((f) =>
+      opwekkingLeadSheet.test(f.filename.trim()),
+    );
+    findings.push(
+      found(
+        "ruleOpwekkingLeadSheet",
+        "warning",
+        hasOriginal ? [] : leadSheets.map((f) => f.filename),
+        [],
+      ),
+    );
+  }
   if (origineel) {
     findings.push({
       rule: "ruleOrigineelKeyMatch",
