@@ -123,7 +123,7 @@ export function lyricsRules(
     ),
     found(
       "ruleHeaderBlankLine",
-      "error",
+      "warning",
       gapped.map((s) => s.header.text),
       gaps.map((l) => ({ line: l.n, start: 0, end: l.text.length })),
     ),

@@ -113,7 +113,7 @@ The lyrics are not empty. _(must)_
   3. Number repeated labels (VERSE 1, VERSE 2, …).
   4. Drop the number when a section occurs once (VERSE 1 → VERSE). The panel then points to the sequence item that has to change. The fix renames that sequence item too, in the editor as well, when the rename is clear (a label split into VERSE 1 and VERSE 2 isn't).
 - Two sections with identical lyrics under different labels are highlighted, not merged.
-- The lyrics start right under their label, with no empty line between. _(must, fix)_ That keeps the lyrics compact.
+- The lyrics start right under their label, with no empty line between. _(should, fix)_ That keeps the lyrics compact.
 - A label with an empty line and no lyrics under it (an intro, instrumental or outro) is an intentional empty slide. That is never "fixed".
 
 **Layout**
