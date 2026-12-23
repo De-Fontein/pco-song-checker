@@ -329,7 +329,7 @@
     "message": "Label doesn't need a number"
   },
   "ruleHeaderBlankLine": {
-    "message": "Start the lyrics right under the label. An empty line there becomes an empty slide in ProPresenter."
+    "message": "Start the lyrics right under the label. That keeps them compact."
   },
   "ruleHeaderBlankLineTitle": {
     "message": "Empty line under a label"

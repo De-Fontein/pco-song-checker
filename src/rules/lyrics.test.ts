@@ -120,7 +120,7 @@ test("a header followed by a blank line is an intentional empty slide", () => {
   );
 });
 
-test("a blank line between a header and its lyrics is an error: ProPresenter shows an empty slide", () => {
+test("a blank line between a header and its lyrics is an error", () => {
   assert.deepEqual(find(check("VERSE 1\n\nEen\nTwee"), "ruleHeaderBlankLine"), {
     rule: "ruleHeaderBlankLine",
     status: "error",

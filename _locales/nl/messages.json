@@ -329,7 +329,7 @@
     "message": "Label heeft geen nummer nodig"
   },
   "ruleHeaderBlankLine": {
-    "message": "Begin de liedtekst direct onder het label. Een lege regel wordt daar een lege slide in ProPresenter."
+    "message": "Begin de liedtekst direct onder het label. Zo blijft de tekst compact."
   },
   "ruleHeaderBlankLineTitle": {
     "message": "Lege regel onder een label"
