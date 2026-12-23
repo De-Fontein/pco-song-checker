@@ -16,20 +16,20 @@ Mainly worship leaders and song admins. Admins know most rules but forget the sm
 - Highlights problems inline in the lyrics & chords editor, with a fix button where a fix is safe. The editor saves by itself after typing, so a fix is saved right away too. Fixes work like typing, so Ctrl+Z undoes them.
 - Outside the editor, and for what the editor can't reach (copyright, arrangement name, Controle, ProPresenter slides), the panel's fix buttons save through the PCO API. Only people whose song permission is Editor or Administrator see them. Each click fixes one thing: it reads the song from PCO again first, so it never undoes a newer edit. There is no undo. PCS keeps showing the values it loaded, so the panel then says that a refresh shows the change.
 - Never blocks saving. Admins catch what slips through with the Controle tag.
-- English only, with all texts in `_locales/en/messages.json` so other languages can be added later.
+- In English and Dutch: Dutch when the browser is set to Dutch, English otherwise. The song check emails are in English only.
 - The rules live in one plain TypeScript module (song data in, findings out), so a later Google Apps Script can reuse them.
 
 ## Words
 
-Every text in the extension and the emails uses the same word for the same thing:
+Every text in the extension and the emails uses the same word for the same thing (Dutch in brackets):
 
-- **section**: a part of a song, like a verse or chorus
-- **label**: the line above a section in the lyrics, like VERSE 1, and the same name in the sequence
-- **block**: the lines between two empty lines; one slide in ProPresenter
-- **empty line**, **lead sheet**, **time signature**, **sequence**
-- **instruction**: a note like (To Chorus)
-- **repeat**: a note like (x2)
-- **must fix** and **should fix**: how serious a finding is
+- **section** (_gedeelte_): a part of a song, like a verse or chorus
+- **label** (_label_): the line above a section in the lyrics, like VERSE 1, and the same name in the sequence
+- **block** (_blok_): the lines between two empty lines; one slide in ProPresenter
+- **empty line** (_lege regel_), **lead sheet** (_bladmuziek_), **time signature** (_maatsoort_), **key** (_toonsoort_), **lyrics** (_liedtekst_), **sequence** (_volgorde_)
+- **instruction** (_aanwijzing_): a note like (To Chorus)
+- **repeat** (_herhaling_): a note like (x2)
+- **must fix** (_verplicht_) and **should fix** (_aanbevolen_): how serious a finding is
 
 ## Song rules
 
@@ -113,7 +113,7 @@ The lyrics are not empty. _(must)_
   3. Number repeated labels (VERSE 1, VERSE 2, …).
   4. Drop the number when a section occurs once (VERSE 1 → VERSE). The panel then points to the sequence item that has to change. The fix renames that sequence item too, in the editor as well, when the rename is clear (a label split into VERSE 1 and VERSE 2 isn't).
 - Two sections with identical lyrics under different labels are highlighted, not merged.
-- The lyrics start right under their label, with no empty line between. _(must, fix)_ An empty line there becomes an empty slide in ProPresenter.
+- The lyrics start right under their label, with no empty line between. _(should, fix)_ That keeps the lyrics compact.
 - A label with an empty line and no lyrics under it (an intro, instrumental or outro) is an intentional empty slide. That is never "fixed".
 
 **Layout**

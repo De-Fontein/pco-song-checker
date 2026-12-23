@@ -406,7 +406,7 @@ function showReport(saved: Song) {
     .join(" · ");
   setButton(
     errors ? "error" : warnings ? "warning" : "pass",
-    label || msg("checkAllGood"),
+    label ? msg("checkToFix", [label]) : msg("checkAllGood"),
   );
   // The editor shows none of what an API fix changes, so the note only belongs on the song and arrangement pages.
   const note = [

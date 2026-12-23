@@ -85,7 +85,7 @@ export function lyricsRules(
   const singleNumber = groups
     .filter((g) => g.length === 1 && g[0]!.header.number)
     .map((g) => g[0]!);
-  // Header, blank line, lyrics: ProPresenter shows the header alone as an empty slide. With nothing sung below, the empty slide is meant.
+  // A blank line between a header and its lyrics only makes the lyrics longer. With nothing sung below, it is an intentional empty slide.
   const gapped = headed.filter(
     (s) =>
       s.lines[0] &&
@@ -123,7 +123,7 @@ export function lyricsRules(
     ),
     found(
       "ruleHeaderBlankLine",
-      "error",
+      "warning",
       gapped.map((s) => s.header.text),
       gaps.map((l) => ({ line: l.n, start: 0, end: l.text.length })),
     ),

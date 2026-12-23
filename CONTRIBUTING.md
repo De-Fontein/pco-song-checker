@@ -34,7 +34,7 @@ CI runs the same checks. `npm run lint -- --fix` fixes most lint errors for you.
 A few things to keep in mind:
 
 - Every rule lives in `src/rules/` and has a test. That folder doesn't use browser APIs, so the rules can run outside the extension too.
-- All text the user sees goes in `_locales/en/messages.json`.
+- All text the user sees goes in `_locales/en/messages.json`, and in Dutch in `_locales/nl/messages.json`. Only the `mail…` texts have no Dutch version. Use the words listed under "Words" in REQUIREMENTS.md.
 - Try your change in both Firefox and Chrome.
 
 ## Song check emails

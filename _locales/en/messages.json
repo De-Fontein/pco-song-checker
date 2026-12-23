@@ -49,6 +49,14 @@
       }
     }
   },
+  "checkToFix": {
+    "message": "$COUNTS$",
+    "placeholders": {
+      "counts": {
+        "content": "$1"
+      }
+    }
+  },
   "checkAllGood": {
     "message": "All good"
   },
@@ -191,7 +199,7 @@
     "message": "BPM or time signature missing"
   },
   "ruleMedia": {
-    "message": "Add a YouTube link or an mp3. Spotify doesn't count, because Music Stand can't play it."
+    "message": "Add a YouTube link or an mp3."
   },
   "ruleMediaTitle": {
     "message": "No YouTube link or mp3"
@@ -329,7 +337,7 @@
     "message": "Label doesn't need a number"
   },
   "ruleHeaderBlankLine": {
-    "message": "Start the lyrics right under the label. An empty line there becomes an empty slide in ProPresenter."
+    "message": "Start the lyrics right under the label. That keeps them compact."
   },
   "ruleHeaderBlankLineTitle": {
     "message": "Empty line under a label"
@@ -365,7 +373,7 @@
     "message": "Too many empty lines"
   },
   "ruleSpecialCharacters": {
-    "message": "Replace curly quotes, tabs and special spaces with normal ones, and remove emoji."
+    "message": "Use \" and ' instead of “ ” and ‘ ’. Replace tabs and special spaces with normal spaces, and remove emoji."
   },
   "ruleSpecialCharactersTitle": {
     "message": "Special characters in the lyrics"
@@ -401,7 +409,7 @@
     "message": "Chords without brackets"
   },
   "ruleChordSections": {
-    "message": "Add the chords to these sections. They may have lyrics too."
+    "message": "Add the chords to these sections."
   },
   "ruleChordSectionsTitle": {
     "message": "No chords in the intro, instrumental or outro"
@@ -431,7 +439,7 @@
     "message": "Controle is \"Done\" too early"
   },
   "ruleControleChecked": {
-    "message": "A song admin still has to check these lyrics and set Controle to \"Done\"."
+    "message": "A song admin still has to check these lyrics."
   },
   "ruleControleCheckedTitle": {
     "message": "Lyrics not checked yet"
