@@ -230,7 +230,7 @@
     "message": "Voeg een bestand met de naam EN-NL.txt toe aan het arrangement, met de Engelse en Nederlandse liedtekst. De Nederlandse vertaling op de slides komt uit dit bestand."
   },
   "ruleBilingualFileTitle": {
-    "message": "Bestand EN-NL.txt ontbreekt"
+    "message": "EN-NL.txt-bestand ontbreekt"
   },
   "ruleBilingualName": {
     "message": "Geef het bestand met de Engelse en Nederlandse liedtekst precies de naam EN-NL.txt."
