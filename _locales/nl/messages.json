@@ -275,19 +275,19 @@
     "message": "ProPresenter-slides"
   },
   "ruleSlidesMissing": {
-    "message": "Maak de ProPresenter-slides voor dit arrangement."
+    "message": "Genereer de ProPresenter-slides voor dit arrangement."
   },
   "ruleSlidesMissingTitle": {
     "message": "Geen ProPresenter-slides"
   },
   "ruleSlidesOutdated": {
-    "message": "Het lied is veranderd nadat de slides zijn gemaakt. Maak ze opnieuw."
+    "message": "Het lied is veranderd nadat de slides zijn gegenereerd. Genereer ze opnieuw."
   },
   "ruleSlidesOutdatedTitle": {
     "message": "ProPresenter-slides zijn verouderd"
   },
   "ruleSlidesHandMade": {
-    "message": "Iemand heeft deze slides zelf toegevoegd, dus ze worden niet gecontroleerd of vervangen. Verwijder het bestand als je de slides automatisch wilt laten maken."
+    "message": "Iemand heeft deze slides zelf toegevoegd, dus ze worden niet gecontroleerd of vervangen. Verwijder het bestand als je de slides wilt laten genereren."
   },
   "ruleSlidesHandMadeTitle": {
     "message": "ProPresenter-slides zelf gemaakt"
@@ -437,25 +437,25 @@
     "message": "Liedtekst nog niet gecontroleerd"
   },
   "slidesButton": {
-    "message": "ProPresenter-slides maken"
+    "message": "ProPresenter-slides genereren"
   },
   "slidesBusy": {
-    "message": "Slides maken…"
+    "message": "Slides genereren…"
   },
   "slidesErrorsHeading": {
     "message": "Liederen met verplichte punten"
   },
   "slidesErrorsQuestion": {
-    "message": "Toch slides maken voor deze liederen?"
+    "message": "Toch slides genereren voor deze liederen?"
   },
   "slidesAll": {
-    "message": "Toch maken"
+    "message": "Toch genereren"
   },
   "slidesSkip": {
     "message": "Overslaan"
   },
   "slidesGenerated": {
-    "message": "Slides gemaakt"
+    "message": "Slides gegenereerd"
   },
   "slidesRefreshHint": {
     "message": "ProPresenter toont ze na de volgende update van het plan. Wil je ze nu zien? Klik op het ververs-icoon in de playlist."
@@ -473,7 +473,7 @@
     "message": "Slides zelf gemaakt, niet aangepast"
   },
   "slidesSongsFailed": {
-    "message": "Slides maken is niet gelukt"
+    "message": "Slides genereren is niet gelukt"
   },
   "slidesAllUpToDate": {
     "message": "Alle ProPresenter-slides zijn up-to-date."
@@ -482,13 +482,13 @@
     "message": "Dit plan heeft geen liederen."
   },
   "slidesNotEditor": {
-    "message": "Alleen mensen met de rechten Editor of Administrator voor liederen kunnen ProPresenter-slides maken."
+    "message": "Alleen mensen met de rechten Editor of Administrator voor liederen kunnen ProPresenter-slides genereren."
   },
   "slidesSignIn": {
-    "message": "Log in om ProPresenter-slides te maken"
+    "message": "Log in om ProPresenter-slides te genereren"
   },
   "slidesFailed": {
-    "message": "ProPresenter-slides maken is niet gelukt: $ERROR$",
+    "message": "ProPresenter-slides genereren is niet gelukt: $ERROR$",
     "placeholders": {
       "error": {
         "content": "$1"
