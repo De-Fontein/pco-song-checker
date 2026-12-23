@@ -227,7 +227,7 @@
     "message": "Volgorde en labels komen niet overeen"
   },
   "ruleBilingualFile": {
-    "message": "Voeg een bestand met de naam EN-NL.txt toe aan het arrangement, met de Engelse en Nederlandse liedtekst. De Nederlandse vertaling op de slides komt uit dit bestand."
+    "message": "Voeg een EN-NL.txt-bestand toe aan het arrangement, met de Engelse en Nederlandse liedtekst. De Nederlandse vertaling op de slides komt uit dit bestand."
   },
   "ruleBilingualFileTitle": {
     "message": "EN-NL.txt-bestand ontbreekt"
@@ -236,7 +236,7 @@
     "message": "Geef het bestand met de Engelse en Nederlandse liedtekst precies de naam EN-NL.txt."
   },
   "ruleBilingualNameTitle": {
-    "message": "Verkeerde naam voor het bestand EN-NL.txt"
+    "message": "EN-NL.txt-bestand heeft een verkeerde naam"
   },
   "ruleBilingualPairs": {
     "message": "Zet na elk Engels blok een lege regel en de Nederlandse vertaling. Beide blokken moeten evenveel regels hebben."
