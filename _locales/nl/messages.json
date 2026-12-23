@@ -197,7 +197,7 @@
     "message": "Geen YouTube-link of mp3"
   },
   "ruleLeadSheet": {
-    "message": "Upload de bladmuziek als PDF bij de toonsoort \"Origineel\". Music Stand toont alleen de bestanden van de toonsoort die voor de dienst is gekozen."
+    "message": "Upload de bladmuziek als PDF bij de toonsoort \"Origineel\". Music Stand toont alleen de bestanden van de gekozen toonsoort."
   },
   "ruleLeadSheetTitle": {
     "message": "Geen bladmuziek bij de toonsoort \"Origineel\""
