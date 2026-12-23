@@ -4,7 +4,17 @@ import { taalOf } from "./song.ts";
 const minLanguagePercentage = 70;
 // A song admin sets Controle to "Done" after checking the lyrics; until then worship leaders should know.
 const unchecked = ["To Do", "In Progress"];
-import type { Arrangement, Finding, Song } from "./types.ts";
+import {
+  found,
+  type Arrangement,
+  type Attachment,
+  type Finding,
+  type Song,
+} from "./types.ts";
+
+// The lyric and chord chart PDFs PCS makes itself have another pcoType.
+const isUploadedPdf = (f: Attachment) =>
+  f.pcoType === "AttachmentS3" && f.contentType === "application/pdf";
 
 export function arrangementRules(a: Arrangement, song: Song): Finding[] {
   const name = a.name.trim();
@@ -28,10 +38,8 @@ export function arrangementRules(a: Arrangement, song: Song): Finding[] {
       f.contentType === "audio/mpeg" ||
       /\.mp3$/i.test(f.filename),
   );
-  // Only uploaded PDFs count; the lyric and chord chart PDFs PCS makes itself have another pcoType.
-  const leadSheet = origineel?.attachments.some(
-    (f) => f.pcoType === "AttachmentS3" && f.contentType === "application/pdf",
-  );
+  const leadSheet = origineel?.attachments.some(isUploadedPdf);
+  const misplaced = a.attachments.filter(isUploadedPdf);
   findings.push(
     { rule: "ruleKeys", status: a.keys.length > 0 ? "pass" : "error" },
     { rule: "ruleOrigineelKey", status: origineel ? "pass" : "warning" },
@@ -39,8 +47,14 @@ export function arrangementRules(a: Arrangement, song: Song): Finding[] {
       rule: "ruleBpmMeter",
       status: a.bpm && a.bpm > 0 && a.meter?.trim() ? "pass" : "error",
     },
-    { rule: "ruleMedia", status: playable ? "pass" : "error" },
+    { rule: "ruleMedia", status: playable ? "pass" : "warning" },
     { rule: "ruleLeadSheet", status: leadSheet ? "pass" : "error" },
+    found(
+      "ruleLeadSheetOnArrangement",
+      "error",
+      misplaced.map((f) => f.filename),
+      [],
+    ),
     { rule: "ruleSequence", status: a.sequence.length > 0 ? "pass" : "error" },
     {
       rule: "ruleControleChecked",

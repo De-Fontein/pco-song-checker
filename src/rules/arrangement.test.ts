@@ -111,7 +111,7 @@ test("YouTube link or mp3, not Spotify", () => {
     contentType: "audio/mpeg",
   };
   assert.equal(status({}, "ruleMedia"), "pass");
-  assert.equal(status({ attachments: [spotify] }, "ruleMedia"), "error");
+  assert.equal(status({ attachments: [spotify] }, "ruleMedia"), "warning");
   assert.equal(status({ attachments: [spotify, mp3] }, "ruleMedia"), "pass");
 });
 
@@ -152,6 +152,25 @@ test("lead sheet on the Origineel key", () => {
       "ruleLeadSheet",
     ),
     "error",
+  );
+});
+
+test("no uploaded PDF on the arrangement itself", () => {
+  const rule = "ruleLeadSheetOnArrangement";
+  const madeByPcs: Attachment = {
+    filename: "lyrics.pdf",
+    pcoType: "AttachmentChart::Lyric",
+    contentType: "application/pdf",
+  };
+  assert.equal(status({ attachments: [] }, rule), "pass");
+  assert.equal(status({ attachments: [madeByPcs] }, rule), "pass");
+  assert.deepEqual(
+    arrangementRules(
+      { ...base, keys: [origineel()], attachments: [madeByPcs, pdf] },
+      amazingGrace,
+    ).find((f) => f.rule === rule),
+    { rule, status: "error", details: ["lead.pdf"], marks: [] },
+    "also when the Origineel key has a lead sheet",
   );
 });
 

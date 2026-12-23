@@ -202,6 +202,12 @@
   "ruleLeadSheetTitle": {
     "message": "Lead sheet not on the \"Origineel\" key"
   },
+  "ruleLeadSheetOnArrangement": {
+    "message": "Lead sheets and other uploaded PDFs are on a key, not on the arrangement. Add the file to its key and remove it from the arrangement."
+  },
+  "ruleLeadSheetOnArrangementTitle": {
+    "message": "Lead sheet on the arrangement instead of a key"
+  },
   "ruleSequence": {
     "message": "The arrangement has a sequence."
   },

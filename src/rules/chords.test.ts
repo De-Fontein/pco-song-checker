@@ -29,8 +29,8 @@ test("songs without chords only get the repeat marker and direction rules", () =
   assert.deepEqual(
     check("VERSE\nA mighty fortress (x2)\n(To Chorus)").map(strip),
     [
-      { rule: "ruleRepeatMarkers", status: "warning", details: ["(x2)"] },
-      { rule: "ruleDirections", status: "warning", details: ["(To Chorus)"] },
+      { rule: "ruleRepeatMarkers", status: "error", details: ["(x2)"] },
+      { rule: "ruleDirections", status: "error", details: ["(To Chorus)"] },
     ],
   );
 });
@@ -98,7 +98,7 @@ test("repeat markers, directions and canon dashes", () => {
   ]) {
     assert.deepEqual(
       find(check(`VERSE\n[C]Heer ${marker} goed`), "ruleRepeatMarkers"),
-      { rule: "ruleRepeatMarkers", status: "warning", details: [marker] },
+      { rule: "ruleRepeatMarkers", status: "error", details: [marker] },
     );
   }
   for (const line of ["[C]Heer U bent goed", "[C]Max 2 of 3 xylofoons"]) {
@@ -111,13 +111,44 @@ test("repeat markers, directions and canon dashes", () => {
     ),
     {
       rule: "ruleDirections",
-      status: "warning",
+      status: "error",
       details: ["(To Chorus)", "(to verse 2)"],
     },
   );
   assert.equal(status("VERSE\n[C]Heer (zacht)", "ruleDirections"), "pass");
   assert.equal(status("VERSE\n(1) - [C]Heer", "ruleCanonDash"), "warning");
   assert.equal(status("VERSE\n(1) . [C]Heer", "ruleCanonDash"), "pass");
+});
+
+test("directions to any section, in English and Dutch", () => {
+  for (const direction of [
+    "(Naar Outro)",
+    "(naar refrein 2)",
+    "(Terug naar Couplet 1)",
+    "(Herhaal Refrein)",
+    "(Herhaling)",
+    "(To Pre-Chorus)",
+    "(To Prechorus)",
+    "(Back to Interlude)",
+    "(Go to Ending)",
+    "(Repeat)",
+    "(Repeat 2)",
+    "( Repeat Chorus )",
+  ]) {
+    assert.deepEqual(
+      find(check(`VERSE\nHeer U bent goed. ${direction}`), "ruleDirections"),
+      { rule: "ruleDirections", status: "error", details: [direction] },
+    );
+  }
+  for (const sung of [
+    "(naar huis)",
+    "(to You)",
+    "(naar Jezus 2)",
+    "Naar Outro",
+    "(ik ga naar Outro)",
+  ]) {
+    assert.equal(status(`VERSE\nHeer ${sung}`, "ruleDirections"), "pass", sung);
+  }
 });
 
 test("bar marks and time signatures belong to a chord line", () => {
