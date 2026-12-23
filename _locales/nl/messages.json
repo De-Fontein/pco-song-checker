@@ -49,6 +49,14 @@
       }
     }
   },
+  "checkToFix": {
+    "message": "Te herstellen: $COUNTS$",
+    "placeholders": {
+      "counts": {
+        "content": "$1"
+      }
+    }
+  },
   "checkAllGood": {
     "message": "Alles in orde"
   },
