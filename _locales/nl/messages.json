@@ -317,7 +317,7 @@
     "message": "Verkeerde labels in de liedtekst"
   },
   "ruleHeaderRepeated": {
-    "message": "Nummer labels die vaker voorkomen: VERSE 1, VERSE 2, …"
+    "message": "Geef labels die vaker voorkomen een nummer: VERSE 1, VERSE 2, …"
   },
   "ruleHeaderRepeatedTitle": {
     "message": "Hetzelfde label komt vaker voor"
