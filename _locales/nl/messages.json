@@ -64,7 +64,7 @@
     "message": "Lied"
   },
   "checkInLyrics": {
-    "message": "In de songtekst"
+    "message": "In de liedtekst"
   },
   "checkAgain": {
     "message": "Opnieuw controleren"
@@ -143,7 +143,7 @@
     "message": "Copyright gesplitst in Words en Music"
   },
   "ruleOpwekkingSource": {
-    "message": "Neem de bladmuziek, de songtekst, de volgorde, het tempo en de maatsoort over van Opwekking, niet van CCLI."
+    "message": "Neem de bladmuziek, de liedtekst, de volgorde, het tempo en de maatsoort over van Opwekking, niet van CCLI."
   },
   "ruleOpwekkingSourceTitle": {
     "message": "Opwekkingslied: gebruik de bestanden van Opwekking"
@@ -164,7 +164,7 @@
     "message": "Corrigeer de Taal van dit lied, of zet het arrangement bij het lied in de juiste taal."
   },
   "ruleArrangementLanguageTitle": {
-    "message": "Songtekst is niet in de Taal van het lied"
+    "message": "Liedtekst is niet in de Taal van het lied"
   },
   "ruleKeys": {
     "message": "Voeg minstens één toonsoort toe aan het arrangement."
@@ -215,25 +215,25 @@
     "message": "Geen volgorde"
   },
   "ruleSheetMusicSections": {
-    "message": "Voeg deze gedeeltes toe aan de songtekst en aan de volgorde als ze in de bladmuziek staan."
+    "message": "Voeg deze gedeeltes toe aan de liedtekst en aan de volgorde als ze in de bladmuziek staan."
   },
   "ruleSheetMusicSectionsTitle": {
     "message": "Controleer op een intro, instrumental of outro"
   },
   "ruleSequenceHeaders": {
-    "message": "Gebruik dezelfde labels in de songtekst en in de volgorde. Deze labels staan maar in een van de twee."
+    "message": "Gebruik dezelfde labels in de liedtekst en in de volgorde. Deze labels staan maar in een van de twee."
   },
   "ruleSequenceHeadersTitle": {
     "message": "Volgorde en labels komen niet overeen"
   },
   "ruleBilingualFile": {
-    "message": "Voeg een bestand met de naam EN-NL.txt toe aan het arrangement, met de Engelse en Nederlandse songtekst. De Nederlandse vertaling op de slides komt uit dit bestand."
+    "message": "Voeg een bestand met de naam EN-NL.txt toe aan het arrangement, met de Engelse en Nederlandse liedtekst. De Nederlandse vertaling op de slides komt uit dit bestand."
   },
   "ruleBilingualFileTitle": {
     "message": "Geen bestand EN-NL.txt"
   },
   "ruleBilingualName": {
-    "message": "Geef het bestand met de Engelse en Nederlandse songtekst precies de naam EN-NL.txt."
+    "message": "Geef het bestand met de Engelse en Nederlandse liedtekst precies de naam EN-NL.txt."
   },
   "ruleBilingualNameTitle": {
     "message": "Verkeerde naam voor het bestand EN-NL.txt"
@@ -245,16 +245,16 @@
     "message": "Engels en Nederlands lopen niet gelijk in EN-NL.txt"
   },
   "ruleBilingualEnglish": {
-    "message": "Maak de Engelse regels in EN-NL.txt gelijk aan de songtekst van dit arrangement, met dezelfde regeleindes."
+    "message": "Maak de Engelse regels in EN-NL.txt gelijk aan de liedtekst van dit arrangement, met dezelfde regeleindes."
   },
   "ruleBilingualEnglishTitle": {
-    "message": "Engels in EN-NL.txt is anders dan de songtekst"
+    "message": "Engels in EN-NL.txt is anders dan de liedtekst"
   },
   "ruleBilingualHeaders": {
-    "message": "Gebruik in EN-NL.txt dezelfde labels als in de songtekst, in dezelfde volgorde."
+    "message": "Gebruik in EN-NL.txt dezelfde labels als in de liedtekst, in dezelfde volgorde."
   },
   "ruleBilingualHeadersTitle": {
-    "message": "Labels in EN-NL.txt zijn anders dan in de songtekst"
+    "message": "Labels in EN-NL.txt zijn anders dan in de liedtekst"
   },
   "ruleBilingualBlankLines": {
     "message": "Verwijder de spaties en tabs uit de lege regels. Anders maakt ProPresenter van twee slides één slide."
@@ -299,22 +299,22 @@
     "message": "ProPresenter-slides niet gecontroleerd"
   },
   "ruleLyricsNotEmpty": {
-    "message": "Voeg de songtekst toe aan het arrangement."
+    "message": "Voeg de liedtekst toe aan het arrangement."
   },
   "ruleLyricsNotEmptyTitle": {
-    "message": "Geen songtekst"
+    "message": "Geen liedtekst"
   },
   "ruleHeadersPresent": {
     "message": "Zet boven elk gedeelte een label, zoals VERSE 1 of CHORUS."
   },
   "ruleHeadersPresentTitle": {
-    "message": "Geen labels in de songtekst"
+    "message": "Geen labels in de liedtekst"
   },
   "ruleHeaderLabels": {
     "message": "Gebruik de labels uit de volgorde-editor van Planning Center, in het Engels en in hoofdletters: VERSE, CHORUS, BRIDGE, …"
   },
   "ruleHeaderLabelsTitle": {
-    "message": "Verkeerde labels in de songtekst"
+    "message": "Verkeerde labels in de liedtekst"
   },
   "ruleHeaderRepeated": {
     "message": "Nummer labels die vaker voorkomen: VERSE 1, VERSE 2, …"
@@ -329,7 +329,7 @@
     "message": "Label heeft geen nummer nodig"
   },
   "ruleHeaderBlankLine": {
-    "message": "Begin de songtekst direct onder het label. Een lege regel wordt daar een lege slide in ProPresenter."
+    "message": "Begin de liedtekst direct onder het label. Een lege regel wordt daar een lege slide in ProPresenter."
   },
   "ruleHeaderBlankLineTitle": {
     "message": "Lege regel onder een label"
@@ -338,7 +338,7 @@
     "message": "Controleer of deze gedeeltes hetzelfde label moeten hebben."
   },
   "ruleDuplicateSectionsTitle": {
-    "message": "Dezelfde songtekst onder verschillende labels"
+    "message": "Dezelfde liedtekst onder verschillende labels"
   },
   "ruleBlockLines": {
     "message": "Splits het blok met een lege regel, op een plek die past bij het zingen. Een blok is één slide: maximaal 4 regels bij Nederlandse liederen, en 2 bij andere talen omdat de vertaling eronder komt."
@@ -368,7 +368,7 @@
     "message": "Vervang gekrulde aanhalingstekens, tabs en speciale spaties door gewone, en verwijder emoji's."
   },
   "ruleSpecialCharactersTitle": {
-    "message": "Speciale tekens in de songtekst"
+    "message": "Speciale tekens in de liedtekst"
   },
   "ruleDivineNames": {
     "message": "Schrijf God, Heer, Jezus, Christus en Heilige Geest precies zo, niet helemaal in hoofdletters."
@@ -401,7 +401,7 @@
     "message": "Akkoorden zonder haken"
   },
   "ruleChordSections": {
-    "message": "Voeg de akkoorden toe aan deze gedeeltes. Er mag ook songtekst in staan."
+    "message": "Voeg de akkoorden toe aan deze gedeeltes. Er mag ook liedtekst in staan."
   },
   "ruleChordSectionsTitle": {
     "message": "Geen akkoorden in de intro, instrumental of outro"
@@ -410,13 +410,13 @@
     "message": "Verwijder herhalingen zoals (x2). Herhaal het gedeelte in de volgorde."
   },
   "ruleRepeatMarkersTitle": {
-    "message": "Herhalingen in de songtekst"
+    "message": "Herhalingen in de liedtekst"
   },
   "ruleDirections": {
     "message": "Verwijder aanwijzingen zoals (Naar Outro). Gebruik daarvoor de volgorde."
   },
   "ruleDirectionsTitle": {
-    "message": "Aanwijzingen in de songtekst"
+    "message": "Aanwijzingen in de liedtekst"
   },
   "ruleCanonDash": {
     "message": "Schrijf \"(1) .\" in plaats van \"(1) -\"."
@@ -431,10 +431,10 @@
     "message": "Controle staat te vroeg op \"Done\""
   },
   "ruleControleChecked": {
-    "message": "Een liedbeheerder moet deze songtekst nog controleren en Controle op \"Done\" zetten."
+    "message": "Een liedbeheerder moet deze liedtekst nog controleren en Controle op \"Done\" zetten."
   },
   "ruleControleCheckedTitle": {
-    "message": "Songtekst nog niet gecontroleerd"
+    "message": "Liedtekst nog niet gecontroleerd"
   },
   "slidesButton": {
     "message": "ProPresenter-slides maken"
@@ -464,7 +464,7 @@
     "message": "Al up-to-date"
   },
   "slidesNoSlides": {
-    "message": "Geen labels, of songtekst boven het eerste label"
+    "message": "Geen labels, of liedtekst boven het eerste label"
   },
   "slidesNoArrangement": {
     "message": "Geen arrangement gekozen in het plan"
