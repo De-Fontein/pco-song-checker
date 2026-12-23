@@ -67,22 +67,26 @@ test("chords before the first header don't stop the check", () => {
   );
 });
 
-test("an intro, instrumental or outro has a chord line and no lyrics", () => {
+test("an intro, instrumental or outro has chords, and may have lyrics too", () => {
   assert.equal(
     status("INTRO\n[C] [G]\n\nVERSE\n[C]Heer U bent goed", "ruleChordSections"),
     "pass",
   );
   assert.deepEqual(
-    find(
-      check("INTRO\n\nVERSE\n[C]Heer\n\nOUTRO\n[C] [G]\nAmen"),
-      "ruleChordSections",
-    ),
+    find(check("INTRO\n\nVERSE\n[C]Heer\n\nOUTRO\nAmen"), "ruleChordSections"),
     {
       rule: "ruleChordSections",
       status: "warning",
       details: ["INTRO", "OUTRO"],
     },
   );
+  for (const outro of ["[C] [G]\nAmen", "[C]Amen", "C G\nAmen"]) {
+    assert.equal(
+      status(`VERSE\n[C]Heer\n\nOUTRO\n${outro}`, "ruleChordSections"),
+      "pass",
+      outro,
+    );
+  }
 });
 
 test("repeat markers, directions and canon dashes", () => {
