@@ -221,7 +221,7 @@
     "message": "Controleer op een intro, instrumental of outro"
   },
   "ruleSequenceHeaders": {
-    "message": "Gebruik dezelfde labels in de liedtekst en in de volgorde. Deze labels staan maar in een van de twee."
+    "message": "Gebruik dezelfde labels in de liedtekst en in de volgorde. Deze labels ontbreken in de liedtekst of in de volgorde."
   },
   "ruleSequenceHeadersTitle": {
     "message": "Volgorde en labels komen niet overeen"
