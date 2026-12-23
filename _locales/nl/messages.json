@@ -161,7 +161,7 @@
     "message": "Geen arrangement met de naam van de Bundel"
   },
   "ruleArrangementLanguage": {
-    "message": "Zet dit arrangement bij het lied in de taal van de songtekst, of corrigeer de Taal van dit lied."
+    "message": "Klopt de Taal van dit lied? Zet dit arrangement dan bij het lied in de andere taal. Klopt de Taal niet? Corrigeer die dan."
   },
   "ruleArrangementLanguageTitle": {
     "message": "Songtekst is niet in de Taal van het lied"
