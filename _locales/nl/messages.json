@@ -118,7 +118,116 @@
     "message": "Aanbevolen"
   },
   "statusInfo": {
-    "message": "Controleer"
+    "message": "Informatief"
+  },
+  "severityNone": {
+    "message": "Geen"
+  },
+  "settings": {
+    "message": "Instellingen"
+  },
+  "settingsNotOpened": {
+    "message": "Instellingen niet geopend"
+  },
+  "settingsNotLoaded": {
+    "message": "Je instellingen konden niet worden geladen. Daarom staat elke regel op standaard."
+  },
+  "settingsTitle": {
+    "message": "Instellingen van PCO Song Checker"
+  },
+  "settingsIntro": {
+    "message": "Kies hoe belangrijk elke regel is. Slides wachten op wat verplicht is. Met Geen wordt de regel niet gecontroleerd. Je keuzes gelden alleen voor jou."
+  },
+  "settingsSong": {
+    "message": "Lied"
+  },
+  "settingsArrangement": {
+    "message": "Arrangement"
+  },
+  "settingsSequence": {
+    "message": "Volgorde"
+  },
+  "settingsLyrics": {
+    "message": "Liedtekst"
+  },
+  "settingsCapitals": {
+    "message": "Hoofdletters"
+  },
+  "settingsChords": {
+    "message": "Akkoorden"
+  },
+  "settingsBilingual": {
+    "message": "Tweetalige liederen"
+  },
+  "settingsProPresenter": {
+    "message": "ProPresenter"
+  },
+  "settingsNoneChanged": {
+    "message": "Alle regels op standaard"
+  },
+  "settingsOneChanged": {
+    "message": "1 regel aangepast"
+  },
+  "settingsManyChanged": {
+    "message": "$COUNT$ regels aangepast",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsDefaultOption": {
+    "message": "$SEVERITY$ (standaard)",
+    "placeholders": {
+      "severity": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsDefault": {
+    "message": "Standaard: $SEVERITY$",
+    "placeholders": {
+      "severity": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsReset": {
+    "message": "Terugzetten"
+  },
+  "settingsResetRule": {
+    "message": "Terugzetten: $RULE$",
+    "placeholders": {
+      "rule": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsResetAll": {
+    "message": "Alles terug naar standaard"
+  },
+  "settingsResetAllTitle": {
+    "message": "Alle regels terug naar standaard?"
+  },
+  "settingsResetAllText": {
+    "message": "Alle keuzes die je hier hebt gemaakt gaan verloren."
+  },
+  "settingsResetAllYes": {
+    "message": "Alles terugzetten"
+  },
+  "settingsResetAllNo": {
+    "message": "Keuzes houden"
+  },
+  "settingsSaved": {
+    "message": "Opgeslagen"
+  },
+  "settingsNotSaved": {
+    "message": "Niet opgeslagen: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
   },
   "ruleCcliNumber": {
     "message": "Vul het CCLI-nummer van het lied in."
@@ -365,6 +474,12 @@
   },
   "ruleLineLengthTitle": {
     "message": "Regels te lang"
+  },
+  "ruleLineLengthFull": {
+    "message": "Maak deze regels korter of splits het blok. Het blok is al vol, dus als een regel niet past, valt de laatste regel van de slide."
+  },
+  "ruleLineLengthFullTitle": {
+    "message": "Regels te lang in een vol blok"
   },
   "ruleTrailingSpaces": {
     "message": "Verwijder de spaties aan het einde van deze regels."

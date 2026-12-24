@@ -27,7 +27,7 @@ for (const browser of ["chrome", "firefox"]) {
   const out = `dist/${browser}`;
   await rm(out, { recursive: true, force: true });
   // One build per script: IIFE output can't share code between entries.
-  for (const name of ["content", "background"]) {
+  for (const name of ["content", "background", "settings"]) {
     await build({
       input: `src/${name}.ts`,
       moduleTypes: { ".css": "text", ".svg": "text" },
@@ -41,6 +41,7 @@ for (const browser of ["chrome", "firefox"]) {
     JSON.stringify({ ...manifest, ...perBrowser[browser], version }, null, 2),
   );
   await cp("_locales", `${out}/_locales`, { recursive: true });
+  await cp("src/settings.html", `${out}/settings.html`);
   await cp("icons", `${out}/icons`, {
     recursive: true,
     filter: (f) => !f.endsWith(".svg"),

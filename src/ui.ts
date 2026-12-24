@@ -24,6 +24,16 @@ export function themedRoot(host: HTMLElement, css: string): ShadowRoot {
   return root;
 }
 
+export function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Partial<HTMLElementTagNameMap[K]> = {},
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...children);
+  return e;
+}
+
 // icon: the section's status, shown before its text; error: a red count badge.
 export type TitleLook = { icon?: Status; error?: boolean };
 

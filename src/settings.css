@@ -1,0 +1,239 @@
+:host {
+  display: block;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 32px var(--pcsc-space-xl) 64px;
+  background: var(--pcsc-surface);
+  font: 14px/20px var(--pcsc-font-sans);
+  color: var(--pcsc-ink);
+}
+
+.page {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 680px);
+  gap: var(--pcsc-space-xl) 40px;
+  justify-content: center;
+}
+
+header {
+  grid-column: 1 / -1;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--pcsc-space-md);
+}
+
+h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  color: var(--pcsc-ink-strong);
+}
+
+header p {
+  margin: var(--pcsc-space-md) 0 0;
+}
+
+.side {
+  position: sticky;
+  top: var(--pcsc-space-xl);
+  align-self: start;
+}
+
+nav {
+  display: grid;
+  gap: var(--pcsc-space-2xs);
+}
+
+nav button {
+  display: flex;
+  align-items: center;
+  gap: var(--pcsc-space-sm);
+  min-height: 36px;
+  padding: 6px var(--pcsc-space-md);
+  border: 0;
+  border-radius: var(--pcsc-radius-md);
+  background: none;
+  font: inherit;
+  color: var(--pcsc-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+nav button:hover {
+  background: var(--pcsc-surface-hover);
+}
+
+nav button[aria-current] {
+  background: var(--pcsc-accent-tint);
+  color: var(--pcsc-accent-on-tint);
+  font-weight: 600;
+}
+
+nav button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--pcsc-focus);
+  outline-offset: 2px;
+}
+
+nav .pcsc-count {
+  margin-left: auto;
+}
+
+.total {
+  margin-top: var(--pcsc-space-lg);
+  padding: var(--pcsc-space-lg) var(--pcsc-space-md) 0;
+  border-top: 1px solid var(--pcsc-border);
+  font-size: 13px;
+  color: var(--pcsc-ink-muted);
+}
+
+/* Its padding goes outside, so the text lines up with the count above it. */
+.total .pcsc-btn {
+  margin: 6px 0 0 calc(-1 * var(--pcsc-space-xs) - 1px);
+  font-size: 13px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pcsc-space-md);
+  margin-bottom: 10px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--pcsc-ink-strong);
+}
+
+.saved {
+  color: var(--pcsc-text-passed);
+}
+
+.error {
+  color: var(--pcsc-text-error);
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: var(--pcsc-size-icon) minmax(0, 1fr) 208px;
+  gap: 0 var(--pcsc-space-md);
+  padding: var(--pcsc-space-md) 0;
+  border-top: 1px solid var(--pcsc-border);
+}
+
+.rule > svg,
+.unchecked {
+  margin-top: 2px;
+}
+
+/* No status icon, since the rule has no status: an empty, dashed place for one. */
+.unchecked {
+  box-sizing: border-box;
+  width: var(--pcsc-size-icon);
+  height: var(--pcsc-size-icon);
+  border: 1.5px dashed var(--pcsc-border-strong);
+  border-radius: 50%;
+}
+
+label {
+  font-weight: 500;
+  color: var(--pcsc-ink-strong);
+}
+
+.unchecked + div label {
+  color: var(--pcsc-ink-muted);
+}
+
+.rule p {
+  margin: var(--pcsc-space-2xs) 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--pcsc-ink-muted);
+}
+
+select {
+  width: 100%;
+  height: var(--pcsc-size-button);
+  padding: 0 var(--pcsc-space-sm);
+  border: 1px solid var(--pcsc-border-strong);
+  border-radius: var(--pcsc-radius-md);
+  background: var(--pcsc-surface);
+  font: inherit;
+  color: var(--pcsc-ink);
+}
+
+.changed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--pcsc-space-xs);
+  font-size: 12px;
+  color: var(--pcsc-ink-muted);
+}
+
+.changed .pcsc-btn {
+  font-size: 12px;
+}
+
+dialog {
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 32px));
+  padding: var(--pcsc-space-xl);
+  border: 1px solid var(--pcsc-border);
+  border-radius: var(--pcsc-radius-lg);
+  background: var(--pcsc-surface);
+  box-shadow: var(--pcsc-shadow-popover);
+  color: var(--pcsc-ink);
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+dialog p {
+  margin: var(--pcsc-space-sm) 0 20px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--pcsc-space-sm);
+}
+
+@media (max-width: 700px) {
+  :host {
+    padding-inline: var(--pcsc-space-lg);
+  }
+
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    position: static;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .rule {
+    grid-template-columns: var(--pcsc-size-icon) minmax(0, 1fr);
+  }
+
+  .pick {
+    grid-column: 2;
+    margin-top: var(--pcsc-space-sm);
+  }
+}

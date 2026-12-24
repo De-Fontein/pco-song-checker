@@ -1,6 +1,13 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import type { PlanReply, PlanRequest, Reply, Request } from "./background.ts";
+import type {
+  PlanReply,
+  PlanRequest,
+  Reply,
+  Request,
+  SettingsReply,
+  SettingsRequest,
+} from "./background.ts";
 import type { Doc } from "./pco.ts";
 import { fakeApi, tag } from "./fake-pco.ts";
 import { challengeFor } from "./pkce.ts";
@@ -31,6 +38,10 @@ const UPLOAD = "https://upload.planningcenteronline.com/v2/files";
 let uploads: Record<string, Uint8Array> = {};
 // PCO refuses to attach the uploaded file.
 let attachFails = false;
+// What the settings page saved, whether reading it fails, and how often the page was opened.
+let severities: Record<string, string> = {};
+let settingsBroken = false;
+let settingsOpened = 0;
 // A PATCH changes what the next GET returns, as in PCO.
 function savePatch(path: string, attributes: Record<string, unknown>) {
   const [, songs, songId, arrangements, arrangementId] = path.split("/");
@@ -99,6 +110,9 @@ Object.assign(globalThis, {
       detectLanguage: async () => ({ isReliable: false, languages: [] }),
     },
     runtime: {
+      openOptionsPage: async () => {
+        settingsOpened++;
+      },
       onMessage: {
         addListener: (listener: typeof onMessage) => {
           onMessage = listener;
@@ -106,6 +120,14 @@ Object.assign(globalThis, {
       },
     },
     storage: {
+      sync: {
+        get: async () => {
+          if (settingsBroken) {
+            throw new Error("storage.sync is off");
+          }
+          return { severities };
+        },
+      },
       local: {
         // Reads the value at call time and answers after readDelay, like a slow storage read.
         get: async (key: string) => {
@@ -217,8 +239,11 @@ Object.assign(globalThis, {
 const { accessToken } = await import("./background.ts");
 
 function send(req: PlanRequest): Promise<PlanReply>;
-function send(req: Exclude<Request, PlanRequest>): Promise<Reply>;
-function send(req: Request): Promise<Reply | PlanReply> {
+function send(req: SettingsRequest): Promise<SettingsReply>;
+function send(
+  req: Exclude<Request, PlanRequest | SettingsRequest>,
+): Promise<Reply>;
+function send(req: Request): Promise<Reply | PlanReply | SettingsReply> {
   return new Promise((respond) => {
     const answersLater = onMessage(req, {}, respond);
     assert.equal(answersLater, true, "or the browser drops the reply");
@@ -226,6 +251,9 @@ function send(req: Request): Promise<Reply | PlanReply> {
 }
 
 beforeEach(() => {
+  severities = {};
+  settingsBroken = false;
+  settingsOpened = 0;
   store = {
     tokens: {
       access: "old",
@@ -579,6 +607,21 @@ test("an Editor's song comes with its fixable findings", async () => {
   );
 });
 
+test("a rule set to none has no fix", async () => {
+  permission("Editor");
+  severities = { ruleCopyrightClean: "none" };
+  const reply = await send({ type: "loadSong", songId: amazingGrace.id });
+  assert.ok(reply.kind === "loaded");
+  assert.ok(!reply.fixable.some((f) => f.rule === "ruleCopyrightClean"));
+  await send({
+    type: "fix",
+    songId: amazingGrace.id,
+    arrangementId: null,
+    rule: "ruleCopyrightClean",
+  });
+  assert.deepEqual(writes, []);
+});
+
 test("a Viewer's song comes with nothing fixable", async () => {
   permission("Viewer");
   songDoc().attributes.copyright = "© 2010 Thankyou Music";
@@ -895,6 +938,33 @@ test("generating all makes the slides of songs with errors too", async () => {
     ["Amazing Grace.pro", "Second Song.pro"],
     "a song planned twice is generated once",
   );
+});
+
+test("slides wait for what is an error under the user's own severities", async () => {
+  permission("Editor");
+  plan(amazingGrace);
+  severities = { ruleBlockLines: "warning", ruleLeadSheet: "none" };
+  const reply = await planSlides();
+  assert.deepEqual(titlesIn(reply).generated, ["Amazing Grace"]);
+  plan(second);
+  severities = { ruleControleChecked: "error", ruleSlidesMissing: "error" };
+  assert.deepEqual(titlesIn(await planSlides()).skipped, ["Second Song"]);
+});
+
+test("settings that can't be read count as the defaults", async () => {
+  permission("Editor");
+  plan(amazingGrace);
+  severities = { ruleBlockLines: "warning", ruleLeadSheet: "none" };
+  settingsBroken = true;
+  assert.deepEqual(titlesIn(await planSlides()).skipped, ["Amazing Grace"]);
+});
+
+test("the panel's Settings button opens the settings page, also when signed out", async () => {
+  store = {};
+  assert.deepEqual(await send({ type: "openSettings" }), {
+    kind: "settingsOpened",
+  });
+  assert.equal(settingsOpened, 1);
 });
 
 test("slides that are up to date are not written again", async () => {

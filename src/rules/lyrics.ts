@@ -67,11 +67,12 @@ export function lyricsRules(
     blocksOf(lyricsOf(s.lines)).map((block) => ({ header: s.header, block })),
   );
   const tooMany = blocks.filter((b) => b.block.length > max);
-  const longLines = blocks.flatMap((b) =>
-    b.block
-      .filter((l) => length(l.text) > settings.maxLineLength)
-      .map((line) => ({ line, full: b.block.length >= max })),
-  );
+  const longLinesIn = (some: typeof blocks) =>
+    some
+      .flatMap((b) => b.block)
+      .filter((l) => length(l.text) > settings.maxLineLength);
+  const longLines = longLinesIn(blocks.filter((b) => b.block.length < max));
+  const longInFull = longLinesIn(blocks.filter((b) => b.block.length >= max));
 
   const badLabels = headed.filter(
     (s) => !settings.headers.includes(s.header.label),
@@ -141,12 +142,18 @@ export function lyricsRules(
       ),
       tooMany.flatMap((b) => b.block.map(raw)),
     ),
-    // A long line in a full block wraps in ProPresenter and pushes the last line off the slide.
     found(
       "ruleLineLength",
-      longLines.some((l) => l.full) ? "error" : "warning",
-      longLines.map((l) => l.line.text.trimEnd()),
-      longLines.map((l) => raw(l.line)),
+      "warning",
+      longLines.map((l) => l.text.trimEnd()),
+      longLines.map(raw),
+    ),
+    // A long line in a full block wraps in ProPresenter and pushes the last line off the slide.
+    found(
+      "ruleLineLengthFull",
+      "error",
+      longInFull.map((l) => l.text.trimEnd()),
+      longInFull.map(raw),
     ),
     flag("ruleTrailingSpaces", marksOf(lines, /[ \t\xa0]+$/g)),
     flag(

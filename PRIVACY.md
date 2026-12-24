@@ -14,13 +14,15 @@ Only when you click a fix button, the extension saves that one fix to Planning C
 
 ## What the extension stores
 
-After you sign in with Planning Center, the extension stores your sign-in tokens in your browser's extension storage, so you don't have to sign in on every page. They never leave your browser except to go to Planning Center. Nothing else is stored.
+After you sign in with Planning Center, the extension stores your sign-in tokens in your browser's extension storage, so you don't have to sign in on every page. They never leave your browser except to go to Planning Center.
 
-To delete the tokens, remove the extension.
+When you change a rule on the settings page, the extension stores that choice (the rule and how serious you made it) in your browser's synced extension storage. If you have sync on in your browser, the browser copies it to your own other devices through your browser account. The developer can't see it.
+
+Nothing else is stored. To delete the tokens and your choices, remove the extension.
 
 ## Where data goes
 
-The extension only talks to Planning Center (`api.planningcenteronline.com`, and `upload.planningcenteronline.com` for the ProPresenter slides you generate), to sign you in, to read songs and to save the fixes you click. There is no server of the developer, no analytics and no tracking.
+The extension only talks to Planning Center (`api.planningcenteronline.com`, and `upload.planningcenteronline.com` for the ProPresenter slides you generate), to sign you in, to read songs and to save the fixes you click. Your browser itself may sync your settings, as described above. There is no server of the developer, no analytics and no tracking.
 
 ## Contact
 
