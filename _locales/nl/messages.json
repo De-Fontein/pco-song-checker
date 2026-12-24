@@ -565,6 +565,50 @@
   "ruleControleCheckedTitle": {
     "message": "Liedtekst nog niet gecontroleerd"
   },
+  "planCheck": {
+    "message": "Liedcontrole"
+  },
+  "planChecking": {
+    "message": "Controleren: $DONE$ van $TOTAL$…",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "planNoSongs": {
+    "message": "Geen liederen om te controleren"
+  },
+  "planNotChecked": {
+    "message": "$COUNT$ niet gecontroleerd",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "planOneGood": {
+    "message": "1 lied in orde"
+  },
+  "planManyGood": {
+    "message": "$COUNT$ liederen in orde",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "planFailed": {
+    "message": "De liederen konden niet worden gecontroleerd: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
   "slidesButton": {
     "message": "ProPresenter-slides genereren"
   },

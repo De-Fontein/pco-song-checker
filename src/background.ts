@@ -48,6 +48,8 @@ export type Request =
       oldChart: string;
     }
   | PlanRequest
+  | PlanSongsRequest
+  | PlanSongRequest
   | SettingsRequest;
 // Only the background can open the settings page.
 export type SettingsRequest = { type: "openSettings" };
@@ -59,6 +61,22 @@ export type PlanRequest = {
   planId: string;
   withErrors?: boolean;
 };
+// The overview on the plan page asks for the songs first and then for each song, so it can show how far it is.
+type PlanSongsRequest = { type: "planSongs"; planId: string };
+type PlanSongRequest = {
+  type: "planSong";
+  songId: string;
+  arrangementId: string;
+};
+type PlanSongsReply =
+  | { kind: "planSongs"; songs: PlannedSong[] }
+  | { kind: "signedOut" }
+  | { kind: "failed"; error: string };
+// The song has only the arrangement asked for.
+type PlanSongReply =
+  | { kind: "planSong"; song: Song }
+  | { kind: "signedOut" }
+  | { kind: "failed"; error: string };
 export type Reply =
   // saved: this request wrote a fix.
   | {
@@ -88,6 +106,20 @@ export type PlanReply =
       failed: PlannedSong[];
     }
   | { kind: "failed"; error: string };
+
+// What each request is answered with, so a caller handles only the kinds it can get.
+type Replies = {
+  signIn: Reply;
+  signOut: Reply;
+  loadSong: Reply;
+  fix: Reply;
+  renameSequence: Reply;
+  planSlides: PlanReply;
+  planSongs: PlanSongsReply;
+  planSong: PlanSongReply;
+  openSettings: SettingsReply;
+};
+export type ReplyTo<R extends Request> = Replies[R["type"]];
 
 class SignedOut extends Error {}
 // PCO turned the grant down; other failures may pass, so the tokens stay.
@@ -528,7 +560,7 @@ async function loadPlanned(
   const song = await loadSong(get, detect, read, songId, arrangementId);
   const arrangement = song.arrangements[0];
   if (!arrangement) {
-    throw new Error(`slides refused: arrangement not in song ${songId}`);
+    throw new Error(`planned arrangement not in song ${songId}`);
   }
   return { song, arrangement };
 }
@@ -619,6 +651,24 @@ function planSlides(req: PlanRequest) {
   );
 }
 
+async function songsToCheck(req: PlanSongsRequest): Promise<PlanSongsReply> {
+  if (!isId(req.planId)) {
+    throw new Error(`plan check refused: plan ${req.planId}`);
+  }
+  const songs = await plannedSongs(get, req.planId);
+  console.info(`plan ${req.planId}: checking ${songs.length} songs`);
+  return { kind: "planSongs", songs };
+}
+
+async function songToCheck(req: PlanSongRequest): Promise<PlanSongReply> {
+  const { songId, arrangementId } = req;
+  if (!isId(songId) || !isId(arrangementId)) {
+    throw new Error(`plan check refused: song ${songId}/${arrangementId}`);
+  }
+  const { song } = await loadPlanned(songId, arrangementId);
+  return { kind: "planSong", song };
+}
+
 // One write at a time: two quick clicks would both read the same chart, and the second save would undo the first fix.
 let writing: Promise<unknown> = Promise.resolve();
 function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
@@ -627,9 +677,7 @@ function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function handle(
-  req: Request,
-): Promise<Reply | PlanReply | SettingsReply> {
+async function handle(req: Request): Promise<ReplyTo<Request>> {
   if (req.type === "openSettings") {
     await chrome.runtime.openOptionsPage();
     return { kind: "settingsOpened" };
@@ -649,6 +697,12 @@ async function handle(
     }
     if (req.type === "planSlides") {
       return await planSlides(req);
+    }
+    if (req.type === "planSongs") {
+      return await songsToCheck(req);
+    }
+    if (req.type === "planSong") {
+      return await songToCheck(req);
     }
     // Awaited, so a sign-out during its permission lookup reaches the catch below.
     return await loaded(await loadSong(get, detect, read, req.songId));

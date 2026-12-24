@@ -1035,6 +1035,50 @@
   "mailNoArrangement": {
     "message": "No arrangement chosen"
   },
+  "planCheck": {
+    "message": "Song check"
+  },
+  "planChecking": {
+    "message": "Checking $DONE$ of $TOTAL$…",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "planNoSongs": {
+    "message": "No songs to check"
+  },
+  "planNotChecked": {
+    "message": "$COUNT$ not checked",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "planOneGood": {
+    "message": "1 song all good"
+  },
+  "planManyGood": {
+    "message": "$COUNT$ songs all good",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "planFailed": {
+    "message": "Couldn't check the songs: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
   "slidesButton": {
     "message": "Generate ProPresenter Slides"
   },

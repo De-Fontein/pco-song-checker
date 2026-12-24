@@ -8,16 +8,16 @@
 }
 
 /* Song titles open their arrangement: blue, because blue means "click me" here. */
-.pcsc-list a {
+.pcsc-song-link {
   color: var(--pcsc-accent-text);
   text-decoration: none;
 }
 
-.pcsc-list a:hover {
+.pcsc-song-link:hover {
   text-decoration: underline;
 }
 
-.pcsc-list a:focus-visible {
+.pcsc-song-link:focus-visible {
   outline: 2px solid var(--pcsc-focus);
   outline-offset: 2px;
 }
@@ -50,4 +50,19 @@
   font-size: 12px;
   line-height: 16px;
   color: var(--pcsc-ink);
+}
+
+/* A song's own title, unlike a section's, keeps its capitals. */
+.pcsc-song-title {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pcsc-good {
+  display: flex;
+  align-items: center;
+  gap: var(--pcsc-space-sm);
+  margin: 0 var(--pcsc-space-lg);
 }

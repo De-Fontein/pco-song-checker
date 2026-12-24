@@ -1,54 +1,15 @@
-import css from "./slides-button.css";
 import type { PlanReply, PlanRequest } from "./background.ts";
-import { ask, signInError } from "./ask.ts";
+import { ask } from "./ask.ts";
 import type { PlannedSong } from "./pco.ts";
 import { planIdFromUrl } from "./page.ts";
-import { msg, sectionTitle, themedRoot, type TitleLook } from "./ui.ts";
+import { paragraph, popoverBelow, songsGroup } from "./plan-note.ts";
+import { signInError } from "./sign-in.ts";
+import { el, msg } from "./ui.ts";
 
 type Answer = PlanReply | { kind: "signInFailed"; error: string };
 
 // Read now: after an extension update the old script can't reach chrome.i18n any more.
 const reloadText = msg("reloadPage");
-
-const paragraph = (text: string, className = "pcsc-message") =>
-  Object.assign(document.createElement("p"), { textContent: text, className });
-
-// Opens the song's arrangement in a new tab, so the plan and this note stay.
-function songLink({ songId, arrangementId, title }: PlannedSong) {
-  const arrangement = arrangementId ? `/arrangements/${arrangementId}` : "";
-  return Object.assign(document.createElement("a"), {
-    href: `/songs/${songId}${arrangement}`,
-    target: "_blank",
-    rel: "noopener",
-    textContent: title,
-  });
-}
-
-// Like the checker's menu: a section per group and one song per line, since titles hold commas themselves.
-// after: more of the section below the list, such as the question about songs with errors.
-function songsGroup(
-  name: string,
-  songs: PlannedSong[],
-  look: TitleLook = {},
-  after: Node[] = [],
-): Node[] {
-  if (!songs.length) {
-    return [];
-  }
-  const list = document.createElement("ul");
-  list.className = "pcsc-list";
-  list.append(
-    ...songs.map((song) => {
-      const item = document.createElement("li");
-      item.append(songLink(song));
-      return item;
-    }),
-  );
-  const section = document.createElement("div");
-  section.className = "pcsc-section";
-  section.append(sectionTitle(msg(name), songs.length, look), list, ...after);
-  return [section];
-}
 
 function resultOf(
   reply: Extract<PlanReply, { kind: "slidesGenerated" }>,
@@ -80,15 +41,15 @@ function resultOf(
   return [
     // The severities decide which songs were skipped.
     ...(settingsFailed ? [paragraph(msg("settingsNotLoaded"))] : []),
-    ...songsGroup("slidesGenerated", generated, { icon: "pass" }, [
+    ...songsGroup(msg("slidesGenerated"), generated, { icon: "pass" }, [
       paragraph(msg("slidesRefreshHint"), "pcsc-hint"),
     ]),
-    ...songsGroup("slidesSongsFailed", failed, { icon: "error" }),
-    ...songsGroup("slidesNoSlides", noSlides, { icon: "info" }),
-    ...songsGroup("slidesNoArrangement", noArrangement, { icon: "info" }),
+    ...songsGroup(msg("slidesSongsFailed"), failed, { icon: "error" }),
+    ...songsGroup(msg("slidesNoSlides"), noSlides, { icon: "info" }),
+    ...songsGroup(msg("slidesNoArrangement"), noArrangement, { icon: "info" }),
     // No icon: nothing to look at.
-    ...songsGroup("slidesHandMade", handMade),
-    ...songsGroup("slidesUpToDate", upToDate),
+    ...songsGroup(msg("slidesHandMade"), handMade),
+    ...songsGroup(msg("slidesUpToDate"), upToDate),
     // Last, so its buttons close the note: the one thing left to decide.
     ...questionAbout(skipped, asked),
   ];
@@ -114,7 +75,7 @@ function questionAbout(songs: PlannedSong[], asked: Asked) {
     choice("slidesSkip", "pcsc-btn pcsc-btn-primary", asked.skip),
     choice("slidesAll", "pcsc-btn pcsc-btn-secondary", asked.generate),
   );
-  return songsGroup("slidesErrorsHeading", songs, { error: true }, [
+  return songsGroup(msg("slidesErrorsHeading"), songs, { error: true }, [
     paragraph(msg("slidesErrorsQuestion"), "pcsc-text"),
     choices,
   ]);
@@ -128,35 +89,6 @@ async function answerTo(req: PlanRequest): Promise<Answer> {
   }
   const error = await signInError();
   return error !== null ? { kind: "signInFailed", error } : ask(req);
-}
-
-// One run from a button: it shows it is busy, and the note says what was made and what needs a person.
-async function generateFrom(
-  button: HTMLButtonElement,
-  note: HTMLElement,
-  req: PlanRequest,
-): Promise<void> {
-  if (!chrome.runtime?.id) {
-    note.replaceChildren(paragraph(reloadText));
-    return;
-  }
-  const label = button.textContent;
-  button.disabled = true;
-  button.textContent = msg("slidesBusy");
-  note.replaceChildren();
-  try {
-    const answer = await answerTo(req);
-    note.replaceChildren(
-      ...noteOf(answer, {
-        generate: () =>
-          void generateFrom(button, note, { ...req, withErrors: true }),
-        skip: () => note.replaceChildren(),
-      }),
-    );
-  } finally {
-    button.disabled = false;
-    button.textContent = label;
-  }
 }
 
 function noteOf(answer: Answer, asked: Asked): Node[] {
@@ -175,78 +107,51 @@ function noteOf(answer: Answer, asked: Asked): Node[] {
   }
 }
 
-// The plan page is React inside Turbo: the order header with "Add" renders late and again later, so a
-// MutationObserver puts the button back next to it.
-// The note floats on <html>: inside PCS's card, which scrolls and clips its header, it would be cut off.
-export function watchPlanPage(): void {
-  // After an update Firefox runs the new script next to the old, dead copy, whose elements would stay.
-  for (const old of document.querySelectorAll("[data-pco-song-checker]")) {
-    old.remove();
-  }
-  const button = Object.assign(document.createElement("button"), {
+// onDone: after each run, with whether it made slides.
+export function slidesButton(onDone: (generated: boolean) => void) {
+  const button = el("button", {
     type: "button",
     textContent: msg("slidesButton"),
   });
   button.dataset.pcoSongChecker = "slides";
-  const floating = document.createElement("pco-song-checker-note");
-  floating.dataset.pcoSongChecker = "note";
-  floating.hidden = true;
-  const note = Object.assign(document.createElement("div"), {
-    className: "note pcsc-popover",
-  });
+  const popover = popoverBelow(button, msg("slidesButton"));
+  const { note } = popover;
   // Screen readers announce what was made, the question about songs with errors included.
   note.setAttribute("role", "status");
-  note.setAttribute("aria-label", msg("slidesButton"));
-  themedRoot(floating, css).append(note);
-  document.documentElement.append(floating);
+
+  // One run: the button shows it is busy, and the note says what was made and what needs a person.
+  async function generate(req: PlanRequest): Promise<void> {
+    if (!chrome.runtime?.id) {
+      note.replaceChildren(paragraph(reloadText));
+      return;
+    }
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = msg("slidesBusy");
+    note.replaceChildren();
+    try {
+      const answer = await answerTo(req);
+      note.replaceChildren(
+        ...noteOf(answer, {
+          generate: () => void generate({ ...req, withErrors: true }),
+          skip: () => note.replaceChildren(),
+        }),
+      );
+      onDone(answer.kind === "slidesGenerated" && answer.generated.length > 0);
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
 
   button.addEventListener("click", async () => {
     const planId = planIdFromUrl(location.href);
     if (!planId) {
       return;
     }
-    floating.hidden = true;
-    await generateFrom(button, note, { type: "planSlides", planId });
-    const below = button.getBoundingClientRect();
-    floating.style.top = `${below.bottom + 6}px`;
-    floating.style.right = `${document.documentElement.clientWidth - below.right}px`;
-    floating.hidden = false;
+    popover.hide();
+    await generate({ type: "planSlides", planId });
+    popover.show();
   });
-  document.addEventListener("click", (e) => {
-    const path = e.composedPath();
-    if (!path.includes(button) && !path.includes(floating)) {
-      floating.hidden = true;
-    }
-  });
-
-  const place = () => {
-    const add = planIdFromUrl(location.href)
-      ? document.querySelector('button[data-testid="order-add-plan-element"]')
-      : null;
-    if (!add?.parentElement) {
-      button.remove();
-      floating.hidden = true;
-      return;
-    }
-    if (button.parentElement !== add.parentElement) {
-      // PCS's own button style, read from "Add" each time, since its class names change with PCS releases.
-      button.className = add.className;
-      add.parentElement.prepend(button);
-    }
-  };
-  // Only a plan page is watched; Turbo's navigation to and from one fires turbo:load.
-  const observer = new MutationObserver(place);
-  const watch = () => {
-    place();
-    if (planIdFromUrl(location.href)) {
-      observer.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-      });
-    } else {
-      observer.disconnect();
-    }
-  };
-  watch();
-  document.addEventListener("turbo:load", watch);
+  return { button, hide: popover.hide };
 }

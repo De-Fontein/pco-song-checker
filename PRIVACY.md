@@ -6,7 +6,9 @@ PCO Song Checker checks songs in Planning Center Services. It does not collect, 
 
 When you open a song in Planning Center Services, the extension reads that song from the Planning Center API with your own account: the song, its arrangements (with lyrics and chords), keys, file names, tags and tag groups. It also reads your song permission (for example Editor or Viewer), to know whether to show fix buttons. It uses this only to run the checks and show the result on the page. It doesn't keep the song data after the page closes.
 
-It reads the address of the Planning Center page you're on, to know which song to check. It doesn't read other websites.
+When you open a service plan, it reads the plan's list of items, and then each song in it in the same way, with the arrangement the plan uses. It also opens the EN-NL text file and the ProPresenter file attached to an arrangement, to check them.
+
+It reads the address of the Planning Center page you're on, to know which song or plan to check. It doesn't read other websites.
 
 ## What the extension changes
 

@@ -1,18 +1,6 @@
-import type {
-  PlanReply,
-  PlanRequest,
-  Reply,
-  Request,
-  SettingsReply,
-  SettingsRequest,
-} from "./background.ts";
+import type { ReplyTo, Request } from "./background.ts";
 
-// The plan's requests and the settings request have their own replies, so a caller handles only the kinds it can get.
-export type Ask = {
-  (req: PlanRequest): Promise<PlanReply>;
-  (req: SettingsRequest): Promise<SettingsReply>;
-  (req: Exclude<Request, PlanRequest | SettingsRequest>): Promise<Reply>;
-};
+export type Ask = <R extends Request>(req: R) => Promise<ReplyTo<R>>;
 
 // sendMessage throws right away, not in its promise, once an extension update cut this script off.
 export const ask: Ask = async (req: Request) => {
@@ -22,9 +10,3 @@ export const ask: Ask = async (req: Request) => {
     return { kind: "failed", error: String(e) };
   }
 };
-
-// Opens the sign-in window; the reason when it fails, for example because the user closed it.
-export async function signInError(): Promise<string | null> {
-  const res = await ask({ type: "signIn" });
-  return res.kind === "failed" ? res.error : null;
-}
