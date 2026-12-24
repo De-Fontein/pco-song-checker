@@ -120,45 +120,50 @@ async function loadBilingual(
 const isSlidesFile = (f: Resource<AttachmentAttributes>) =>
   /\.pro$/i.test(f.attributes.filename);
 
-// A file never changes under its attachment id (a new upload gets a new one), so each is downloaded once.
-const fingerprints = new Map<string, string | null>();
+// Files the extension just attached: PCO only lets a file be downloaded a few seconds later, and the song is loaded
+// again right away. Not kept for longer, since PCO gives a new file with the same name the same id.
+const JUST_ATTACHED_MS = 60_000;
+const justAttached = new Map<string, { fingerprint: string; until: number }>();
 
-// For a file the extension just attached: PCO only lets it be downloaded a few seconds later, and the song is
-// loaded again right away.
 export const rememberFingerprint = (
   attachmentId: string,
   fingerprint: string,
-) => fingerprints.set(attachmentId, fingerprint);
+) =>
+  justAttached.set(attachmentId, {
+    fingerprint,
+    until: Date.now() + JUST_ATTACHED_MS,
+  });
 
 // The fingerprint in an attached .pro file; undefined when it couldn't be downloaded.
 async function fingerprintOfFile(
   read: Read,
   id: string,
 ): Promise<string | null | undefined> {
-  if (!fingerprints.has(id)) {
-    const content = await read(id);
-    if (!content) {
-      return undefined;
-    }
-    fingerprints.set(id, fingerprintIn(content.bytes()));
+  const recent = justAttached.get(id);
+  if (recent && Date.now() < recent.until) {
+    return recent.fingerprint;
   }
-  return fingerprints.get(id);
+  const content = await read(id);
+  return content ? fingerprintIn(content.bytes()) : undefined;
 }
 
-// The ids of the .pro files the extension made, from an arrangement's attachments document. A file that can't be
-// downloaded stays, since it may be a person's.
-export async function ourSlidesFileIds(
+export type SlidesFile = { id: string; filename: string; ours: boolean };
+
+// The .pro files in an arrangement's attachments document, and which of them the extension made. A file that can't be
+// downloaded doesn't count as ours, since it may be a person's.
+export const slidesFilesIn = (
   read: Read,
   attachments: Doc,
-): Promise<string[]> {
-  const files = list<AttachmentAttributes>(attachments).filter(isSlidesFile);
-  const ours = await Promise.all(
-    files.map(async (f) =>
-      madeByUs((await fingerprintOfFile(read, f.id)) ?? null) ? [f.id] : [],
-    ),
+): Promise<SlidesFile[]> =>
+  Promise.all(
+    list<AttachmentAttributes>(attachments)
+      .filter(isSlidesFile)
+      .map(async (f) => ({
+        id: f.id,
+        filename: f.attributes.filename,
+        ours: madeByUs((await fingerprintOfFile(read, f.id)) ?? null),
+      })),
   );
-  return ours.flat();
-}
 
 // Only the newest .pro counts: an older one may still be there after a failed clean-up.
 async function loadSlides(

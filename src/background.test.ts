@@ -58,9 +58,16 @@ type Entry = { id: string; type: string; attributes: Record<string, unknown> };
 // Attaching a file adds it to the arrangement's attachments; deleting removes it. As in PCO, a file just attached
 // can't be downloaded yet: PCO needs a few seconds before its open call answers.
 let attached = 0;
+// A file with the name of one that is there overwrites it and keeps its id (seen in PCO on 24 December 2026).
 function attach(path: string, attributes: Record<string, unknown>): string {
+  const list = docs[`${path}?per_page=100`]!.data as Entry[];
+  const sameName = list.find(
+    (a) => a.attributes.filename === attributes.filename,
+  );
+  if (sameName) {
+    return sameName.id;
+  }
   const id = `attached${++attached}`;
-  const list = docs[`${path}?per_page=100`]!.data as unknown[];
   list.push({
     id,
     type: "Attachment",
@@ -639,11 +646,15 @@ test("an EN-NL file that can't be read leaves its text out, and the song still l
 
 // Slides: the checker's panel and the buttons both write them through the same path.
 const attachmentsPath = `${arrangementPath}/attachments?per_page=100`;
-const slidesFile = (id: string, createdAt: string) => ({
+const slidesFile = (
+  id: string,
+  createdAt: string,
+  filename = "Amazing Grace.pro",
+) => ({
   id,
   type: "Attachment",
   attributes: {
-    filename: "Amazing Grace.pro",
+    filename,
     pco_type: "AttachmentS3",
     content_type: null,
     created_at: createdAt,
@@ -663,11 +674,52 @@ const staleSlides = () =>
     amazingGrace.arrangements[0]!,
   )!.bytes;
 
-test("a slides fix uploads, attaches the new file, then deletes its old one and keeps a hand-made one", async () => {
+test("new slides with the name of the old ones overwrite them and are not deleted", async () => {
   permission("Editor");
   (docs[attachmentsPath]!.data as unknown[]).push(
-    slidesFile("mine", "2026-11-01T10:00:00Z"),
-    slidesFile("old", "2026-12-01T10:00:00Z"),
+    slidesFile("same-name", "2026-12-01T10:00:00Z"),
+  );
+  files["same-name"] = staleSlides();
+  const reply = await fix("ruleSlidesOutdated", arrangementId);
+  assert.ok(!writes.some((w) => w.method === "DELETE"));
+  assert.ok(attachedFiles().includes("same-name"));
+  assert.deepEqual(
+    reply.kind === "loaded" && reply.song.arrangements[0]!.slides,
+    { fingerprint: slidesOf(amazingGrace, amazingGrace.arrangements[0]!)!.id },
+  );
+});
+
+test("slides that would overwrite a hand-made file with the same name are refused", async () => {
+  (docs[attachmentsPath]!.data as unknown[]).push(
+    slidesFile("theirs", "2026-11-01T10:00:00Z"),
+    slidesFile("renamed", "2026-12-01T10:00:00Z", "Amazing Grace (old).pro"),
+  );
+  files["theirs"] = new TextEncoder().encode("a presentation made by hand");
+  files["renamed"] = staleSlides();
+  const reply = await fix("ruleSlidesOutdated", arrangementId);
+  assert.equal(reply.kind, "failed");
+  assert.deepEqual(writes, []);
+});
+
+test("a file someone put in the place of ours, under the same id, counts as theirs", async () => {
+  (docs[attachmentsPath]!.data as unknown[]).push(
+    slidesFile("reused", "2026-12-01T10:00:00Z"),
+  );
+  const slidesNow = async () => {
+    const reply = await send({ type: "loadSong", songId: amazingGrace.id });
+    return reply.kind === "loaded" && reply.song.arrangements[0]!.slides;
+  };
+  files["reused"] = staleSlides();
+  assert.notEqual(await slidesNow(), "handMade");
+  files["reused"] = new TextEncoder().encode("a presentation made by hand");
+  assert.equal(await slidesNow(), "handMade");
+});
+
+test("a slides fix of a renamed song attaches the new file, then deletes its old one and keeps a hand-made one", async () => {
+  permission("Editor");
+  (docs[attachmentsPath]!.data as unknown[]).push(
+    slidesFile("mine", "2026-11-01T10:00:00Z", "By hand.pro"),
+    slidesFile("old", "2026-12-01T10:00:00Z", "Amazing Grace (old).pro"),
   );
   files["mine"] = new TextEncoder().encode("a presentation made by hand");
   files["old"] = staleSlides();
@@ -739,7 +791,7 @@ test("the old slides stay when attaching the new file fails", async () => {
 
 test("an old file that is already gone doesn't fail the fix", async () => {
   (docs[attachmentsPath]!.data as unknown[]).push(
-    slidesFile("old-gone", "2026-12-01T10:00:00Z"),
+    slidesFile("old-gone", "2026-12-01T10:00:00Z", "Amazing Grace (old).pro"),
   );
   files["old-gone"] = staleSlides();
   await withFetch(

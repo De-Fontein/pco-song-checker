@@ -4,8 +4,8 @@ import {
   loadSong,
   plannedSongs,
   type PlannedSong,
-  ourSlidesFileIds,
   rememberFingerprint,
+  slidesFilesIn,
   tagsWithControle,
   type Detect,
   type Doc,
@@ -389,6 +389,7 @@ async function upload(slides: Slides): Promise<string> {
 }
 
 // The old files go only after the new one is attached, so the arrangement is never without slides.
+// PCO overwrites an attachment with the same name and keeps its id: that one is the new file, not an old one.
 async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
   const arrangement = song.arrangements.find((a) => a.id === arrangementId);
   if (!arrangement) {
@@ -401,10 +402,15 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
     throw new Error(`arrangement ${arrangementId} has no slides to make`);
   }
   const attachments = `/songs/${song.id}/arrangements/${arrangementId}/attachments`;
-  const old = await ourSlidesFileIds(
+  const files = await slidesFilesIn(
     read,
     await getAll(get, `${attachments}?per_page=100`),
   );
+  if (files.some((f) => !f.ours && f.filename === slides.filename)) {
+    throw new Error(
+      `"${slides.filename}" is already attached and wasn't made by the extension`,
+    );
+  }
   const fileId = await upload(slides);
   const answer = await call("POST", attachments, {
     data: {
@@ -416,7 +422,9 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
     },
   });
   const attached = (await answer.json()) as { data: { id: string } };
-  rememberFingerprint(attached.data.id, slides.id);
+  const newId = attached.data.id;
+  rememberFingerprint(newId, slides.id);
+  const old = files.filter((f) => f.ours && f.id !== newId).map((f) => f.id);
   let removed = 0;
   for (const id of old) {
     try {
@@ -434,7 +442,7 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
     }
   }
   console.info(
-    `slides for arrangement ${arrangementId}: attached, ${removed} of ${old.length} old removed`,
+    `slides for arrangement ${arrangementId}: attached as ${newId}, ${removed} of ${old.length} old removed`,
   );
 }
 
