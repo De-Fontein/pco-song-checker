@@ -41,6 +41,7 @@ test("Amazing Grace as it is in PCS", () => {
     ruleTrailingSpaces: "pass",
     ruleEmptyLines: "pass",
     ruleSpecialCharacters: "pass",
+    ruleLooseDash: "pass",
     ruleDivineNames: "pass",
     ruleDeityPronouns: "info",
     ruleDivineTitles: "pass",

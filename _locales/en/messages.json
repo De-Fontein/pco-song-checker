@@ -499,6 +499,12 @@
   "ruleSpecialCharactersTitle": {
     "message": "Special characters in the lyrics"
   },
+  "ruleLooseDash": {
+    "message": "Join the word if it was split, like \"hal - le - lu - ja\". If the dash belongs between two words, use a comma or leave it out."
+  },
+  "ruleLooseDashTitle": {
+    "message": "Loose dashes in the lyrics"
+  },
   "ruleDivineNames": {
     "message": "Write God, Heer, Jezus, Christus and Heilige Geest exactly like this, not in all capitals."
   },

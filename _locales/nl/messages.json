@@ -499,6 +499,12 @@
   "ruleSpecialCharactersTitle": {
     "message": "Speciale tekens in de liedtekst"
   },
+  "ruleLooseDash": {
+    "message": "Schrijf het woord aan elkaar als het gesplitst is, zoals \"hal - le - lu - ja\". Hoort het streepje tussen twee woorden, gebruik dan een komma of laat het weg."
+  },
+  "ruleLooseDashTitle": {
+    "message": "Losse streepjes in de liedtekst"
+  },
   "ruleDivineNames": {
     "message": "Schrijf God, Heer, Jezus, Christus en Heilige Geest precies zo, niet helemaal in hoofdletters."
   },
