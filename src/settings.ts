@@ -1,32 +1,27 @@
 import css from "./settings.css";
+import { defaults } from "./rules/settings.ts";
 import {
+  choosableRules,
   defaultSeverity,
-  groups,
+  groupNames,
+  rulesIn,
   severityOptions,
-  type Severities,
+  type ChoosableRule,
+  type Group,
   type Severity,
 } from "./rules/severity.ts";
 import {
   loadSettings,
   onSettingsChange,
-  saveSeverities,
+  resetSeverities,
+  saveSeverity,
   type SavedSettings,
 } from "./saved-settings.ts";
-import { el, statusIcon, themedRoot } from "./ui.ts";
+import { el, msg, severityName, statusIcon, themedRoot } from "./ui.ts";
 
-const msg = (name: string, subs?: string[]) =>
-  chrome.i18n.getMessage(name, subs);
-const severityText: Record<Severity, string> = {
-  error: "statusError",
-  warning: "statusWarning",
-  info: "statusInfo",
-  none: "severityNone",
-};
-const nameOf = (severity: Severity) => msg(severityText[severity]);
-
-// Only what differs from the default is kept, so a default that changes later still reaches everyone else.
-let chosen: Severities = {};
-let group = Object.keys(groups)[0]!;
+// What the browser has stored. A choice shows up here once it is saved, so the page never shows one that isn't.
+let saved: SavedSettings = { settings: defaults, failed: false };
+let group = groupNames[0]!;
 
 const root = themedRoot(document.querySelector("#settings")!, css);
 const nav = el("nav", { ariaLabel: msg("settingsTitle") });
@@ -55,15 +50,15 @@ const question: HTMLDialogElement = el(
       textContent: msg("settingsResetAllYes"),
       onclick: () => {
         question.close();
-        void save({});
+        void store(resetSeverities());
       },
     }),
     keep,
   ),
 );
 
-const changedIn = (some: Severities) =>
-  Object.keys(some).filter((rule) => rule in chosen).length;
+const changedIn = (some: ChoosableRule[]) =>
+  some.filter((rule) => rule in saved.settings.severities).length;
 
 function changedText(count: number) {
   if (count === 0) {
@@ -74,16 +69,8 @@ function changedText(count: number) {
     : msg("settingsManyChanged", [String(count)]);
 }
 
-// Without its default when that is what someone picks: the default is then simply not stored.
-function withChoice(rule: string, severity: Severity): Severities {
-  const { [rule]: _, ...others } = chosen;
-  return severity === defaultSeverity[rule]
-    ? others
-    : { ...others, [rule]: severity };
-}
-
-function groupButton(name: string) {
-  const count = changedIn(groups[name]!);
+function groupButton(name: Group) {
+  const count = changedIn(rulesIn(name));
   const button = el(
     "button",
     {
@@ -111,9 +98,9 @@ function groupButton(name: string) {
   return button;
 }
 
-function ruleRow(rule: string) {
-  const standard = defaultSeverity[rule]!;
-  const severity = chosen[rule] ?? standard;
+function ruleRow(rule: ChoosableRule) {
+  const standard = defaultSeverity[rule];
+  const severity = saved.settings.severities[rule] ?? standard;
   const title = msg(`${rule}Title`);
   const select = el(
     "select",
@@ -121,7 +108,7 @@ function ruleRow(rule: string) {
       id: rule,
       onchange: (e) => {
         const { value } = e.target as HTMLSelectElement;
-        void save(withChoice(rule, value as Severity));
+        void store(saveSeverity(rule, value as Severity));
       },
     },
     ...severityOptions.map((option) =>
@@ -130,8 +117,8 @@ function ruleRow(rule: string) {
         selected: option === severity,
         textContent:
           option === standard && option !== severity
-            ? msg("settingsDefaultOption", [nameOf(option)])
-            : nameOf(option),
+            ? msg("settingsDefaultOption", [severityName(option)])
+            : severityName(option),
       }),
     ),
   );
@@ -141,7 +128,7 @@ function ruleRow(rule: string) {
       el(
         "div",
         { className: "changed" },
-        msg("settingsDefault", [nameOf(standard)]),
+        msg("settingsDefault", [severityName(standard)]),
         el("button", {
           type: "button",
           className: "pcsc-btn pcsc-btn-text",
@@ -150,7 +137,7 @@ function ruleRow(rule: string) {
           onclick: () => {
             // The button goes, so its focus moves to the choice it changed.
             select.focus();
-            void save(withChoice(rule, standard));
+            void store(saveSeverity(rule, standard));
           },
         }),
       ),
@@ -173,9 +160,19 @@ function ruleRow(rule: string) {
 }
 
 function render() {
+  if (saved.failed) {
+    // Nothing to choose: nobody can see what they would change.
+    for (const part of [nav, total, heading]) {
+      part.replaceChildren();
+    }
+    rules.replaceChildren(
+      el("p", { className: "error", textContent: msg("settingsNotLoaded") }),
+    );
+    return;
+  }
   const focused = root.activeElement?.id;
-  const count = changedIn(defaultSeverity);
-  nav.replaceChildren(...Object.keys(groups).map(groupButton));
+  const count = changedIn(choosableRules);
+  nav.replaceChildren(...groupNames.map(groupButton));
   total.replaceChildren(changedText(count));
   if (count) {
     total.append(
@@ -188,7 +185,7 @@ function render() {
     );
   }
   heading.textContent = msg(group);
-  rules.replaceChildren(...Object.keys(groups[group]!).map(ruleRow));
+  rules.replaceChildren(...rulesIn(group).map(ruleRow));
   if (focused) {
     root.getElementById(focused)?.focus({ preventScroll: true });
   }
@@ -199,36 +196,24 @@ function say(text: string, className: "saved" | "error") {
   outcome.className = className;
 }
 
-async function save(severities: Severities) {
-  const before = chosen;
-  // Before the browser has saved it, so a second choice made meanwhile builds on this one.
-  chosen = severities;
+function show(now: SavedSettings) {
+  saved = now;
   render();
+}
+
+async function store(saving: Promise<void>) {
   try {
-    await saveSeverities(severities);
+    await saving;
     say(msg("settingsSaved"), "saved");
   } catch (e) {
     console.error("settings not saved:", e);
-    if (chosen === severities) {
-      chosen = before;
-    }
-    render();
     say(
       msg("settingsNotSaved", [String(e instanceof Error ? e.message : e)]),
       "error",
     );
+    // Back to what is stored. After a save that worked, onSettingsChange does this.
+    show(await loadSettings());
   }
-}
-
-function show({ settings, failed }: SavedSettings) {
-  if (failed) {
-    // Nothing to choose: saving one choice now would overwrite the ones that couldn't be read.
-    rules.replaceChildren();
-    say(msg("settingsNotLoaded"), "error");
-    return;
-  }
-  chosen = settings.severities;
-  render();
 }
 
 document.documentElement.lang = chrome.i18n.getUILanguage().startsWith("nl")

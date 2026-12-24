@@ -5,10 +5,11 @@ const minLanguagePercentage = 70;
 // A song admin sets Controle to "Done" after checking the lyrics; until then worship leaders should know.
 const unchecked = ["To Do", "In Progress"];
 import {
+  check,
   found,
   type Arrangement,
   type Attachment,
-  type Finding,
+  type Check,
   type Song,
 } from "./types.ts";
 
@@ -20,16 +21,13 @@ const isUploadedPdf = (f: Attachment) =>
 // Kids and Tieners may use other names, so only the Bundel Opwekking is checked.
 const opwekkingLeadSheet = /^OPWV\d{4}LS(?![a-z0-9])/i;
 
-export function arrangementRules(a: Arrangement, song: Song): Finding[] {
+export function arrangementRules(a: Arrangement, song: Song): Check[] {
   const name = a.name.trim();
   const origineel = a.keys.find(
     (k) => k.name?.trim().toLowerCase() === "origineel",
   );
-  const findings: Finding[] = [
-    {
-      rule: "ruleArrangementName",
-      status: name && name.toLowerCase() !== "default" ? "pass" : "error",
-    },
+  const findings: Check[] = [
+    check("ruleArrangementName", !!name && name.toLowerCase() !== "default"),
   ];
   const origineelMatches =
     origineel &&
@@ -45,25 +43,18 @@ export function arrangementRules(a: Arrangement, song: Song): Finding[] {
   const leadSheets = origineel?.attachments.filter(isUploadedPdf) ?? [];
   const misplaced = a.attachments.filter(isUploadedPdf);
   findings.push(
-    { rule: "ruleKeys", status: a.keys.length > 0 ? "pass" : "error" },
-    { rule: "ruleOrigineelKey", status: origineel ? "pass" : "warning" },
-    {
-      rule: "ruleBpmMeter",
-      status: a.bpm && a.bpm > 0 && a.meter?.trim() ? "pass" : "error",
-    },
-    { rule: "ruleMedia", status: playable ? "pass" : "warning" },
-    { rule: "ruleLeadSheet", status: leadSheets.length ? "pass" : "error" },
+    check("ruleKeys", a.keys.length > 0),
+    check("ruleOrigineelKey", !!origineel),
+    check("ruleBpmMeter", !!a.bpm && a.bpm > 0 && !!a.meter?.trim()),
+    check("ruleMedia", playable),
+    check("ruleLeadSheet", leadSheets.length > 0),
     found(
       "ruleLeadSheetOnArrangement",
-      "error",
       misplaced.map((f) => f.filename),
       [],
     ),
-    { rule: "ruleSequence", status: a.sequence.length > 0 ? "pass" : "error" },
-    {
-      rule: "ruleControleChecked",
-      status: unchecked.includes(a.controle ?? "") ? "warning" : "pass",
-    },
+    check("ruleSequence", a.sequence.length > 0),
+    check("ruleControleChecked", !unchecked.includes(a.controle ?? "")),
   );
   if (leadSheets.length && inList(song.bundel, ["Opwekking"])) {
     const hasOriginal = leadSheets.some((f) =>
@@ -72,17 +63,13 @@ export function arrangementRules(a: Arrangement, song: Song): Finding[] {
     findings.push(
       found(
         "ruleOpwekkingLeadSheet",
-        "warning",
         hasOriginal ? [] : leadSheets.map((f) => f.filename),
         [],
       ),
     );
   }
   if (origineel) {
-    findings.push({
-      rule: "ruleOrigineelKeyMatch",
-      status: origineelMatches ? "pass" : "warning",
-    });
+    findings.push(check("ruleOrigineelKeyMatch", !!origineelMatches));
   }
   const expected = taalOf(song);
   if ((expected === "nl" || expected === "en") && a.language) {
@@ -95,10 +82,7 @@ export function arrangementRules(a: Arrangement, song: Song): Finding[] {
       a.language.isReliable &&
       opposite &&
       top.percentage >= minLanguagePercentage;
-    findings.push({
-      rule: "ruleArrangementLanguage",
-      status: wrong ? "warning" : "pass",
-    });
+    findings.push(check("ruleArrangementLanguage", !wrong));
   }
   return findings;
 }

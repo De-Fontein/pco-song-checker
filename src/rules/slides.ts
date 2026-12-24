@@ -1,5 +1,5 @@
 import { fingerprintOf, groupsOf } from "../propresenter/slides.ts";
-import type { Arrangement, Finding, Song } from "./types.ts";
+import { check, type Arrangement, type Check, type Song } from "./types.ts";
 
 // impossible: the lyrics have no slides to make (the header rules say why). handMade: a person attached their own
 // .pro, which the extension leaves alone. unread: downloading the attached file failed, so it isn't judged.
@@ -22,17 +22,17 @@ export function slidesState(song: Song, a: Arrangement): SlidesState {
 }
 
 // One rule name per state, so the panel shows the sentence that fits and the fix applies to both warnings.
-export function slidesRule(a: Arrangement, song: Song): Finding {
+export function slidesRule(a: Arrangement, song: Song): Check {
   switch (slidesState(song, a)) {
     case "missing":
-      return { rule: "ruleSlidesMissing", status: "warning" };
+      return check("ruleSlidesMissing", false);
     case "outdated":
-      return { rule: "ruleSlidesOutdated", status: "warning" };
+      return check("ruleSlidesOutdated", false);
     case "handMade":
-      return { rule: "ruleSlidesHandMade", status: "info" };
+      return check("ruleSlidesHandMade", false);
     case "unread":
-      return { rule: "ruleSlidesUnread", status: "info" };
+      return check("ruleSlidesUnread", false);
     default:
-      return { rule: "ruleSlides", status: "pass" };
+      return check("ruleSlides", true);
   }
 }

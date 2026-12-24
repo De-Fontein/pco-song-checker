@@ -8,9 +8,9 @@ import {
   sheetMusicSections,
 } from "./chart.ts";
 import type { Settings } from "./settings.ts";
-import type { Arrangement, Finding } from "./types.ts";
+import { found, type Arrangement, type Check } from "./types.ts";
 
-export function sequenceRules(a: Arrangement, settings: Settings): Finding[] {
+export function sequenceRules(a: Arrangement, settings: Settings): Check[] {
   const lines = linesOf(a.chordChart);
   // Only allowed headers have a counterpart in the PCS sequence editor; Dutch ones are flagged by the header rules.
   const headers = sectionsOf(lines, settings)
@@ -19,9 +19,7 @@ export function sequenceRules(a: Arrangement, settings: Settings): Finding[] {
   const labels = new Set(headers.map((s) => s.header.key));
   // Only a person can read the sheet music, so a missing one of these is a hint, not an error.
   const missing = sheetMusicSections.filter((s) => !labels.has(s));
-  const hint: Finding[] = missing.length
-    ? [{ rule: "ruleSheetMusicSections", status: "info", details: missing }]
-    : [];
+  const hint = missing.length ? [found("ruleSheetMusicSections", missing)] : [];
   if (a.sequence.length === 0) {
     return hint;
   }
@@ -34,10 +32,5 @@ export function sequenceRules(a: Arrangement, settings: Settings): Finding[] {
   ];
   // Only headers have a place in the lyrics; a sequence item without a header has nothing to mark.
   const marks = unused.map((s) => lineMark(s.at, lines[s.at]!.text));
-  return [
-    ...hint,
-    details.length
-      ? { rule: "ruleSequenceHeaders", status: "error", details, marks }
-      : { rule: "ruleSequenceHeaders", status: "pass" },
-  ];
+  return [...hint, found("ruleSequenceHeaders", details, marks)];
 }

@@ -125,7 +125,7 @@ test("must and should titles from a song's check", () => {
         findings: [
           { rule: "ruleSequence", status: "pass" },
           { rule: "ruleMedia", status: "warning" },
-          { rule: "ruleIntroOutro", status: "info" },
+          { rule: "ruleSheetMusicSections", status: "info" },
         ],
       },
     ],

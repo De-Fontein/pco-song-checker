@@ -8,7 +8,13 @@ import { defaults, type Settings } from "./settings.ts";
 import { withSeverities } from "./severity.ts";
 import { slidesRule } from "./slides.ts";
 import { songRules } from "./song.ts";
-import type { Finding, Song, Status } from "./types.ts";
+import {
+  check,
+  type Check,
+  type Finding,
+  type Song,
+  type Status,
+} from "./types.ts";
 
 export type Report = {
   song: Finding[];
@@ -19,8 +25,8 @@ const hasError = (findings: Finding[]) =>
   findings.some((f) => f.status === "error");
 
 export function checkSong(song: Song, settings: Settings = defaults): Report {
-  const chosen = (findings: Finding[]) =>
-    withSeverities(findings, settings.severities);
+  const chosen = (checks: Check[]) =>
+    withSeverities(checks, settings.severities);
   const songFindings = chosen(songRules(song, settings));
   return {
     song: songFindings,
@@ -36,11 +42,8 @@ export function checkSong(song: Song, settings: Settings = defaults): Report {
       ]);
       const open = hasError(songFindings) || hasError(findings);
       // Judged last: only what is still an error after the chosen severities keeps Controle from "Done".
-      const controleDone: Finding = {
-        rule: "ruleControleDone",
-        status: a.controle === "Done" && open ? "error" : "pass",
-      };
-      findings.push(...chosen([controleDone]));
+      const controleDone = !(a.controle === "Done" && open);
+      findings.push(...chosen([check("ruleControleDone", controleDone)]));
       return { id: a.id, name: a.name, findings };
     }),
   };

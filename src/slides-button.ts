@@ -3,12 +3,10 @@ import type { PlanReply, PlanRequest } from "./background.ts";
 import { ask, signInError } from "./ask.ts";
 import type { PlannedSong } from "./pco.ts";
 import { planIdFromUrl } from "./page.ts";
-import { sectionTitle, themedRoot, type TitleLook } from "./ui.ts";
+import { msg, sectionTitle, themedRoot, type TitleLook } from "./ui.ts";
 
 type Answer = PlanReply | { kind: "signInFailed"; error: string };
 
-const msg = (name: string, subs?: string[]) =>
-  chrome.i18n.getMessage(name, subs);
 // Read now: after an extension update the old script can't reach chrome.i18n any more.
 const reloadText = msg("reloadPage");
 
@@ -57,6 +55,7 @@ function resultOf(
   asked: Asked,
 ) {
   const {
+    settingsFailed,
     generated,
     upToDate,
     skipped,
@@ -79,6 +78,8 @@ function resultOf(
     ];
   }
   return [
+    // The severities decide which songs were skipped.
+    ...(settingsFailed ? [paragraph(msg("settingsNotLoaded"))] : []),
     ...songsGroup("slidesGenerated", generated, { icon: "pass" }, [
       paragraph(msg("slidesRefreshHint"), "pcsc-hint"),
     ]),

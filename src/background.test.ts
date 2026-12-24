@@ -8,6 +8,7 @@ import type {
   SettingsReply,
   SettingsRequest,
 } from "./background.ts";
+import type { RuleId } from "./rules/severity.ts";
 import type { Doc } from "./pco.ts";
 import { fakeApi, tag } from "./fake-pco.ts";
 import { challengeFor } from "./pkce.ts";
@@ -125,7 +126,9 @@ Object.assign(globalThis, {
           if (settingsBroken) {
             throw new Error("storage.sync is off");
           }
-          return { severities };
+          return Object.fromEntries(
+            Object.entries(severities).map(([k, v]) => [`severity.${k}`, v]),
+          );
         },
       },
       local: {
@@ -291,7 +294,7 @@ const permission = (songPermissions: string) => {
   };
 };
 const fix = (
-  rule: string,
+  rule: RuleId,
   arrangement: string | null = null,
   songId = amazingGrace.id,
 ) => send({ type: "fix", songId, arrangementId: arrangement, rule });
@@ -595,24 +598,9 @@ test("a rate limit answer waits and tries again", async () => {
   assert.equal(writes.length, 1);
 });
 
-test("an Editor's song comes with its fixable findings", async () => {
-  permission("Editor");
-  songDoc().attributes.copyright = "© 2010 Thankyou Music";
-  const reply = await send({ type: "loadSong", songId: amazingGrace.id });
-  assert.ok(
-    reply.kind === "loaded" &&
-      reply.fixable.some(
-        (f) => f.rule === "ruleCopyrightClean" && f.arrangementId === null,
-      ),
-  );
-});
-
-test("a rule set to none has no fix", async () => {
+test("a rule set to none isn't fixed", async () => {
   permission("Editor");
   severities = { ruleCopyrightClean: "none" };
-  const reply = await send({ type: "loadSong", songId: amazingGrace.id });
-  assert.ok(reply.kind === "loaded");
-  assert.ok(!reply.fixable.some((f) => f.rule === "ruleCopyrightClean"));
   await send({
     type: "fix",
     songId: amazingGrace.id,
@@ -622,11 +610,15 @@ test("a rule set to none has no fix", async () => {
   assert.deepEqual(writes, []);
 });
 
-test("a Viewer's song comes with nothing fixable", async () => {
-  permission("Viewer");
-  songDoc().attributes.copyright = "© 2010 Thankyou Music";
-  const reply = await send({ type: "loadSong", songId: amazingGrace.id });
-  assert.deepEqual(reply.kind === "loaded" && reply.fixable, []);
+test("a song says whether the user can edit it, so the panel offers fixes only then", async () => {
+  for (const [level, canEdit] of [
+    ["Editor", true],
+    ["Viewer", false],
+  ] as const) {
+    permission(level);
+    const reply = await send({ type: "loadSong", songId: amazingGrace.id });
+    assert.equal(reply.kind === "loaded" && reply.canEdit, canEdit, level);
+  }
 });
 
 // Amazing Grace's EN-NL file is its arrangement's third attachment, so fake-pco gives it id 2.
@@ -897,6 +889,7 @@ test("songs with errors wait, the others are generated in plan order", async () 
   const reply = await planSlides();
   assert.deepEqual(titlesIn(reply), {
     kind: "slidesGenerated",
+    settingsFailed: false,
     generated: ["Second Song"],
     upToDate: ["Fourth Song"],
     skipped: ["Amazing Grace"],
@@ -925,6 +918,7 @@ test("generating all makes the slides of songs with errors too", async () => {
   const reply = await planSlides(true);
   assert.deepEqual(titlesIn(reply), {
     kind: "slidesGenerated",
+    settingsFailed: false,
     generated: ["Amazing Grace", "Second Song"],
     upToDate: [],
     skipped: [],
@@ -967,7 +961,9 @@ test("settings that can't be read count as the defaults", async () => {
   plan(amazingGrace);
   severities = { ruleBlockLines: "warning", ruleLeadSheet: "none" };
   settingsBroken = true;
-  assert.deepEqual(titlesIn(await planSlides()).skipped, ["Amazing Grace"]);
+  const reply = titlesIn(await planSlides());
+  assert.deepEqual(reply.skipped, ["Amazing Grace"]);
+  assert.equal(reply.settingsFailed, true, "the note says so");
 });
 
 test("the panel's Settings button opens the settings page, also when signed out", async () => {
@@ -985,6 +981,7 @@ test("slides that are up to date are not written again", async () => {
   const reply = await planSlides();
   assert.deepEqual(titlesIn(reply), {
     kind: "slidesGenerated",
+    settingsFailed: false,
     generated: [],
     upToDate: ["Fourth Song"],
     skipped: [],
@@ -1048,6 +1045,7 @@ test("a song that fails doesn't lose the report of the others", async () => {
     async () => {
       assert.deepEqual(titlesIn(await planSlides(true)), {
         kind: "slidesGenerated",
+        settingsFailed: false,
         generated: ["Second Song"],
         upToDate: ["Fourth Song"],
         skipped: [],
@@ -1093,6 +1091,7 @@ test("hand-made slides are left alone, and a song without arrangement is named",
   const reply = await planSlides(true);
   assert.deepEqual(titlesIn(reply), {
     kind: "slidesGenerated",
+    settingsFailed: false,
     generated: [],
     upToDate: [],
     skipped: [],

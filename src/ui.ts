@@ -1,3 +1,4 @@
+import type { Severity } from "./rules/severity.ts";
 import type { Status } from "./rules/types.ts";
 import { onTheme } from "./theme.ts";
 import errorSvg from "./icons/error.svg";
@@ -8,6 +9,17 @@ import refreshSvg from "./icons/refresh.svg";
 import warningSvg from "./icons/warning.svg";
 import { themeCss } from "./tokens.ts";
 import uiCss from "./ui.css";
+
+export const msg = (name: string, subs?: string[]) =>
+  chrome.i18n.getMessage(name, subs);
+
+const severityText: Record<Severity, string> = {
+  error: "statusError",
+  warning: "statusWarning",
+  info: "statusInfo",
+  none: "severityNone",
+};
+export const severityName = (severity: Severity) => msg(severityText[severity]);
 
 // Every floating layer of the extension: the tokens, the shared components and the host's own rules, in a
 // shadow root that follows PCO's light or dark theme. Light-DOM children of the host inherit the tokens too.

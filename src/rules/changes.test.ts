@@ -206,7 +206,7 @@ test("slides that can't be made get no change", () => {
   const context = {
     song,
     arrangement: song.arrangements[0]!,
-    finding: { rule: "ruleSlidesMissing", status: "warning" as const },
+    finding: { rule: "ruleSlidesMissing", status: "warning" } as const,
     settings: defaults,
   };
   assert.equal(apiFixes.ruleSlidesMissing!(context), null);

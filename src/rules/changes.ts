@@ -2,6 +2,7 @@ import { headerOf, keyOf, linesOf, type Header } from "./chart.ts";
 import { checkSong, type Report } from "./check.ts";
 import { fixes, fixHeaders, type Fix } from "./fixes.ts";
 import { defaults, type Settings } from "./settings.ts";
+import type { RuleId } from "./severity.ts";
 import { slidesState } from "./slides.ts";
 import type { Arrangement, Finding, Song } from "./types.ts";
 
@@ -19,7 +20,7 @@ export type Change =
   | { kind: "slides"; arrangementId: string };
 
 // A finding with an API fix, as the panel needs it to show a button.
-export type Fixable = { rule: string; arrangementId: string | null };
+export type Fixable = { rule: RuleId; arrangementId: string | null };
 
 // arrangement is the one the finding belongs to, or null for a finding on the song.
 type FixContext = {
@@ -141,7 +142,7 @@ const slidesChange: ApiFix = ({ song, arrangement }) => {
 };
 
 // Every rule with an API fix, and how it is fixed. The panel only offers a fix for these.
-export const apiFixes: Record<string, ApiFix> = {
+export const apiFixes: Partial<Record<RuleId, ApiFix>> = {
   ...Object.fromEntries(
     Object.entries(fixes).map(([rule, fix]) => [rule, chartChange(fix)]),
   ),
@@ -193,7 +194,7 @@ const changeOf = (
 // arrangementId is the arrangement the finding belongs to, or null for a finding on the song.
 export function changeFor(
   song: Song,
-  rule: string,
+  rule: RuleId,
   arrangementId: string | null,
   settings: Settings = defaults,
 ): Change | null {

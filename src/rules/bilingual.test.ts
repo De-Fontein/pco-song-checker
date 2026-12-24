@@ -1,9 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bilingualFileOf, bilingualRules } from "./bilingual.ts";
+import { bilingualFileOf, bilingualRules as checks } from "./bilingual.ts";
+import { withSeverities } from "./severity.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 import { defaults } from "./settings.ts";
 import type { Arrangement, Finding, Song } from "./types.ts";
+
+// With the default severities, as the checker shows them.
+const bilingualRules = (...args: Parameters<typeof checks>) =>
+  withSeverities(checks(...args), {});
 
 const chart = [
   "INTRO",

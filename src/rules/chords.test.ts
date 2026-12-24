@@ -1,9 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chordRules } from "./chords.ts";
+import { chordRules as checks } from "./chords.ts";
+import { withSeverities } from "./severity.ts";
 import { defaults } from "./settings.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 import type { Finding } from "./types.ts";
+
+// With the default severities, as the checker shows them.
+const chordRules = (...args: Parameters<typeof checks>) =>
+  withSeverities(checks(...args), {});
 
 const base = amazingGrace.arrangements[0]!;
 const check = (chordChart: string) =>

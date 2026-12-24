@@ -1,5 +1,5 @@
 import { defaults, type Settings } from "./settings.ts";
-import type { Finding, Song } from "./types.ts";
+import { check, type Check, type Song } from "./types.ts";
 
 const exemptBundels = ["Eigen", "Publiek domein"];
 const opwekkingBundels = ["Opwekking", "Opwekking Kids", "Opwekking Tieners"];
@@ -17,26 +17,16 @@ export const inList = (bundel: string | null, list: string[]) =>
 export const taalOf = (song: Pick<Song, "taal">) =>
   talen.get(song.taal?.toLowerCase() ?? "") ?? null;
 
-export function songRules(
-  song: Song,
-  settings: Settings = defaults,
-): Finding[] {
-  const findings: Finding[] = [];
+export function songRules(song: Song, settings: Settings = defaults): Check[] {
+  const findings: Check[] = [];
   if (inList(song.bundel, exemptBundels)) {
-    findings.push({
-      rule: "ruleAuthorWithoutCcli",
-      status: filled(song.author) ? "pass" : "error",
-    });
+    findings.push(check("ruleAuthorWithoutCcli", filled(song.author)));
   } else {
-    findings.push({
-      rule: "ruleCcliNumber",
-      status: song.ccliNumber ? "pass" : "error",
-    });
+    findings.push(check("ruleCcliNumber", !!song.ccliNumber));
   }
-  findings.push({
-    rule: "ruleCopyrightAuthor",
-    status: filled(song.copyright) && filled(song.author) ? "pass" : "error",
-  });
+  findings.push(
+    check("ruleCopyrightAuthor", filled(song.copyright) && filled(song.author)),
+  );
   if (song.copyright) {
     const c = song.copyright;
     const noisy =
@@ -45,24 +35,25 @@ export function songRules(
       /resterende deel is niet aangesloten|remaining portion is unaffiliated/i.test(
         c,
       );
-    findings.push({
-      rule: "ruleCopyrightClean",
-      status: noisy ? "warning" : "pass",
-    });
-    findings.push({
-      rule: "ruleCopyrightSplit",
-      status: /\bwords:/i.test(c) && /\bmusic:/i.test(c) ? "warning" : "pass",
-    });
+    findings.push(check("ruleCopyrightClean", !noisy));
+    findings.push(
+      check(
+        "ruleCopyrightSplit",
+        !(/\bwords:/i.test(c) && /\bmusic:/i.test(c)),
+      ),
+    );
   }
   // With several arrangements only one is the Bundel's own, so one of them having the name is enough.
   if (inList(song.bundel, settings.arrangementNameBundels)) {
-    findings.push({
-      rule: "ruleArrangementBundelName",
-      status: song.arrangementNames.includes(song.bundel!) ? "pass" : "warning",
-    });
+    findings.push(
+      check(
+        "ruleArrangementBundelName",
+        song.arrangementNames.includes(song.bundel!),
+      ),
+    );
   }
   if (inList(song.bundel, opwekkingBundels)) {
-    findings.push({ rule: "ruleOpwekkingSource", status: "info" });
+    findings.push(check("ruleOpwekkingSource", false));
   }
   return findings;
 }

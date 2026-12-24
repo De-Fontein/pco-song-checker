@@ -15,7 +15,7 @@ import {
   flag,
   found,
   type Arrangement,
-  type Finding,
+  type Check,
   type Mark,
 } from "./types.ts";
 
@@ -51,7 +51,7 @@ const inlineChord = /\[[A-G][^\]]*\]/;
 const repeatMarker =
   /\(\s*[x×]\s*\d+\s*\)|\(\s*\d+\s*[x×]\s*\)|(?<!\p{L})\d+\s*[x×](?!\p{L})|(?<!\p{L})[x×]\s*\d+(?!\p{L})/giu;
 
-export function chordRules(a: Arrangement, settings: Settings): Finding[] {
+export function chordRules(a: Arrangement, settings: Settings): Check[] {
   const all = linesOf(a.chordChart);
   const lines = all.map((l) => l.text);
   const directionMarks = directionsIn(all, settings);
@@ -59,13 +59,11 @@ export function chordRules(a: Arrangement, settings: Settings): Finding[] {
   const everySong = [
     found(
       "ruleRepeatMarkers",
-      "error",
       [...new Set(lines.flatMap((l) => l.match(repeatMarker) ?? []))],
       marksOf(all, repeatMarker),
     ),
     found(
       "ruleDirections",
-      "error",
       [
         ...new Set(
           directionMarks.map((m) => lines[m.line]!.slice(m.start, m.end)),
@@ -95,13 +93,11 @@ export function chordRules(a: Arrangement, settings: Settings): Finding[] {
   return [
     found(
       "ruleChordBrackets",
-      "warning",
       unbracketed.map((l) => l.text.trim()),
       unbracketed.map((l) => lineMark(l.n, l.text)),
     ),
     found(
       "ruleChordSections",
-      "warning",
       badSections.map((s) => s.header.text),
       badSections.map((s) => lineMark(s.at, lines[s.at]!)),
     ),

@@ -10,8 +10,15 @@ import {
   type Line,
 } from "./chart.ts";
 import type { Settings } from "./settings.ts";
+import type { RuleId } from "./severity.ts";
 import { taalOf } from "./song.ts";
-import type { Arrangement, Finding, Song } from "./types.ts";
+import {
+  check,
+  found,
+  type Arrangement,
+  type Check,
+  type Song,
+} from "./types.ts";
 
 // The text file with English and Dutch lyrics that is pasted into ProPresenter for bilingual slides.
 export const bilingualName = "EN-NL.txt";
@@ -69,31 +76,29 @@ const englishOfChart = (s: HeadedSection) =>
     .filter((l) => !blank(l.text))
     .map((l) => comparable(l.text));
 
-function headerFinding(file: HeadedSection[], chart: HeadedSection[]): Finding {
+function headerFinding(file: HeadedSection[], chart: HeadedSection[]): Check {
   const fileIds = file.map(idOf);
   const chartIds = chart.map(idOf);
   if (fileIds.join("\n") === chartIds.join("\n")) {
-    return { rule: "ruleBilingualHeaders", status: "pass" };
+    return check("ruleBilingualHeaders", true);
   }
   const missing = chart.filter((s) => !fileIds.includes(idOf(s)));
   const extra = file.filter((s) => !chartIds.includes(idOf(s)));
   const details = unique([...missing, ...extra].map(nameOf));
   // The same headers in another order: nothing to name, the sentence says it.
   return details.length
-    ? { rule: "ruleBilingualHeaders", status: "error", details }
-    : { rule: "ruleBilingualHeaders", status: "error" };
+    ? found("ruleBilingualHeaders", details)
+    : check("ruleBilingualHeaders", false);
 }
 
-const sectionsFinding = (rule: string, failing: HeadedSection[]): Finding =>
-  failing.length
-    ? { rule, status: "error", details: unique(failing.map(nameOf)) }
-    : { rule, status: "pass" };
+const sectionsFinding = (rule: RuleId, failing: HeadedSection[]) =>
+  found(rule, unique(failing.map(nameOf)));
 
 function contentFindings(
   text: string,
   chartText: string,
   settings: Settings,
-): Finding[] {
+): Check[] {
   const file = headedSections(text.replace(/^\uFEFF/, ""), settings);
   const chart = headedSections(chartText, settings);
   const chartById = new Map(chart.map((s) => [idOf(s), s]));
@@ -122,24 +127,20 @@ export function bilingualRules(
   a: Arrangement,
   song: Song,
   settings: Settings,
-): Finding[] {
+): Check[] {
   if (taalOf(song) !== "en") {
     return [];
   }
   if (!a.bilingual) {
-    return [{ rule: "ruleBilingualFile", status: "error" }];
+    return [check("ruleBilingualFile", false)];
   }
   const { filename, text } = a.bilingual;
-  const name: Finding =
-    filename === bilingualName
-      ? { rule: "ruleBilingualName", status: "pass" }
-      : { rule: "ruleBilingualName", status: "warning", details: [filename] };
-  const found: Finding[] = [
-    { rule: "ruleBilingualFile", status: "pass" },
-    name,
+  const file = [
+    check("ruleBilingualFile", true),
+    found("ruleBilingualName", filename === bilingualName ? [] : [filename]),
   ];
   if (text === null) {
-    return [...found, { rule: "ruleBilingualUnread", status: "info" }];
+    return [...file, check("ruleBilingualUnread", false)];
   }
-  return [...found, ...contentFindings(text, a.chordChart, settings)];
+  return [...file, ...contentFindings(text, a.chordChart, settings)];
 }

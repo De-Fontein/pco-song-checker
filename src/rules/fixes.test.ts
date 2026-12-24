@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { checkSong } from "./check.ts";
 import { fixes } from "./fixes.ts";
 import { defaults } from "./settings.ts";
+import type { RuleId } from "./severity.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 
 const song = (chordChart: string, taal = "Nederlands") => ({
@@ -10,12 +11,12 @@ const song = (chordChart: string, taal = "Nederlands") => ({
   taal,
   arrangements: [{ ...amazingGrace.arrangements[0]!, chordChart }],
 });
-const findingOf = (chordChart: string, rule: string) =>
+const findingOf = (chordChart: string, rule: RuleId) =>
   checkSong(song(chordChart)).arrangements[0]!.findings.find(
     (f) => f.rule === rule,
   )!;
 // Runs the fix the way the button does, and checks that the rule passes afterwards.
-function fix(chordChart: string, rule: string) {
+function fix(chordChart: string, rule: RuleId) {
   const fixed = fixes[rule]!(chordChart, findingOf(chordChart, rule), defaults);
   assert.equal(
     findingOf(fixed, rule).status,
@@ -118,7 +119,7 @@ test("fix headers translates, uppercases and numbers, and keeps empty slides", (
     "ruleHeaderLabels",
     "ruleHeaderRepeated",
     "ruleHeaderSingleNumber",
-  ]) {
+  ] as const) {
     assert.equal(fix(chart, rule), fixed);
   }
 });

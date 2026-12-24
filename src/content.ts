@@ -3,9 +3,11 @@ import type { Reply } from "./background.ts";
 import { ask, signInError } from "./ask.ts";
 import { clearMarks, replaceText, selectMark, showMarks } from "./marks.ts";
 import { pageFromUrl } from "./page.ts";
+import { fixableFindings, type Fixable } from "./rules/changes.ts";
 import { checkSong, summarize } from "./rules/check.ts";
 import { fixes, fixHeaders } from "./rules/fixes.ts";
 import { defaults } from "./rules/settings.ts";
+import type { RuleId } from "./rules/severity.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
 import { watchPlanPage } from "./slides-button.ts";
 import {
@@ -13,19 +15,19 @@ import {
   onSettingsChange,
   type SavedSettings,
 } from "./saved-settings.ts";
-import { actionIcon, el, sectionTitle, statusIcon, themedRoot } from "./ui.ts";
+import {
+  actionIcon,
+  el,
+  msg,
+  sectionTitle,
+  severityName,
+  statusIcon,
+  themedRoot,
+} from "./ui.ts";
 
-const msg = (name: string, subs?: string[]) =>
-  chrome.i18n.getMessage(name, subs);
-const statusText: Record<Status, string> = {
-  error: "statusError",
-  warning: "statusWarning",
-  info: "statusInfo",
-  pass: "",
-};
 // A pass icon sits next to text that says it all; the others tell screen readers what they mean.
 const statusLabel = (status: Status) =>
-  statusIcon(status, status === "pass" ? "" : msg(statusText[status]));
+  statusIcon(status, status === "pass" ? "" : severityName(status));
 
 // The button uses PCS's own button classes, so it lives in the page (slotted); the menu lives in the shadow root.
 // After an update Firefox runs the new script in open tabs next to the old, dead copy, whose elements would stay.
@@ -52,13 +54,10 @@ root.append(el("slot"), menu);
 let state: Reply | { kind: "loading" } = { kind: "loading" };
 let page = pageFromUrl(location.href);
 // The severities chosen on the settings page. No song is shown before they are in.
-let settings = defaults;
-let settingsFailed = false;
-function useSettings(saved: SavedSettings) {
-  settings = saved.settings;
-  settingsFailed = saved.failed;
-}
-const settingsLoaded = loadSettings().then(useSettings);
+let chosen: SavedSettings = { settings: defaults, failed: false };
+const settingsLoaded = loadSettings().then((saved) => {
+  chosen = saved;
+});
 // The lyrics editor's text box, or null on any other page.
 const editor = () =>
   page?.editor
@@ -101,7 +100,11 @@ let sequenceError: string | null = null;
 const picked = new Map<string, number>();
 
 // arrangementId: the arrangement the finding belongs to, or null for a finding on the song.
-function findingRow(f: Finding, arrangementId: string | null) {
+function findingRow(
+  f: Finding,
+  arrangementId: string | null,
+  fixable: Fixable[],
+) {
   const count =
     f.details && f.details.length > 1 ? ` (${f.details.length})` : "";
   const more = el("div", { className: "more" }, msg(f.rule));
@@ -117,7 +120,7 @@ function findingRow(f: Finding, arrangementId: string | null) {
     el("span", { className: "title" }, msg(`${f.rule}Title`) + count),
   );
   const typing = fixOf(f);
-  const api = typing ? undefined : apiFixOf(f, arrangementId);
+  const api = typing ? undefined : apiFixOf(f, arrangementId, fixable);
   if (typing || api) {
     const key = fixKey(f.rule, arrangementId);
     const inProgress = fixing.has(key);
@@ -186,12 +189,12 @@ function fixOf(f: Finding) {
   return () => {
     const text = editor();
     const fresh = summarize(
-      checkSong(asOnScreen(song), settings),
+      checkSong(asOnScreen(song), chosen.settings),
       page?.arrangementId,
     ).arrangements[0]?.findings.find((x) => x.rule === f.rule);
     if (text && fresh && fresh.status !== "pass") {
       const oldChart = text.value;
-      replaceText(fix(oldChart, fresh, settings));
+      replaceText(fix(oldChart, fresh, chosen.settings));
       renameSequenceAfter(f.rule, oldChart);
     }
     render();
@@ -200,7 +203,7 @@ function fixOf(f: Finding) {
 
 // The sequence lives outside the editor, so a header fix renames it through the API. Not awaited: typing and
 // PCS's own save never wait for it.
-function renameSequenceAfter(rule: string, oldChart: string) {
+function renameSequenceAfter(rule: RuleId, oldChart: string) {
   const songId = page?.songId;
   const arrangementId = page?.arrangementId;
   if (
@@ -227,17 +230,18 @@ function renameSequenceAfter(rule: string, oldChart: string) {
   );
 }
 
-// Fixes through the PCO API, for what the editor can't reach or outside the editor. The background says
-// which findings have one (none without edit rights). In the editor the lyrics fixes stay typing fixes, so
-// Ctrl+Z still undoes them.
-function apiFixOf(f: Finding, arrangementId: string | null) {
+// Fixes through the PCO API, for what the editor can't reach or outside the editor. In the editor the lyrics
+// fixes stay typing fixes, so Ctrl+Z still undoes them.
+function apiFixOf(
+  f: Finding,
+  arrangementId: string | null,
+  fixable: Fixable[],
+) {
   const songId = page?.songId;
-  const fixable =
-    state.kind === "loaded" &&
-    state.fixable.some(
-      (x) => x.rule === f.rule && x.arrangementId === arrangementId,
-    );
-  if (!songId || !fixable || (editor() && fixes[f.rule])) {
+  const hasFix = fixable.some(
+    (x) => x.rule === f.rule && x.arrangementId === arrangementId,
+  );
+  if (!songId || !hasFix || (editor() && fixes[f.rule])) {
     return undefined;
   }
   // The click only changes its own button: rebuilding the menu now would fold up the rows the user opened.
@@ -288,7 +292,7 @@ function render() {
         footer(),
       );
     case "loaded":
-      return showReport(state.song);
+      return showReport(state.song, state.canEdit);
   }
 }
 
@@ -359,7 +363,6 @@ async function openSettings(settingsButton: HTMLButtonElement) {
     settingsButton.title = res.error;
     return;
   }
-  // Opening the menu again loads the song again, so the Fix buttons then fit the new settings.
   toggle(false);
 }
 
@@ -388,9 +391,11 @@ async function signOut() {
   render();
 }
 
-function showReport(saved: Song) {
+function showReport(saved: Song, canEdit: boolean) {
+  // An API fix starts from what PCO has, not from what is typed in the editor.
+  const fixable = canEdit ? fixableFindings(saved, chosen.settings) : [];
   const { song, arrangements, errors, warnings } = summarize(
-    checkSong(asOnScreen(saved), settings),
+    checkSong(asOnScreen(saved), chosen.settings),
     page?.arrangementId,
   );
   const inLyrics = (f: Finding) => !!f.marks?.length;
@@ -436,7 +441,7 @@ function showReport(saved: Song) {
   );
   // The editor shows none of what an API fix changes, so the note only belongs on the song and arrangement pages.
   const note = [
-    ...(settingsFailed
+    ...(chosen.failed
       ? [
           el("p", {
             className: "note error",
@@ -465,7 +470,7 @@ function showReport(saved: Song) {
         sectionTitle(g.title, notPassed(g.findings).length, {
           error: g.findings.some((f) => f.status === "error"),
         }),
-        ...notPassed(g.findings).map((f) => findingRow(f, g.id)),
+        ...notPassed(g.findings).map((f) => findingRow(f, g.id, fixable)),
         ...passedLine(g.findings),
       ),
     ),
@@ -636,13 +641,9 @@ document.addEventListener("change", (e) => {
 
 update();
 onSettingsChange((saved) => {
-  useSettings(saved);
+  chosen = saved;
   if (page) {
     render();
-  }
-  // Only the background knows the Fix buttons, and an open menu shows them.
-  if (!menu.hidden) {
-    void load();
   }
 });
 document.addEventListener("turbo:load", update);

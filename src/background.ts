@@ -14,15 +14,13 @@ import {
 import {
   apiFixes,
   changeFor,
-  fixableFindings,
   sequenceAfterHeaderFix,
   type Change,
-  type Fixable,
 } from "./rules/changes.ts";
 import { slidesOf, type Slides } from "./propresenter/slides.ts";
 import { checkSong, summarize } from "./rules/check.ts";
 import { defaults, type Settings } from "./rules/settings.ts";
-import type { Severities } from "./rules/severity.ts";
+import type { RuleId, Severities } from "./rules/severity.ts";
 import { slidesState } from "./rules/slides.ts";
 import type { Arrangement, Song } from "./rules/types.ts";
 import { challengeFor, randomString } from "./pkce.ts";
@@ -41,7 +39,7 @@ export type Request =
   | { type: "signOut" }
   | { type: "loadSong"; songId: string }
   // Only which finding to fix: the background works out what to write, so a page can't make it write anything else.
-  | { type: "fix"; songId: string; arrangementId: string | null; rule: string }
+  | { type: "fix"; songId: string; arrangementId: string | null; rule: RuleId }
   // After "Fix headers" in the editor: the chart before the fix, so the background can rename the sequence the same way.
   | {
       type: "renameSequence";
@@ -62,12 +60,11 @@ export type PlanRequest = {
   withErrors?: boolean;
 };
 export type Reply =
-  // fixable: the findings with a Fix button (none without edit rights); saved: this request wrote a fix.
+  // saved: this request wrote a fix.
   | {
       kind: "loaded";
       song: Song;
       canEdit: boolean;
-      fixable: Fixable[];
       saved: boolean;
     }
   | { kind: "signedOut" }
@@ -80,6 +77,8 @@ export type PlanReply =
   // the others. skipped: songs with errors that need slides, for the note to ask about.
   | {
       kind: "slidesGenerated";
+      // The defaults decided which songs were skipped.
+      settingsFailed: boolean;
       generated: PlannedSong[];
       upToDate: PlannedSong[];
       skipped: PlannedSong[];
@@ -442,15 +441,7 @@ const read: Read = async (attachmentId) => {
 };
 
 async function loaded(song: Song, saved = false): Promise<Reply> {
-  const editable = await canEdit();
-  const { settings } = await loadSettings();
-  return {
-    kind: "loaded",
-    song,
-    canEdit: editable,
-    fixable: editable ? fixableFindings(song, settings) : [],
-    saved,
-  };
+  return { kind: "loaded", song, canEdit: await canEdit(), saved };
 }
 
 // Reloads the song as PCO has it now, not as the panel last saw it, so a fix never undoes a newer edit;
@@ -584,7 +575,7 @@ async function generateSlides(
     noArrangement: [],
     failed: [],
   };
-  const { settings } = await loadSettings();
+  const { settings, failed: settingsFailed } = await loadSettings();
   for (const planned of songs) {
     const { songId, arrangementId } = planned;
     let title = planned.title;
@@ -614,7 +605,7 @@ async function generateSlides(
       `${songsBy.handMade.length} made by hand, ${songsBy.noArrangement.length} without arrangement, ` +
       `${songsBy.failed.length} failed`,
   );
-  return { kind: "slidesGenerated", ...songsBy };
+  return { kind: "slidesGenerated", settingsFailed, ...songsBy };
 }
 
 const isId = (id: string) => /^\d+$/.test(id);

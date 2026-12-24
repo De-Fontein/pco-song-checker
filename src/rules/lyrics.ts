@@ -14,10 +14,11 @@ import {
 import type { Settings } from "./settings.ts";
 import { taalOf } from "./song.ts";
 import {
+  check,
   flag,
   found,
   type Arrangement,
-  type Finding,
+  type Check,
   type Song,
 } from "./types.ts";
 
@@ -29,9 +30,9 @@ export function lyricsRules(
   a: Arrangement,
   song: Song,
   settings: Settings,
-): Finding[] {
+): Check[] {
   if (blank(a.chordChart)) {
-    return [{ rule: "ruleLyricsNotEmpty", status: "error" }];
+    return [check("ruleLyricsNotEmpty", false)];
   }
   const lines = linesOf(a.chordChart);
   const sections = sectionsOf(lines, settings);
@@ -102,41 +103,35 @@ export function lyricsRules(
   const raw = (l: Line) => lineMark(l.n, lines[l.n]!.text);
 
   return [
-    { rule: "ruleLyricsNotEmpty", status: "pass" },
-    { rule: "ruleHeadersPresent", status: headed.length ? "pass" : "error" },
+    check("ruleLyricsNotEmpty", true),
+    check("ruleHeadersPresent", headed.length > 0),
     found(
       "ruleHeaderLabels",
-      "error",
       badLabels.map((s) => s.header.text),
       headerMarks(badLabels),
     ),
     found(
       "ruleHeaderRepeated",
-      "error",
       repeated.map((g) => g[0]!.header.label),
       headerMarks(repeated.flat()),
     ),
     found(
       "ruleHeaderSingleNumber",
-      "warning",
       singleNumber.map((s) => s.header.text),
       headerMarks(singleNumber),
     ),
     found(
       "ruleHeaderBlankLine",
-      "warning",
       gapped.map((s) => s.header.text),
       gaps.map((l) => ({ line: l.n, start: 0, end: l.text.length })),
     ),
     found(
       "ruleDuplicateSections",
-      "warning",
       duplicates.map(([x, y]) => `${x.header.text} = ${y.header.text}`),
       headerMarks(duplicates.flat()),
     ),
     found(
       "ruleBlockLines",
-      "error",
       tooMany.map(
         (b) => (b.header ? `${b.header.text}: ` : "") + b.block[0]!.text.trim(),
       ),
@@ -144,14 +139,12 @@ export function lyricsRules(
     ),
     found(
       "ruleLineLength",
-      "warning",
       longLines.map((l) => l.text.trimEnd()),
       longLines.map(raw),
     ),
     // A long line in a full block wraps in ProPresenter and pushes the last line off the slide.
     found(
       "ruleLineLengthFull",
-      "error",
       longInFull.map((l) => l.text.trimEnd()),
       longInFull.map(raw),
     ),
