@@ -1,13 +1,13 @@
 import {
   blank,
   blocksOf,
+  chords,
   isHeaded,
   lineMark,
   linesOf,
   lyricsOf,
   marksOf,
   sectionsOf,
-  withoutChords,
   type HeadedSection,
   type Line,
   type Section,
@@ -28,8 +28,15 @@ import {
 const length = (line: string) => [...line.trimEnd()].length;
 
 // "hal - le - lu": words with a loose dash between them. Both sides need a letter, so the canon mark "(1) -" is left
-// to ruleCanonDash.
-const looseDash = /\S*\p{L}\S*(?:\s+-\s+\S*\p{L}\S*)+/gu;
+// to ruleCanonDash. A chord takes no room: "ever[C]-[G]living" is one word.
+const chord = chords.source;
+const inWord = String.raw`(?:${chord}|[^\s\[])*`;
+const word = String.raw`${inWord}\p{L}${inWord}`;
+const gap = String.raw`(?:${chord}|\s)*`;
+const looseDash = new RegExp(
+  String.raw`(?<!\S)${word}(?:\s${gap}-${gap}\s${word})+`,
+  "gu",
+);
 
 export function lyricsRules(
   a: Arrangement,
@@ -105,7 +112,6 @@ export function lyricsRules(
       s.lines.findIndex((l) => !blank(l.text)),
     ),
   );
-  const words = lines.map(withoutChords);
   const raw = (l: Line) => lineMark(l.n, lines[l.n]!.text);
 
   return [
@@ -167,10 +173,12 @@ export function lyricsRules(
     ),
     found(
       "ruleLooseDash",
-      words.flatMap((l) =>
-        (l.text.match(looseDash) ?? []).map((m) => m.replace(/\s+/g, " ")),
+      lines.flatMap((l) =>
+        (l.text.match(looseDash) ?? []).map((m) =>
+          m.replace(chords, "").replace(/\s+/g, " "),
+        ),
       ),
-      marksOf(words, looseDash),
+      marksOf(lines, looseDash),
     ),
   ];
 }

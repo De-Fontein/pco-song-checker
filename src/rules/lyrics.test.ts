@@ -205,8 +205,17 @@ test("a dash with spaces around it is a warning, a hyphen inside a word is fine"
   );
   assert.deepEqual(
     marked("VERSE\nZing [C]hal - [G]le voor Hem", "ruleLooseDash"),
-    ["hal - [G]le"],
+    ["[C]hal - [G]le"],
     "between chords",
+  );
+  assert.deepEqual(
+    marked("VERSE\nHal - l[G]e - [C] lu", "ruleLooseDash"),
+    ["Hal - l[G]e - [C] lu"],
+    "a chord inside a word doesn't end it",
+  );
+  assert.deepEqual(
+    find(check("VERSE\nHal - l[G]e - [C] lu"), "ruleLooseDash")?.details,
+    ["Hal - le - lu"],
   );
   for (const line of [
     "De ever-living God",
@@ -214,6 +223,10 @@ test("a dash with spaces around it is a warning, a hyphen inside a word is fine"
     "Heer- U bent goed",
     "(1) - Heer, U bent goed",
     "[C] - [G]",
+    "[C] - Heer",
+    "ever[C]-[G]living",
+    "Heer -[G]U bent goed",
+    "Heer[C]- U bent goed",
   ]) {
     assert.equal(status("VERSE\n" + line, "ruleLooseDash"), "pass", line);
   }
