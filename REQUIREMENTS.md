@@ -137,6 +137,7 @@ A block is the lines between two empty lines, not counting the label. In ProPres
 - Trailing spaces are removed. _(fix)_
 - Several empty lines in a row become one. _(fix)_
 - Curly quotes, tabs, non-breaking spaces and emoji are replaced with plain characters. _(fix)_
+- A dash with a space on both sides, like "hal - le - lu - ja", is highlighted, because it is often a word split for singing. _(should)_ A person fixes it, since a dash can also belong between two words. A hyphen inside a word ("ever-living") is fine.
 - Repeats like `(x2)` and `2x` are removed. _(must, fix)_ The sequence does the repeating.
 - Instructions like `(To Chorus)`, `(Naar Outro)` and `(Repeat)` are removed. _(must, fix)_ Only the name of a section, in English or Dutch, may follow "to" or "naar", so lyrics are never touched.
 
