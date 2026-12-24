@@ -58,7 +58,7 @@ test("God, Heer, Jezus, Christus and Heilige Geest are written exactly like that
     ),
     {
       rule: "ruleDivineNames",
-      status: "warning",
+      status: "error",
       details: ["heer", "god", "heilige Geest", "HEER"],
     },
   );

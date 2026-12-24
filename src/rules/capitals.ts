@@ -91,7 +91,7 @@ export function capitalRules(
   );
 
   return [
-    found("ruleDivineNames", "warning", misspelled, misspelledMarks),
+    found("ruleDivineNames", "error", misspelled, misspelledMarks),
     found(
       "ruleDeityPronouns",
       "info",

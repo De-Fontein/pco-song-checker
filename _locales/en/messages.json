@@ -211,7 +211,7 @@
     "message": "No lead sheet on the \"Origineel\" key"
   },
   "ruleOpwekkingLeadSheet": {
-    "message": "Check whether this is Opwekking's original lead sheet. Its file name looks like OPWV0123LS.pdf."
+    "message": "Check whether this is Opwekking's original lead sheet. Its file name should look like OPWV0123LS.pdf."
   },
   "ruleOpwekkingLeadSheetTitle": {
     "message": "Lead sheet may not be from Opwekking"
