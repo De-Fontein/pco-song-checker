@@ -18,7 +18,8 @@ const isUploadedPdf = (f: Attachment) =>
   f.pcoType === "AttachmentS3" && f.contentType === "application/pdf";
 
 // How Opwekking names its lead sheets, such as "OPWV0123LS.pdf", sometimes with more text after it.
-// Kids and Tieners may use other names, so only the Bundel Opwekking is checked.
+// Kids and Tieners may use other names, and another arrangement can have its own lead sheet,
+// so only the arrangement Opwekking of a song with the Bundel Opwekking is checked.
 const opwekkingLeadSheet = /^OPWV\d{4}LS(?![a-z0-9])/i;
 
 export function arrangementRules(a: Arrangement, song: Song): Check[] {
@@ -56,7 +57,9 @@ export function arrangementRules(a: Arrangement, song: Song): Check[] {
     check("ruleSequence", a.sequence.length > 0),
     check("ruleControleChecked", !unchecked.includes(a.controle ?? "")),
   );
-  if (leadSheets.length && inList(song.bundel, ["Opwekking"])) {
+  const isOpwekkingArrangement =
+    inList(song.bundel, ["Opwekking"]) && inList(name, ["Opwekking"]);
+  if (leadSheets.length && isOpwekkingArrangement) {
     const hasOriginal = leadSheets.some((f) =>
       opwekkingLeadSheet.test(f.filename.trim()),
     );
