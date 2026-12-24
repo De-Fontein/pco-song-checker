@@ -3,7 +3,7 @@
 import type { Message, Schema } from "./proto.ts";
 
 // A hash of everything below, part of the fingerprint of bilingual slides.
-export const bilingualStyleHash = "0f0dfb75f3bc0696";
+export const bilingualStyleHash = "dad83418b185acbf";
 
 export const bilingualSchema: Schema = {
   Action: {
@@ -182,9 +182,10 @@ export const englishStyle = {
     "\\par\\pard\\li0\\fi0\\ri0\\ql\\sb0\\sa0\\sl240\\slmult1\\slleading720\\f0\\b\\i0\\ul0\\strike0\\fs150\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec1\\nosupersub\\ulc0\\highlight2\\cb2 ",
   lineAttribute: {
     original_font: {
-      name: "ArialMT",
+      name: "Arial-BoldMT",
+      bold: true,
       family: "Arial",
-      face: "Regular",
+      face: "Bold",
     },
   },
 };

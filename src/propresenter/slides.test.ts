@@ -407,6 +407,26 @@ test("each line of a bilingual text box has its own range, as ProPresenter count
   ]);
 });
 
+// ProPresenter showed the English in regular type while its lines named another original font than their box.
+test("each line of a bilingual text box names the box's own font as its original font", () => {
+  const [first] = slidesOfGroup(decoded(english, holyNight), "Verse 1");
+  const slide = baseSlideOf(first!, english, holyNight);
+  const fonts = (slide.elements as Message[]).map((e) => {
+    const lines = valueAt(
+      e,
+      "element",
+      "text",
+      "attributes",
+      "custom_attributes",
+    ) as Message[];
+    return lines.map((line) => valueAt(line, "original_font", "name"));
+  });
+  assert.deepEqual(fonts, [
+    ["Arial-BoldMT", "Arial-BoldMT"],
+    ["Arial-BoldItalicMT", "Arial-BoldItalicMT"],
+  ]);
+});
+
 test("a Dutch song, or an English one without an EN-NL file, keeps one box and its fingerprint", () => {
   const dutch = { ...english, taal: "Nederlands" };
   const withoutFile = { ...holyNight, bilingual: null };

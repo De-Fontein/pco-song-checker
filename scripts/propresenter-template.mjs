@@ -159,19 +159,12 @@ function paragraphStyleOf(rtf) {
   };
 }
 
-// What ProPresenter notes for each line of a text box besides its range, the same for every line.
+// What ProPresenter notes for each line of a text box besides its range: the font. Taken from the box, not from the
+// sample's lines: its English lines named a regular font in a bold box, and ProPresenter then showed them regular.
 function lineAttributeOf(element) {
-  const [first, ...others] = element.text.attributes.custom_attributes.map(
-    (attribute) => {
-      const style = { ...attribute };
-      delete style.range;
-      return style;
-    },
-  );
-  if (others.some((o) => JSON.stringify(o) !== JSON.stringify(first))) {
-    throw new Error("the lines of a bilingual text box differ in style");
-  }
-  return first;
+  const originalFont = { ...element.text.attributes.font };
+  delete originalFont.size;
+  return { original_font: originalFont };
 }
 
 // Two text boxes, the English above the Dutch, each line a paragraph.
