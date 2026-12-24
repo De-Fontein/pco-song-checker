@@ -65,11 +65,14 @@ test("a change of the severities is passed on, other storage changes aren't", as
   const seen: SavedSettings[] = [];
   onSettingsChange((saved) => seen.push(saved));
   await saveSeverities({ ruleKeys: "none" });
+  const settled = () => new Promise((r) => setTimeout(r));
   changed({ tokens: {} }, "local");
   changed({ severities: {} }, "local");
   changed({ other: {} }, "sync");
+  await settled();
+  assert.equal(seen.length, 0);
   changed({ severities: {} }, "sync");
-  await new Promise((r) => setTimeout(r));
+  await settled();
   assert.deepEqual(
     seen.map((s) => s.settings.severities),
     [{ ruleKeys: "none" }],

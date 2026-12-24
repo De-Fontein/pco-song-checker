@@ -152,6 +152,7 @@ test("a rule set to none is gone, also when it passes", () => {
   const none = { ruleBlockLines: "none", ruleCcliNumber: "none" } as const;
   assert.equal(statusOf("ruleBlockLines", amazingGrace, none), undefined);
   assert.equal(statusOf("ruleCcliNumber", amazingGrace, none), undefined);
+  assert.equal(all(amazingGrace, none).length, all(amazingGrace).length - 2);
   const { errors } = summarize(checkSong(amazingGrace, withSeverities(none)));
   assert.equal(errors, 1, "only the lead sheet is left");
 });
