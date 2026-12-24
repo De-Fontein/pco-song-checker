@@ -26,6 +26,7 @@ import {
   statusIcon,
   statusLabel,
   themedRoot,
+  reloadText,
 } from "./ui.ts";
 
 // The button uses PCS's own button classes, so it lives in the page (slotted); the menu lives in the shadow root.
@@ -266,9 +267,6 @@ function apiFixOf(
     render();
   };
 }
-
-// After an update Chrome cuts open tabs off from the extension and every chrome.* call throws, so this text is read now.
-const reloadText = msg("reloadPage");
 
 function render() {
   if (!chrome.runtime?.id) {

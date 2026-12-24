@@ -14,6 +14,10 @@ import uiCss from "./ui.css";
 export const msg = (name: string, subs?: string[]) =>
   chrome.i18n.getMessage(name, subs);
 
+// Read now: an extension update cuts open tabs off, and then every chrome.* call throws. chrome.runtime.id is
+// gone too, which is how to tell.
+export const reloadText = msg("reloadPage");
+
 const severityText: Record<Severity, string> = {
   error: "statusError",
   warning: "statusWarning",

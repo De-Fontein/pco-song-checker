@@ -1,5 +1,5 @@
 import { ask } from "./ask.ts";
-import { el, msg } from "./ui.ts";
+import { el, msg, reloadText } from "./ui.ts";
 
 // Settings and Sign out, at the end of the footer of both check menus.
 export function accountButtons(actions: {
@@ -11,6 +11,10 @@ export function accountButtons(actions: {
     className: "pcsc-btn pcsc-btn-text",
     textContent: msg("settings"),
     onclick: async () => {
+      if (!chrome.runtime?.id) {
+        settings.textContent = reloadText;
+        return;
+      }
       const res = await ask({ type: "openSettings" });
       const failed = res.kind === "failed";
       settings.textContent = msg(failed ? "settingsNotOpened" : "settings");

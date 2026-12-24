@@ -22,15 +22,13 @@ import {
   statusIcon,
   statusLabel,
   themedRoot,
+  reloadText,
 } from "./ui.ts";
 
 type State =
   | { kind: "starting" }
   | { kind: "checking"; current: number; total: number }
   | Exclude<PlanResult, { kind: "stopped" }>;
-
-// Read now: after an extension update the old script can't reach chrome.i18n any more.
-const reloadText = msg("reloadPage");
 
 type Row = [status: Status, text: string];
 const row = (status: Status, text: string) =>
