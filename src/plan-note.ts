@@ -11,6 +11,7 @@ export const paragraph = (text: string, className = "pcsc-message") =>
 export function songLink({ songId, arrangementId, title }: PlannedSong) {
   const arrangement = arrangementId ? `/arrangements/${arrangementId}` : "";
   return el("a", {
+    className: "pcsc-song-link",
     href: `/songs/${songId}${arrangement}`,
     target: "_blank",
     rel: "noopener",
@@ -45,6 +46,9 @@ export function songsGroup(
   ];
 }
 
+// Closes the popover that is open, since two of them would overlap.
+let hideOpen = () => {};
+
 // Floats on <html>: inside PCS's card, which scrolls and clips its header, it would be cut off.
 export function popoverBelow(button: HTMLButtonElement, label: string) {
   const floating = document.createElement("pco-song-checker-note");
@@ -56,6 +60,8 @@ export function popoverBelow(button: HTMLButtonElement, label: string) {
   document.documentElement.append(floating);
 
   const show = () => {
+    hideOpen();
+    hideOpen = hide;
     const below = button.getBoundingClientRect();
     floating.style.top = `${below.bottom + 6}px`;
     floating.style.right = `${document.documentElement.clientWidth - below.right}px`;

@@ -8,16 +8,16 @@
 }
 
 /* Song titles open their arrangement: blue, because blue means "click me" here. */
-.pcsc-list a {
+.pcsc-song-link {
   color: var(--pcsc-accent-text);
   text-decoration: none;
 }
 
-.pcsc-list a:hover {
+.pcsc-song-link:hover {
   text-decoration: underline;
 }
 
-.pcsc-list a:focus-visible {
+.pcsc-song-link:focus-visible {
   outline: 2px solid var(--pcsc-focus);
   outline-offset: 2px;
 }
@@ -60,28 +60,9 @@
   line-height: 20px;
 }
 
-.pcsc-song-title a {
-  color: var(--pcsc-accent-text);
-  text-decoration: none;
-}
-
-.pcsc-song-title a:hover {
-  text-decoration: underline;
-}
-
-.pcsc-song-title a:focus-visible {
-  outline: 2px solid var(--pcsc-focus);
-  outline-offset: 2px;
-}
-
 .pcsc-good {
   display: flex;
   align-items: center;
   gap: var(--pcsc-space-sm);
   margin: 0 var(--pcsc-space-lg);
-}
-
-/* These rows only tell; the fix is behind the song's title. */
-.pcsc-finding:hover {
-  background: none;
 }

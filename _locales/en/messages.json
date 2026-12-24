@@ -1060,9 +1060,6 @@
       }
     }
   },
-  "planSongsFailed": {
-    "message": "Couldn't check"
-  },
   "planOneGood": {
     "message": "1 song all good"
   },

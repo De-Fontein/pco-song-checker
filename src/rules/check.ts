@@ -51,6 +51,12 @@ export function checkSong(song: Song, settings: Settings = defaults): Report {
 
 export type Summary = Report & { errors: number; warnings: number };
 
+// How serious the worst finding is.
+export const statusOf = (
+  counts: Pick<Summary, "errors" | "warnings">,
+): Exclude<Status, "info"> =>
+  counts.errors ? "error" : counts.warnings ? "warning" : "pass";
+
 // What the button shows: the song plus the arrangement on screen, or all arrangements on the song page.
 export function summarize(report: Report, arrangementId?: string): Summary {
   const arrangements = report.arrangements.filter(

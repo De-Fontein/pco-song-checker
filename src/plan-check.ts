@@ -1,54 +1,51 @@
-import { ask, signInError } from "./ask.ts";
-import type { PlannedSong } from "./pco.ts";
-import {
-  overviewOf,
-  type CheckedSong,
-  type Overview,
-  type SongToFix,
-} from "./plan-overview.ts";
+import { checkPlan, type CheckedSong, type PlanResult } from "./plan-loader.ts";
 import { paragraph, popoverBelow, songLink, songsGroup } from "./plan-note.ts";
+import { overviewOf, type Overview } from "./plan-overview.ts";
+import type { PlannedSong } from "./pco.ts";
+import { statusOf } from "./rules/check.ts";
 import { defaults } from "./rules/settings.ts";
+import type { Status } from "./rules/types.ts";
 import {
   loadSettings,
   onSettingsChange,
   type SavedSettings,
 } from "./saved-settings.ts";
+import { signInFrom } from "./sign-in.ts";
 import {
   actionIcon,
   countsLabel,
   el,
   msg,
   sectionTitle,
-  severityName,
   statusIcon,
+  statusLabel,
   themedRoot,
 } from "./ui.ts";
 
 type State =
-  | { kind: "checking"; done: number; total: number | null }
-  | { kind: "checked" }
-  | { kind: "signedOut" }
-  | { kind: "failed"; error: string };
+  | { kind: "starting" }
+  | { kind: "checking"; current: number; total: number }
+  | Exclude<PlanResult, { kind: "stopped" }>;
 
 // Read now: after an extension update the old script can't reach chrome.i18n any more.
 const reloadText = msg("reloadPage");
 
-function songSection({ planned, errors, findings }: SongToFix) {
-  const title = sectionTitle(songLink(planned), findings.length, {
-    error: errors > 0,
+type Row = [status: Status, text: string];
+const row = (status: Status, text: string) =>
+  el("div", { className: "pcsc-finding" }, statusLabel(status), text);
+
+function songSection(planned: PlannedSong, count: number, rows: Row[]) {
+  const title = sectionTitle(songLink(planned), count, {
+    error: rows.some(([status]) => status === "error"),
   });
   title.classList.add("pcsc-song-title");
-  const rows = findings.map((f) =>
-    el(
-      "div",
-      { className: "pcsc-finding" },
-      statusIcon(f.status, severityName(f.status as "error" | "warning")),
-      msg(`${f.rule}Title`),
-    ),
+  return el(
+    "div",
+    { className: "pcsc-section" },
+    title,
+    ...rows.map(([status, text]) => row(status, text)),
   );
-  return el("div", { className: "pcsc-section" }, title, ...rows);
 }
-
 function goodLine(good: number): Node[] {
   if (!good) {
     return [];
@@ -65,14 +62,35 @@ function goodLine(good: number): Node[] {
   ];
 }
 
-const listOf = (overview: Overview): Node[] => [
-  ...overview.toFix.map(songSection),
-  ...songsGroup(msg("planSongsFailed"), overview.failed, { icon: "error" }),
-  ...songsGroup(msg("slidesNoArrangement"), overview.noArrangement, {
-    icon: "info",
-  }),
-  ...goodLine(overview.good),
+const listOf = ({ listed, failed, noArrangement, good }: Overview): Node[] => [
+  ...listed.map(({ planned, findings }) =>
+    songSection(
+      planned,
+      findings.length,
+      findings.map((f) => [f.status, msg(`${f.rule}Title`)]),
+    ),
+  ),
+  // No count: this isn't a finding.
+  ...failed.map(({ planned, error }) =>
+    songSection(planned, 0, [["error", msg("checkError", [error])]]),
+  ),
+  ...songsGroup(msg("slidesNoArrangement"), noArrangement, { icon: "info" }),
+  ...goodLine(good),
 ];
+
+// Never "All good" while a song wasn't checked.
+function verdictOf(overview: Overview): { status: Status; label: string } {
+  const { errors, warnings, unchecked } = overview;
+  const status = statusOf(overview);
+  const counts = countsLabel(errors, warnings);
+  if (!unchecked) {
+    return { status, label: counts };
+  }
+  const notChecked = msg("planNotChecked", [String(unchecked)]);
+  return status === "pass"
+    ? { status: "info", label: notChecked }
+    : { status, label: `${counts} · ${notChecked}` };
+}
 
 // The button with the plan's counts, and the overview per song below it.
 export function planCheck() {
@@ -83,180 +101,157 @@ export function planCheck() {
   const button = el("button", { type: "button" });
   button.style.whiteSpace = "nowrap";
   host.append(button);
+
   const popover = popoverBelow(button, msg("planCheck"));
   popover.note.setAttribute("role", "group");
+  const message = el("div");
+  const list = el("div");
+  const again = el("button", {
+    type: "button",
+    className: "pcsc-btn pcsc-btn-text",
+    onclick: () => void check(),
+  });
+  popover.note.append(
+    message,
+    list,
+    el("div", { className: "pcsc-actions" }, again),
+  );
 
   let planId: string | null = null;
-  let state: State = { kind: "checking", done: 0, total: null };
+  let state: State = { kind: "starting" };
   // What the list shows. A recheck replaces it only at the end, so the list doesn't flicker.
   let shown: CheckedSong[] = [];
   let chosen: SavedSettings = { settings: defaults, failed: false };
   const settingsLoaded = loadSettings().then((saved) => {
     chosen = saved;
   });
-  // Each check has its own number; an answer for an older one is dropped.
-  let latest = 0;
+  // The check that counts; starting another or leaving the plan stops it.
+  let running = new AbortController();
 
-  function setButton(label: string, icon?: SVGSVGElement) {
-    if (icon) {
+  function setButton(label: string, status?: Status) {
+    button.replaceChildren(label);
+    if (status) {
+      const icon = statusIcon(status);
       icon.style.marginInlineEnd = "8px";
+      button.prepend(icon);
     }
-    button.replaceChildren(...(icon ? [icon] : []), label);
   }
 
-  function showCounts(overview: Overview) {
-    const { errors, warnings } = overview;
-    const unchecked = overview.failed.length + overview.noArrangement.length;
-    if (!shown.length) {
-      setButton(msg("planNoSongs"));
-      return;
+  function drawButton() {
+    switch (state.kind) {
+      case "starting":
+        return setButton(msg("checkLoading"));
+      case "checking":
+        return setButton(
+          msg("planChecking", [String(state.current), String(state.total)]),
+        );
+      case "signedOut":
+        return setButton(msg("checkSignIn"));
+      case "failed":
+        return setButton(msg("checkFailed"));
+      case "checked": {
+        if (!state.songs.length) {
+          return setButton(msg("planNoSongs"));
+        }
+        const { label, status } = verdictOf(
+          overviewOf(state.songs, chosen.settings),
+        );
+        return setButton(label, status);
+      }
     }
-    if (!unchecked) {
-      const status = errors ? "error" : warnings ? "warning" : "pass";
-      setButton(countsLabel(errors, warnings), statusIcon(status));
-      return;
-    }
-    // Never "All good" while a song wasn't checked.
-    const notChecked = msg("planNotChecked", [String(unchecked)]);
-    const hasFindings = errors + warnings > 0;
-    const label = hasFindings
-      ? `${countsLabel(errors, warnings)} · ${notChecked}`
-      : notChecked;
-    const status = errors ? "error" : warnings ? "warning" : "info";
-    setButton(label, statusIcon(status));
   }
 
-  function footer() {
-    const checking = state.kind === "checking";
-    const again = el(
-      "button",
-      {
-        type: "button",
-        className: "pcsc-btn pcsc-btn-text",
-        disabled: checking,
-        onclick: () => void check(),
-      },
-      actionIcon("refresh"),
-      msg(checking ? "checkLoading" : "checkAgain"),
-    );
-    return el("div", { className: "pcsc-actions" }, again);
+  function messages(): Node[] {
+    if (state.kind === "failed") {
+      return [paragraph(msg("planFailed", [state.error]))];
+    }
+    return [
+      ...(chosen.failed
+        ? [paragraph(msg("settingsNotLoaded"), "pcsc-hint")]
+        : []),
+      ...(state.kind === "checked" && !state.songs.length
+        ? [paragraph(msg("slidesNoSongs"))]
+        : []),
+    ];
   }
 
-  function render() {
+  // Everything but the list, so a step in the check leaves the list alone.
+  function draw() {
     if (!chrome.runtime?.id) {
       setButton(reloadText);
       popover.hide();
       return;
     }
-    const overview = overviewOf(shown, chosen.settings);
-    const notes: Node[] = chosen.failed
-      ? [paragraph(msg("settingsNotLoaded"), "pcsc-hint")]
-      : [];
-    switch (state.kind) {
-      case "signedOut":
-        setButton(msg("checkSignIn"));
-        popover.hide();
-        return;
-      case "failed":
-        setButton(msg("checkFailed"));
-        popover.note.replaceChildren(
-          paragraph(msg("planFailed", [state.error])),
-          footer(),
-        );
-        return;
-      case "checking":
-        setButton(
-          state.total === null
-            ? msg("checkLoading")
-            : msg("planChecking", [String(state.done), String(state.total)]),
-        );
-        break;
-      case "checked":
-        showCounts(overview);
-        if (!shown.length) {
-          notes.push(paragraph(msg("slidesNoSongs")));
-        }
+    drawButton();
+    if (state.kind === "signedOut") {
+      popover.hide();
     }
-    popover.note.replaceChildren(...notes, ...listOf(overview), footer());
+    message.replaceChildren(...messages());
+    const busy = state.kind === "starting" || state.kind === "checking";
+    again.disabled = busy;
+    again.replaceChildren(
+      actionIcon("refresh"),
+      msg(busy ? "checkLoading" : "checkAgain"),
+    );
   }
 
-  // Null when the user turns out to be signed out.
-  async function checkOne(planned: PlannedSong): Promise<CheckedSong | null> {
-    const { songId, arrangementId } = planned;
-    if (!arrangementId) {
-      return { planned, song: null };
+  // The new list has new links, so someone on a link with the keyboard is put back on the same one.
+  function drawList() {
+    const root = list.getRootNode() as ShadowRoot;
+    const focused = root.activeElement?.getAttribute("href");
+    list.replaceChildren(...listOf(overviewOf(shown, chosen.settings)));
+    if (focused) {
+      list
+        .querySelector<HTMLAnchorElement>(`a[href="${focused}"]`)
+        ?.focus({ preventScroll: true });
     }
-    const reply = await ask({ type: "planSong", songId, arrangementId });
-    if (reply.kind === "signedOut") {
-      return null;
-    }
-    return { planned, song: reply.kind === "planSong" ? reply.song : null };
+  }
+
+  function show(songs: CheckedSong[]) {
+    shown = songs;
+    drawList();
+  }
+
+  function setState(next: State) {
+    state = next;
+    draw();
   }
 
   async function check() {
+    running.abort();
     const id = planId;
     if (!id) {
       return;
     }
-    const run = ++latest;
-    const outdated = () => run !== latest;
-    const setState = (next: State) => {
-      state = next;
-      render();
-    };
-    setState({ kind: "checking", done: 0, total: null });
-    await settingsLoaded;
-    const reply = await ask({ type: "planSongs", planId: id });
-    if (outdated()) {
-      return;
-    }
-    if (reply.kind !== "planSongs") {
-      setState(
-        reply.kind === "failed"
-          ? { kind: "failed", error: reply.error }
-          : { kind: "signedOut" },
-      );
-      return;
-    }
-    const total = reply.songs.length;
+    running = new AbortController();
+    const { signal } = running;
     const recheck = shown.length > 0;
-    const checked: CheckedSong[] = [];
-    // One song at a time: PCO allows 100 calls per 20 seconds, and a song takes about 10.
-    for (const planned of reply.songs) {
-      setState({ kind: "checking", done: checked.length + 1, total });
-      const result = await checkOne(planned);
-      if (outdated()) {
-        return;
-      }
-      if (!result) {
-        setState({ kind: "signedOut" });
-        return;
-      }
-      checked.push(result);
-      if (!recheck) {
-        shown = [...checked];
-      }
+    setState({ kind: "starting" });
+    await settingsLoaded;
+    const result = await checkPlan(
+      id,
+      ({ current, total, songs }) => {
+        setState({ kind: "checking", current, total });
+        if (!recheck && songs.length) {
+          show(songs);
+        }
+      },
+      signal,
+    );
+    if (result.kind === "stopped") {
+      return;
     }
-    shown = checked;
-    setState({ kind: "checked" });
+    show(result.kind === "checked" ? result.songs : []);
+    setState(result);
   }
 
-  async function signIn() {
-    button.disabled = true;
-    const error = await signInError();
-    button.disabled = false;
-    // A closed sign-in window is an error too; stay signed out and keep the reason in the tooltip.
-    button.title = error !== null ? msg("signInFailed", [error]) : "";
-    if (error === null) {
-      void check();
-    }
-  }
-
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
     if (!chrome.runtime?.id) {
-      render();
+      draw();
     } else if (state.kind === "signedOut") {
-      void signIn();
+      if (await signInFrom(button)) {
+        void check();
+      }
     } else if (popover.isOpen()) {
       popover.hide();
     } else {
@@ -266,7 +261,8 @@ export function planCheck() {
   onSettingsChange((saved) => {
     chosen = saved;
     if (planId) {
-      render();
+      draw();
+      drawList();
     }
   });
 
@@ -274,17 +270,20 @@ export function planCheck() {
     host,
     button,
     hide: popover.hide,
-    // After something on the page changed the songs.
-    again: () => void check(),
-    // Checks a plan when it is first shown; null when the user left the plan page.
-    show(id: string | null) {
+    // After a slides run, which may have changed songs or signed the user in.
+    slidesDone(generated: boolean) {
+      if (generated || state.kind === "signedOut") {
+        void check();
+      }
+    },
+    // Checks a plan when it is first shown; null once the user left the plan page.
+    setPlan(id: string | null) {
       if (id === planId) {
         return;
       }
       planId = id;
-      latest++;
-      shown = [];
       popover.hide();
+      show([]);
       void check();
     },
   };

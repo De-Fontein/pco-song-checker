@@ -1,15 +1,16 @@
 import css from "./panel.css";
 import type { Reply } from "./background.ts";
-import { ask, signInError } from "./ask.ts";
+import { ask } from "./ask.ts";
 import { clearMarks, replaceText, selectMark, showMarks } from "./marks.ts";
 import { pageFromUrl } from "./page.ts";
 import { fixableFindings, type Fixable } from "./rules/changes.ts";
-import { checkSong, summarize } from "./rules/check.ts";
+import { checkSong, statusOf, summarize } from "./rules/check.ts";
 import { fixes, fixHeaders } from "./rules/fixes.ts";
 import { defaults } from "./rules/settings.ts";
 import type { RuleId } from "./rules/severity.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
-import { watchPlanPage } from "./slides-button.ts";
+import { watchPlanPage } from "./plan-page.ts";
+import { signInFrom } from "./sign-in.ts";
 import {
   loadSettings,
   onSettingsChange,
@@ -21,14 +22,10 @@ import {
   el,
   msg,
   sectionTitle,
-  severityName,
   statusIcon,
+  statusLabel,
   themedRoot,
 } from "./ui.ts";
-
-// A pass icon sits next to text that says it all; the others tell screen readers what they mean.
-const statusLabel = (status: Status) =>
-  statusIcon(status, status === "pass" ? "" : severityName(status));
 
 // The button uses PCS's own button classes, so it lives in the page (slotted); the menu lives in the shadow root.
 // After an update Firefox runs the new script in open tabs next to the old, dead copy, whose elements would stay.
@@ -430,10 +427,7 @@ function showReport(saved: Song, canEdit: boolean) {
       findings: text ? a.findings.filter((f) => !inLyrics(f)) : a.findings,
     })),
   ];
-  setButton(
-    errors ? "error" : warnings ? "warning" : "pass",
-    countsLabel(errors, warnings),
-  );
+  setButton(statusOf({ errors, warnings }), countsLabel(errors, warnings));
   // The editor shows none of what an API fix changes, so the note only belongs on the song and arrangement pages.
   const note = [
     ...(chosen.failed
@@ -532,12 +526,7 @@ button.addEventListener("click", async () => {
     }
     return;
   }
-  button.disabled = true;
-  const error = await signInError();
-  button.disabled = false;
-  // A closed sign-in window is an error too; stay signed out and keep the reason in the tooltip.
-  button.title = error !== null ? msg("signInFailed", [error]) : "";
-  if (error === null) {
+  if (await signInFrom(button)) {
     void load();
   }
 });

@@ -1,15 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import type {
-  PlanCheckReply,
-  PlanCheckRequest,
-  PlanReply,
-  PlanRequest,
-  Reply,
-  Request,
-  SettingsReply,
-  SettingsRequest,
-} from "./background.ts";
+import type { PlanReply, ReplyTo, Request } from "./background.ts";
 import type { RuleId } from "./rules/severity.ts";
 import type { Doc } from "./pco.ts";
 import { fakeApi, tag } from "./fake-pco.ts";
@@ -92,7 +83,7 @@ function detach(path: string) {
 let onMessage: (
   req: Request,
   sender: unknown,
-  respond: (reply: Reply | PlanReply | PlanCheckReply) => void,
+  respond: (reply: any) => void,
 ) => boolean;
 // What the sign-in window comes back with, given the address it was opened with.
 let signInAnswer: (opened: URL) => Record<string, string>;
@@ -243,15 +234,7 @@ Object.assign(globalThis, {
 });
 const { accessToken } = await import("./background.ts");
 
-function send(req: PlanRequest): Promise<PlanReply>;
-function send(req: PlanCheckRequest): Promise<PlanCheckReply>;
-function send(req: SettingsRequest): Promise<SettingsReply>;
-function send(
-  req: Exclude<Request, PlanRequest | PlanCheckRequest | SettingsRequest>,
-): Promise<Reply>;
-function send(
-  req: Request,
-): Promise<Reply | PlanReply | PlanCheckReply | SettingsReply> {
+function send<R extends Request>(req: R): Promise<ReplyTo<R>> {
   return new Promise((respond) => {
     const answersLater = onMessage(req, {}, respond);
     assert.equal(answersLater, true, "or the browser drops the reply");
@@ -1166,38 +1149,6 @@ test("a planned song comes with only the arrangement the plan uses", async () =>
     ["77"],
   );
   assert.deepEqual(reply.song.arrangementNames, [sung.name, "Other"]);
-});
-
-test("a plan check reads the tag groups once, and the next check reads them again", async () => {
-  plan(second, current);
-  let reads = 0;
-  await withFetch(
-    (url) => {
-      reads += url.startsWith(`${API}/tag_groups?`) ? 1 : 0;
-      return null;
-    },
-    async () => {
-      await planSongs();
-      const first = await planSong(second);
-      await planSong(current);
-      assert.equal(reads, 1);
-      assert.ok(first.kind === "planSong");
-      assert.equal(first.song.taal, "Nederlands", "the names still arrive");
-      await planSongs();
-      await planSong(second);
-      assert.equal(reads, 2);
-    },
-  );
-});
-
-test("tag groups that failed to load are asked for again", async () => {
-  plan(second, current);
-  await planSongs();
-  const tagGroups = docs["/tag_groups?per_page=100"]!;
-  delete docs["/tag_groups?per_page=100"];
-  assert.equal((await planSong(second)).kind, "failed");
-  docs["/tag_groups?per_page=100"] = tagGroups;
-  assert.equal((await planSong(current)).kind, "planSong");
 });
 
 test("a planned arrangement that is gone from its song fails the check of that song", async () => {

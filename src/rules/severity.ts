@@ -85,6 +85,10 @@ export const notices = [
   "ruleSlidesUnread",
 ] as const;
 
+// The notices about a file that couldn't be read, so its checks were skipped.
+const unread: readonly string[] = ["ruleBilingualUnread", "ruleSlidesUnread"];
+export const isUnread = (rule: RuleId) => unread.includes(rule);
+
 type Groups = typeof groups;
 export type Group = keyof Groups;
 export type ChoosableRule = { [G in Group]: keyof Groups[G] }[Group];

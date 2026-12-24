@@ -590,9 +590,6 @@
       }
     }
   },
-  "planSongsFailed": {
-    "message": "Controleren is niet gelukt"
-  },
   "planOneGood": {
     "message": "1 lied in orde"
   },

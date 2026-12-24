@@ -46,9 +46,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-// icon: the section's status, shown before its text; error: a red count badge.
-export type TitleLook = { icon?: Status; error?: boolean };
-
 // What a check button says: how much must and should be fixed, or that all is good.
 export function countsLabel(errors: number, warnings: number): string {
   const counts = [
@@ -59,6 +56,9 @@ export function countsLabel(errors: number, warnings: number): string {
     .join(" · ");
   return counts ? msg("checkToFix", [counts]) : msg("checkAllGood");
 }
+
+// icon: the section's status, shown before its text; error: a red count badge.
+export type TitleLook = { icon?: Status; error?: boolean };
 
 // A section title with a count badge. No badge for a count of 0.
 export function sectionTitle(
@@ -105,6 +105,10 @@ export function statusIcon(status: Status, label = ""): SVGSVGElement {
   }
   return svg;
 }
+
+// A pass icon sits next to text that says it all; the others tell screen readers what they mean.
+export const statusLabel = (status: Status) =>
+  statusIcon(status, status === "pass" ? "" : severityName(status));
 
 // In the text colour of their button. Always beside a label, so hidden from screen readers.
 export function actionIcon(name: "refresh" | "externalLink"): SVGSVGElement {

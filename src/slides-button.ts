@@ -1,10 +1,10 @@
 import type { PlanReply, PlanRequest } from "./background.ts";
-import { ask, signInError } from "./ask.ts";
+import { ask } from "./ask.ts";
 import type { PlannedSong } from "./pco.ts";
 import { planIdFromUrl } from "./page.ts";
-import { planCheck } from "./plan-check.ts";
 import { paragraph, popoverBelow, songsGroup } from "./plan-note.ts";
-import { msg } from "./ui.ts";
+import { signInError } from "./sign-in.ts";
+import { el, msg } from "./ui.ts";
 
 type Answer = PlanReply | { kind: "signInFailed"; error: string };
 
@@ -91,44 +91,6 @@ async function answerTo(req: PlanRequest): Promise<Answer> {
   return error !== null ? { kind: "signInFailed", error } : ask(req);
 }
 
-// One run from a button: it shows it is busy, and the note says what was made and what needs a person.
-async function generateFrom(
-  button: HTMLButtonElement,
-  note: HTMLElement,
-  req: PlanRequest,
-  onGenerated: () => void,
-): Promise<void> {
-  if (!chrome.runtime?.id) {
-    note.replaceChildren(paragraph(reloadText));
-    return;
-  }
-  const label = button.textContent;
-  button.disabled = true;
-  button.textContent = msg("slidesBusy");
-  note.replaceChildren();
-  try {
-    const answer = await answerTo(req);
-    note.replaceChildren(
-      ...noteOf(answer, {
-        generate: () =>
-          void generateFrom(
-            button,
-            note,
-            { ...req, withErrors: true },
-            onGenerated,
-          ),
-        skip: () => note.replaceChildren(),
-      }),
-    );
-    if (answer.kind === "slidesGenerated" && answer.generated.length) {
-      onGenerated();
-    }
-  } finally {
-    button.disabled = false;
-    button.textContent = label;
-  }
-}
-
 function noteOf(answer: Answer, asked: Asked): Node[] {
   switch (answer.kind) {
     case "slidesGenerated":
@@ -145,22 +107,42 @@ function noteOf(answer: Answer, asked: Asked): Node[] {
   }
 }
 
-// The plan page is React inside Turbo: the order header with "Add" renders late and again later, so a
-// MutationObserver puts the button back next to it.
-export function watchPlanPage(): void {
-  // After an update Firefox runs the new script next to the old, dead copy, whose elements would stay.
-  for (const old of document.querySelectorAll("[data-pco-song-checker]")) {
-    old.remove();
-  }
-  const button = Object.assign(document.createElement("button"), {
+// onDone: after each run, with whether it made slides.
+export function slidesButton(onDone: (generated: boolean) => void) {
+  const button = el("button", {
     type: "button",
     textContent: msg("slidesButton"),
   });
   button.dataset.pcoSongChecker = "slides";
   const popover = popoverBelow(button, msg("slidesButton"));
+  const { note } = popover;
   // Screen readers announce what was made, the question about songs with errors included.
-  popover.note.setAttribute("role", "status");
-  const check = planCheck();
+  note.setAttribute("role", "status");
+
+  // One run: the button shows it is busy, and the note says what was made and what needs a person.
+  async function generate(req: PlanRequest): Promise<void> {
+    if (!chrome.runtime?.id) {
+      note.replaceChildren(paragraph(reloadText));
+      return;
+    }
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = msg("slidesBusy");
+    note.replaceChildren();
+    try {
+      const answer = await answerTo(req);
+      note.replaceChildren(
+        ...noteOf(answer, {
+          generate: () => void generate({ ...req, withErrors: true }),
+          skip: () => note.replaceChildren(),
+        }),
+      );
+      onDone(answer.kind === "slidesGenerated" && answer.generated.length > 0);
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
 
   button.addEventListener("click", async () => {
     const planId = planIdFromUrl(location.href);
@@ -168,56 +150,8 @@ export function watchPlanPage(): void {
       return;
     }
     popover.hide();
-    // New slides settle the overview's findings about them.
-    await generateFrom(
-      button,
-      popover.note,
-      { type: "planSlides", planId },
-      check.again,
-    );
+    await generate({ type: "planSlides", planId });
     popover.show();
   });
-
-  const place = () => {
-    const planId = planIdFromUrl(location.href);
-    const add = planId
-      ? document.querySelector('button[data-testid="order-add-plan-element"]')
-      : null;
-    if (!planId) {
-      check.show(null);
-    }
-    if (!add?.parentElement) {
-      check.host.remove();
-      button.remove();
-      check.hide();
-      popover.hide();
-      return;
-    }
-    const header = add.parentElement;
-    if (
-      button.parentElement !== header ||
-      check.host.parentElement !== header
-    ) {
-      // PCS's own button style, read from "Add" each time, since its class names change with PCS releases.
-      button.className = add.className;
-      check.button.className = add.className;
-      header.prepend(check.host, button);
-    }
-    check.show(planId);
-  };
-  // Only a plan page is watched; Turbo's navigation to and from one fires turbo:load.
-  const observer = new MutationObserver(place);
-  const watch = () => {
-    place();
-    if (planIdFromUrl(location.href)) {
-      observer.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-      });
-    } else {
-      observer.disconnect();
-    }
-  };
-  watch();
-  document.addEventListener("turbo:load", watch);
+  return { button, hide: popover.hide };
 }

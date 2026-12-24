@@ -34,6 +34,10 @@ summary {
   cursor: pointer;
 }
 
+summary:hover {
+  background: var(--pcsc-surface-hover);
+}
+
 summary::-webkit-details-marker {
   display: none;
 }

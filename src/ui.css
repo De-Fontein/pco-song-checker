@@ -51,10 +51,6 @@
   padding: 0 var(--pcsc-space-lg);
 }
 
-.pcsc-finding:hover {
-  background: var(--pcsc-surface-hover);
-}
-
 .pcsc-finding .pcsc-btn {
   margin-left: auto;
 }

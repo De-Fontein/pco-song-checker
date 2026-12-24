@@ -74,10 +74,10 @@ Line endings and encoding are not checked.
 ## Song overview on the plan page
 
 - A button left of "Generate ProPresenter Slides" on a service plan shows how much must and should be fixed in the plan's songs, with the same words as on the song page. The check starts when the plan opens, and the button shows how far it is.
-- The button opens a list in plan order: each song with its findings, must fix first. The title opens the arrangement in a new tab, where the fixes are. Informative findings are left out. Songs with nothing to fix are one line with their number.
-- Only the arrangement the plan uses is checked, with the user's own severities. A song that is in the plan twice with the same arrangement is checked once.
-- A song without an arrangement chosen, or one that can't be loaded, is named and never counts as good.
-- "Check again" checks the plan again. This also happens after slides were generated from the plan page.
+- The button opens a list in plan order: each song with its findings, must fix first. The title opens the arrangement in a new tab, where the fixes are. Informative findings are left out, except that a file couldn't be read. Songs with nothing to fix are one line with their number.
+- Only the arrangement the plan uses is checked, with the user's own severities. A song that is in the plan twice with the same arrangement is checked once. When the plan uses several arrangements of a song, their names are shown, and what is wrong with the song itself counts once.
+- A song without an arrangement chosen, one that can't be loaded, or one with a file that can't be read is named, counts as not checked and never as good.
+- "Check again" checks the plan again. This also happens after slides were generated, or after signing in for them, on the plan page.
 - Everyone who can see the plan can use it; it changes nothing in PCS.
 
 ## ProPresenter slides

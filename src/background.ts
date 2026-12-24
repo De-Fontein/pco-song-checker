@@ -9,7 +9,6 @@ import {
   tagsWithControle,
   type Detect,
   type Doc,
-  type Get,
   type Read,
 } from "./pco.ts";
 import {
@@ -49,7 +48,8 @@ export type Request =
       oldChart: string;
     }
   | PlanRequest
-  | PlanCheckRequest
+  | PlanSongsRequest
+  | PlanSongRequest
   | SettingsRequest;
 // Only the background can open the settings page.
 export type SettingsRequest = { type: "openSettings" };
@@ -62,12 +62,18 @@ export type PlanRequest = {
   withErrors?: boolean;
 };
 // The overview on the plan page asks for the songs first and then for each song, so it can show how far it is.
-export type PlanCheckRequest =
-  | { type: "planSongs"; planId: string }
-  | { type: "planSong"; songId: string; arrangementId: string };
-export type PlanCheckReply =
+type PlanSongsRequest = { type: "planSongs"; planId: string };
+type PlanSongRequest = {
+  type: "planSong";
+  songId: string;
+  arrangementId: string;
+};
+type PlanSongsReply =
   | { kind: "planSongs"; songs: PlannedSong[] }
-  // The song with only the arrangement asked for.
+  | { kind: "signedOut" }
+  | { kind: "failed"; error: string };
+// The song has only the arrangement asked for.
+type PlanSongReply =
   | { kind: "planSong"; song: Song }
   | { kind: "signedOut" }
   | { kind: "failed"; error: string };
@@ -100,6 +106,20 @@ export type PlanReply =
       failed: PlannedSong[];
     }
   | { kind: "failed"; error: string };
+
+// What each request is answered with, so a caller handles only the kinds it can get.
+type Replies = {
+  signIn: Reply;
+  signOut: Reply;
+  loadSong: Reply;
+  fix: Reply;
+  renameSequence: Reply;
+  planSlides: PlanReply;
+  planSongs: PlanSongsReply;
+  planSong: PlanSongReply;
+  openSettings: SettingsReply;
+};
+export type ReplyTo<R extends Request> = Replies[R["type"]];
 
 class SignedOut extends Error {}
 // PCO turned the grant down; other failures may pass, so the tokens stay.
@@ -536,9 +556,8 @@ type PlannedSlides = { song: Song; arrangement: Arrangement };
 async function loadPlanned(
   songId: string,
   arrangementId: string,
-  from: Get = get,
 ): Promise<PlannedSlides> {
-  const song = await loadSong(from, detect, read, songId, arrangementId);
+  const song = await loadSong(get, detect, read, songId, arrangementId);
   const arrangement = song.arrangements[0];
   if (!arrangement) {
     throw new Error(`planned arrangement not in song ${songId}`);
@@ -632,37 +651,21 @@ function planSlides(req: PlanRequest) {
   );
 }
 
-// The tag groups are the same for every song, so a plan check reads them once. A failed read isn't kept.
-const TAG_GROUPS = "/tag_groups?per_page=100";
-let tagGroups: Doc | null = null;
-const getForPlan: Get = async (path) => {
-  if (path !== TAG_GROUPS) {
-    return get(path);
-  }
-  tagGroups ??= await get(path);
-  return tagGroups;
-};
-
-async function songsToCheck(
-  req: Extract<PlanCheckRequest, { type: "planSongs" }>,
-): Promise<PlanCheckReply> {
+async function songsToCheck(req: PlanSongsRequest): Promise<PlanSongsReply> {
   if (!isId(req.planId)) {
     throw new Error(`plan check refused: plan ${req.planId}`);
   }
-  tagGroups = null;
   const songs = await plannedSongs(get, req.planId);
   console.info(`plan ${req.planId}: checking ${songs.length} songs`);
   return { kind: "planSongs", songs };
 }
 
-async function songToCheck(
-  req: Extract<PlanCheckRequest, { type: "planSong" }>,
-): Promise<PlanCheckReply> {
+async function songToCheck(req: PlanSongRequest): Promise<PlanSongReply> {
   const { songId, arrangementId } = req;
   if (!isId(songId) || !isId(arrangementId)) {
     throw new Error(`plan check refused: song ${songId}/${arrangementId}`);
   }
-  const { song } = await loadPlanned(songId, arrangementId, getForPlan);
+  const { song } = await loadPlanned(songId, arrangementId);
   return { kind: "planSong", song };
 }
 
@@ -674,9 +677,7 @@ function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function handle(
-  req: Request,
-): Promise<Reply | PlanReply | PlanCheckReply | SettingsReply> {
+async function handle(req: Request): Promise<ReplyTo<Request>> {
   if (req.type === "openSettings") {
     await chrome.runtime.openOptionsPage();
     return { kind: "settingsOpened" };
