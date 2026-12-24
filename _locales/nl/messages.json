@@ -211,7 +211,7 @@
     "message": "Geen bladmuziek bij de toonsoort \"Origineel\""
   },
   "ruleOpwekkingLeadSheet": {
-    "message": "Controleer of dit de originele bladmuziek van Opwekking is. De bestandsnaam daarvan lijkt op OPWV0123LS.pdf."
+    "message": "Controleer of dit de originele bladmuziek van Opwekking is. De bestandsnaam hoort eruit te zien als OPWV0123LS.pdf."
   },
   "ruleOpwekkingLeadSheetTitle": {
     "message": "Bladmuziek is misschien niet van Opwekking"
