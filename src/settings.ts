@@ -25,12 +25,20 @@ import {
   statusIcon,
   themedRoot,
 } from "./ui.ts";
+import { onTheme } from "./theme.ts";
 
 // What the browser has stored. A choice shows up here once it is saved, so the page never shows one that isn't.
 let saved: SavedSettings = { settings: defaults, failed: false };
 let group = groupNames[0]!;
 
-const root = themedRoot(document.querySelector("#settings")!, css);
+const host = document.querySelector<HTMLElement>("#settings")!;
+const root = themedRoot(host, css);
+// The window behind the page shows when you scroll past its end, and has the scrollbar.
+onTheme((theme) => {
+  const { style } = document.documentElement;
+  style.background = getComputedStyle(host).backgroundColor;
+  style.colorScheme = theme;
+});
 const nav = el("nav", { ariaLabel: msg("settingsTitle") });
 const total = el("div", { className: "total" });
 const heading = el("h2");
