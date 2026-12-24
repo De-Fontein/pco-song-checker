@@ -207,6 +207,10 @@ export function planCheck() {
 
   // The new list has new links, so someone on a link with the keyboard is put back on the same one.
   function drawList() {
+    // The texts are gone after an extension update; draw() then says to reload.
+    if (!chrome.runtime?.id) {
+      return;
+    }
     const root = list.getRootNode() as ShadowRoot;
     const focused = root.activeElement?.getAttribute("href");
     list.replaceChildren(...listOf(overviewOf(shown, chosen.settings)));
