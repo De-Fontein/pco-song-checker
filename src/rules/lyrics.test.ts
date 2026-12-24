@@ -224,6 +224,7 @@ test("a dash with spaces around it is a warning, a hyphen inside a word is fine"
     "(1) - Heer, U bent goed",
     "[C] - [G]",
     "[C] - Heer",
+    "[C maj7] - Heer",
     "ever[C]-[G]living",
     "Heer -[G]U bent goed",
     "Heer[C]- U bent goed",
