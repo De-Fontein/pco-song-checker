@@ -1,9 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isHeaded, linesOf, sectionsOf } from "./chart.ts";
-import { sequenceRules } from "./sequence.ts";
+import { sequenceRules as checks } from "./sequence.ts";
+import { withSeverities } from "./severity.ts";
 import { defaults } from "./settings.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
+
+// With the default severities, as the checker shows them.
+const sequenceRules = (...args: Parameters<typeof checks>) =>
+  withSeverities(checks(...args), {});
 
 const base = amazingGrace.arrangements[0]!;
 

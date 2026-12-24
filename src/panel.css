@@ -83,3 +83,12 @@ summary::-webkit-details-marker {
 .pcsc-push {
   margin-left: auto;
 }
+
+.pcsc-actions {
+  flex-wrap: wrap;
+}
+
+.account {
+  display: flex;
+  gap: var(--pcsc-space-sm);
+}

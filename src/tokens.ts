@@ -44,6 +44,8 @@ const themed = {
     "0 4px 16px rgba(0, 0, 0, 0.12)",
     "0 8px 24px rgba(0, 0, 0, 0.5)",
   ],
+  // Ours too: what lies behind an open dialog.
+  backdrop: ["rgba(0, 0, 0, 0.4)", "rgba(0, 0, 0, 0.6)"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 const fixed = {

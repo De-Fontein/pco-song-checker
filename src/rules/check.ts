@@ -5,9 +5,16 @@ import { chordRules } from "./chords.ts";
 import { lyricsRules } from "./lyrics.ts";
 import { sequenceRules } from "./sequence.ts";
 import { defaults, type Settings } from "./settings.ts";
+import { withSeverities } from "./severity.ts";
 import { slidesRule } from "./slides.ts";
 import { songRules } from "./song.ts";
-import type { Finding, Song, Status } from "./types.ts";
+import {
+  check,
+  type Check,
+  type Finding,
+  type Song,
+  type Status,
+} from "./types.ts";
 
 export type Report = {
   song: Finding[];
@@ -18,11 +25,13 @@ const hasError = (findings: Finding[]) =>
   findings.some((f) => f.status === "error");
 
 export function checkSong(song: Song, settings: Settings = defaults): Report {
-  const songFindings = songRules(song, settings);
+  const chosen = (checks: Check[]) =>
+    withSeverities(checks, settings.severities);
+  const songFindings = chosen(songRules(song, settings));
   return {
     song: songFindings,
     arrangements: song.arrangements.map((a) => {
-      const findings = [
+      const findings = chosen([
         ...arrangementRules(a, song),
         ...sequenceRules(a, settings),
         ...lyricsRules(a, song, settings),
@@ -30,12 +39,11 @@ export function checkSong(song: Song, settings: Settings = defaults): Report {
         ...chordRules(a, settings),
         ...bilingualRules(a, song, settings),
         slidesRule(a, song),
-      ];
+      ]);
       const open = hasError(songFindings) || hasError(findings);
-      findings.push({
-        rule: "ruleControleDone",
-        status: a.controle === "Done" && open ? "error" : "pass",
-      });
+      // Judged last: only what is still an error after the chosen severities keeps Controle from "Done".
+      const controleDone = !(a.controle === "Done" && open);
+      findings.push(...chosen([check("ruleControleDone", controleDone)]));
       return { id: a.id, name: a.name, findings };
     }),
   };

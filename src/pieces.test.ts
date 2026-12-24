@@ -5,22 +5,22 @@ import type { Finding } from "./rules/types.ts";
 
 const text = "VERSE\nHeer, U bent goed en trouw\n\n\nAmen";
 const long: Finding = {
-  rule: "long",
+  rule: "ruleLineLength",
   status: "error",
   marks: [{ line: 1, start: 0, end: 26 }],
 };
 const pronoun: Finding = {
-  rule: "pronoun",
+  rule: "ruleDeityPronouns",
   status: "info",
   marks: [{ line: 1, start: 6, end: 7 }],
 };
 const empty: Finding = {
-  rule: "empty",
+  rule: "ruleEmptyLines",
   status: "warning",
   marks: [{ line: 3, start: 0, end: 0 }],
 };
 const stale: Finding = {
-  rule: "stale",
+  rule: "ruleDivineNames",
   status: "warning",
   marks: [
     { line: 1, start: 0, end: 27 }, // one past the end of its line
@@ -37,9 +37,9 @@ const show = (t: string, fs: Finding[]) =>
 test("overlapping marks split the text, worst finding first", () => {
   assert.deepEqual(show(text, [pronoun, long]), [
     ["VERSE\n", ""],
-    ["Heer, ", "long"],
-    ["U", "long+pronoun"],
-    [" bent goed en trouw", "long"],
+    ["Heer, ", "ruleLineLength"],
+    ["U", "ruleLineLength+ruleDeityPronouns"],
+    [" bent goed en trouw", "ruleLineLength"],
     ["\n\n\nAmen", ""],
   ]);
 });
@@ -47,7 +47,7 @@ test("overlapping marks split the text, worst finding first", () => {
 test("an empty line gets an empty piece, marks past the text are dropped", () => {
   assert.deepEqual(show(text, [empty, stale]), [
     ["VERSE\nHeer, U bent goed en trouw\n\n", ""],
-    ["", "empty"],
+    ["", "ruleEmptyLines"],
     ["\nAmen", ""],
   ]);
 });

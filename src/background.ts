@@ -14,17 +14,17 @@ import {
 import {
   apiFixes,
   changeFor,
-  fixableFindings,
   sequenceAfterHeaderFix,
   type Change,
-  type Fixable,
 } from "./rules/changes.ts";
 import { slidesOf, type Slides } from "./propresenter/slides.ts";
 import { checkSong, summarize } from "./rules/check.ts";
-import { defaults } from "./rules/settings.ts";
+import { defaults, type Settings } from "./rules/settings.ts";
+import type { RuleId, Severities } from "./rules/severity.ts";
 import { slidesState } from "./rules/slides.ts";
 import type { Arrangement, Song } from "./rules/types.ts";
 import { challengeFor, randomString } from "./pkce.ts";
+import { loadSettings } from "./saved-settings.ts";
 
 // A public OAuth app: PCO requires PKCE and issues no secret for it, so the client ID is not a secret.
 const CLIENT_ID =
@@ -39,7 +39,7 @@ export type Request =
   | { type: "signOut" }
   | { type: "loadSong"; songId: string }
   // Only which finding to fix: the background works out what to write, so a page can't make it write anything else.
-  | { type: "fix"; songId: string; arrangementId: string | null; rule: string }
+  | { type: "fix"; songId: string; arrangementId: string | null; rule: RuleId }
   // After "Fix headers" in the editor: the chart before the fix, so the background can rename the sequence the same way.
   | {
       type: "renameSequence";
@@ -47,7 +47,12 @@ export type Request =
       arrangementId: string;
       oldChart: string;
     }
-  | PlanRequest;
+  | PlanRequest
+  | SettingsRequest;
+// Only the background can open the settings page.
+export type SettingsRequest = { type: "openSettings" };
+export type SettingsReply =
+  { kind: "settingsOpened" } | { kind: "failed"; error: string };
 // withErrors: the user said yes to slides for songs with errors too.
 export type PlanRequest = {
   type: "planSlides";
@@ -55,12 +60,11 @@ export type PlanRequest = {
   withErrors?: boolean;
 };
 export type Reply =
-  // fixable: the findings with a Fix button (none without edit rights); saved: this request wrote a fix.
+  // saved: this request wrote a fix.
   | {
       kind: "loaded";
       song: Song;
       canEdit: boolean;
-      fixable: Fixable[];
       saved: boolean;
     }
   | { kind: "signedOut" }
@@ -73,6 +77,8 @@ export type PlanReply =
   // the others. skipped: songs with errors that need slides, for the note to ask about.
   | {
       kind: "slidesGenerated";
+      // The defaults decided which songs were skipped.
+      settingsFailed: boolean;
       generated: PlannedSong[];
       upToDate: PlannedSong[];
       skipped: PlannedSong[];
@@ -435,14 +441,7 @@ const read: Read = async (attachmentId) => {
 };
 
 async function loaded(song: Song, saved = false): Promise<Reply> {
-  const editable = await canEdit();
-  return {
-    kind: "loaded",
-    song,
-    canEdit: editable,
-    fixable: editable ? fixableFindings(song) : [],
-    saved,
-  };
+  return { kind: "loaded", song, canEdit: await canEdit(), saved };
 }
 
 // Reloads the song as PCO has it now, not as the panel last saw it, so a fix never undoes a newer edit;
@@ -473,12 +472,13 @@ async function applyFix(
   return loaded(await loadSong(get, detect, read, song.id), true);
 }
 
-function fix(req: Extract<Request, { type: "fix" }>): Promise<Reply> {
+async function fix(req: Extract<Request, { type: "fix" }>): Promise<Reply> {
   if (!Object.hasOwn(apiFixes, req.rule)) {
     throw new Error(`fix refused: ${req.rule} has no API fix`);
   }
+  const { settings } = await loadSettings();
   return applyFix(req.songId, req.arrangementId, req.rule, (song) =>
-    changeFor(song, req.rule, req.arrangementId),
+    changeFor(song, req.rule, req.arrangementId, settings),
   );
 }
 
@@ -506,8 +506,18 @@ function renameSequence(
 }
 
 // Slides made from a song with errors would show what the checker calls wrong, so those wait for the user's yes.
-const hasErrors = (song: Song, arrangement: Arrangement) =>
-  summarize(checkSong(song), arrangement.id).errors > 0;
+// The slides themselves don't count, however serious someone made those rules: generating is their fix.
+const slidesAside: Severities = {
+  ruleSlidesMissing: "none",
+  ruleSlidesOutdated: "none",
+};
+function hasErrors(song: Song, arrangement: Arrangement, settings: Settings) {
+  const report = checkSong(song, {
+    ...settings,
+    severities: { ...settings.severities, ...slidesAside },
+  });
+  return summarize(report, arrangement.id).errors > 0;
+}
 
 type PlannedSlides = { song: Song; arrangement: Arrangement };
 
@@ -528,6 +538,7 @@ type Outcome = "generated" | "upToDate" | "skipped" | "noSlides" | "handMade";
 async function generateOne(
   { song, arrangement }: PlannedSlides,
   withErrors: boolean,
+  settings: Settings,
 ): Promise<Outcome> {
   const state = slidesState(song, arrangement);
   if (state === "impossible") {
@@ -539,7 +550,7 @@ async function generateOne(
   if (state === "unread") {
     throw new Error("the attached slides couldn't be downloaded");
   }
-  if (!withErrors && hasErrors(song, arrangement)) {
+  if (!withErrors && hasErrors(song, arrangement, settings)) {
     return "skipped";
   }
   await write(song, { kind: "slides", arrangementId: arrangement.id });
@@ -564,6 +575,7 @@ async function generateSlides(
     noArrangement: [],
     failed: [],
   };
+  const { settings, failed: settingsFailed } = await loadSettings();
   for (const planned of songs) {
     const { songId, arrangementId } = planned;
     let title = planned.title;
@@ -576,7 +588,7 @@ async function generateSlides(
       const outcome = await oneAtATime(async () => {
         const item = await loadPlanned(songId, arrangementId);
         title = item.song.title;
-        return generateOne(item, withErrors);
+        return generateOne(item, withErrors, settings);
       });
       songsBy[outcome].push({ ...planned, title });
     } catch (e) {
@@ -593,7 +605,7 @@ async function generateSlides(
       `${songsBy.handMade.length} made by hand, ${songsBy.noArrangement.length} without arrangement, ` +
       `${songsBy.failed.length} failed`,
   );
-  return { kind: "slidesGenerated", ...songsBy };
+  return { kind: "slidesGenerated", settingsFailed, ...songsBy };
 }
 
 const isId = (id: string) => /^\d+$/.test(id);
@@ -615,7 +627,13 @@ function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function handle(req: Request): Promise<Reply | PlanReply> {
+async function handle(
+  req: Request,
+): Promise<Reply | PlanReply | SettingsReply> {
+  if (req.type === "openSettings") {
+    await chrome.runtime.openOptionsPage();
+    return { kind: "settingsOpened" };
+  }
   if (req.type === "signIn") {
     return signIn().then(() => ({ kind: "signedIn" }));
   }

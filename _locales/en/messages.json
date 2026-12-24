@@ -118,7 +118,116 @@
     "message": "Should fix"
   },
   "statusInfo": {
-    "message": "Check"
+    "message": "Informative"
+  },
+  "severityNone": {
+    "message": "None"
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "settingsNotOpened": {
+    "message": "Settings didn't open"
+  },
+  "settingsNotLoaded": {
+    "message": "Couldn't load your settings, so every rule has its default severity."
+  },
+  "settingsTitle": {
+    "message": "PCO Song Checker settings"
+  },
+  "settingsIntro": {
+    "message": "Choose how serious each rule is. Slides wait for what must be fixed. With None, the rule isn't checked. Your choices apply only to you."
+  },
+  "settingsSong": {
+    "message": "Song"
+  },
+  "settingsArrangement": {
+    "message": "Arrangement"
+  },
+  "settingsSequence": {
+    "message": "Sequence"
+  },
+  "settingsLyrics": {
+    "message": "Lyrics"
+  },
+  "settingsCapitals": {
+    "message": "Capitals"
+  },
+  "settingsChords": {
+    "message": "Chords"
+  },
+  "settingsBilingual": {
+    "message": "Bilingual songs"
+  },
+  "settingsProPresenter": {
+    "message": "ProPresenter"
+  },
+  "settingsNoneChanged": {
+    "message": "All rules on default"
+  },
+  "settingsOneChanged": {
+    "message": "1 rule changed"
+  },
+  "settingsManyChanged": {
+    "message": "$COUNT$ rules changed",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsDefaultOption": {
+    "message": "$SEVERITY$ (default)",
+    "placeholders": {
+      "severity": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsDefault": {
+    "message": "Default: $SEVERITY$",
+    "placeholders": {
+      "severity": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsReset": {
+    "message": "Reset"
+  },
+  "settingsResetRule": {
+    "message": "Reset: $RULE$",
+    "placeholders": {
+      "rule": {
+        "content": "$1"
+      }
+    }
+  },
+  "settingsResetAll": {
+    "message": "Reset all to default"
+  },
+  "settingsResetAllTitle": {
+    "message": "Reset all rules to default?"
+  },
+  "settingsResetAllText": {
+    "message": "You lose all the choices you made here."
+  },
+  "settingsResetAllYes": {
+    "message": "Reset all"
+  },
+  "settingsResetAllNo": {
+    "message": "Keep my choices"
+  },
+  "settingsSaved": {
+    "message": "Saved"
+  },
+  "settingsNotSaved": {
+    "message": "Not saved: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
   },
   "ruleCcliNumber": {
     "message": "Fill in the CCLI number of the song."
@@ -365,6 +474,12 @@
   },
   "ruleLineLengthTitle": {
     "message": "Lines too long"
+  },
+  "ruleLineLengthFull": {
+    "message": "Shorten these lines or split the block. The block is already full, so when a line wraps, the last line falls off the slide."
+  },
+  "ruleLineLengthFullTitle": {
+    "message": "Lines too long in a full block"
   },
   "ruleTrailingSpaces": {
     "message": "Remove the spaces at the end of these lines."

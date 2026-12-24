@@ -1,10 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { linesOf, lyricsOf, sungText } from "./chart.ts";
-import { lyricsRules } from "./lyrics.ts";
+import { lyricsRules as checks } from "./lyrics.ts";
+import { withSeverities } from "./severity.ts";
 import { defaults } from "./settings.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 import type { Finding, Song } from "./types.ts";
+
+// With the default severities, as the checker shows them.
+const lyricsRules = (...args: Parameters<typeof checks>) =>
+  withSeverities(checks(...args), {});
 
 const base = amazingGrace.arrangements[0]!;
 const dutch: Partial<Song> = { taal: "Nederlands" };
@@ -142,19 +147,24 @@ test("a blank line between a header and its lyrics is a warning", () => {
   }
 });
 
-test("lines over 44 characters: a warning, an error in a full block", () => {
+test("lines over 44 characters: a warning, an error of its own in a full block", () => {
   const long = "Dit is een regel die net iets te lang is, ja!"; // 45 characters
-  assert.equal(status("VERSE\nKort\n" + long, "ruleLineLength"), "warning");
-  assert.deepEqual(
-    find(check("VERSE\nEen\nTwee\nDrie\n" + long), "ruleLineLength"),
-    { rule: "ruleLineLength", status: "error", details: [long] },
-  );
-  assert.equal(
-    status(`VERSE\n${long}\n\nEen\nTwee\nDrie\n${long}`, "ruleLineLength"),
-    "error",
-    "one of the long lines is in a full block",
-  );
-  assert.equal(status("VERSE\n" + long.slice(0, 44), "ruleLineLength"), "pass");
+  const both = (chart: string) => [
+    status(chart, "ruleLineLength"),
+    status(chart, "ruleLineLengthFull"),
+  ];
+  assert.deepEqual(both("VERSE\nKort\n" + long), ["warning", "pass"]);
+  const full = "VERSE\nEen\nTwee\nDrie\n" + long;
+  assert.deepEqual(both(full), ["pass", "error"]);
+  assert.deepEqual(find(check(full), "ruleLineLengthFull"), {
+    rule: "ruleLineLengthFull",
+    status: "error",
+    details: [long],
+  });
+  const mixed = `VERSE\n${long}\n\nEen\nTwee\nDrie\n${long.toUpperCase()}`;
+  assert.deepEqual(marked(mixed, "ruleLineLength"), [long]);
+  assert.deepEqual(marked(mixed, "ruleLineLengthFull"), [long.toUpperCase()]);
+  assert.deepEqual(both("VERSE\n" + long.slice(0, 44)), ["pass", "pass"]);
 });
 
 test("trailing spaces, several empty lines, special characters", () => {

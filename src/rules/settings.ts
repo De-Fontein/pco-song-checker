@@ -1,3 +1,5 @@
+import type { Severities } from "./severity.ts";
+
 // What De Fontein may change (REQUIREMENTS.md, Settings); the rest of the rules is fixed and lives with each rule.
 export const defaults = {
   arrangementNameBundels: [
@@ -28,6 +30,8 @@ export const defaults = {
     "OUTRO",
     "ENDING",
   ],
+  // What someone chose on the settings page; each rule has its own default.
+  severities: {} as Severities,
 };
 
 export type Settings = typeof defaults;

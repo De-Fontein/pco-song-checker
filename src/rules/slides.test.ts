@@ -2,12 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fingerprintOf } from "../propresenter/slides.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
+import { withSeverities } from "./severity.ts";
 import { slidesRule, slidesState } from "./slides.ts";
 import type { Arrangement } from "./types.ts";
 
 const base = amazingGrace.arrangements[0]!;
 const rule = (over: Partial<Arrangement>) =>
-  slidesRule({ ...base, ...over }, amazingGrace);
+  withSeverities([slidesRule({ ...base, ...over }, amazingGrace)], {})[0]!;
 const current = { fingerprint: fingerprintOf(amazingGrace, base) };
 
 test("slides that are not attached are missing", () => {

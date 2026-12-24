@@ -1,8 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arrangementRules } from "./arrangement.ts";
+import { arrangementRules as checks } from "./arrangement.ts";
+import { withSeverities } from "./severity.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 import type { Arrangement, Attachment, Finding, Key, Song } from "./types.ts";
+
+// With the default severities, as the checker shows them.
+const arrangementRules = (...args: Parameters<typeof checks>) =>
+  withSeverities(checks(...args), {});
 
 const base = amazingGrace.arrangements[0]!;
 const status = (

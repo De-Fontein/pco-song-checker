@@ -9,6 +9,7 @@ import {
   sectionsOf,
 } from "./chart.ts";
 import type { Settings } from "./settings.ts";
+import type { RuleId } from "./severity.ts";
 import type { Finding, Mark } from "./types.ts";
 
 // The chord chart after a fix. Mark-based fixes use the marks of a finding made from this same text.
@@ -81,7 +82,7 @@ const plain: Record<string, string> = {
 const chordToken = new RegExp(`${chords.source}|\\p{L}+`, "gu");
 
 // Only fixes that are safe without a person: the rest stay findings.
-export const fixes: Record<string, Fix> = {
+export const fixes: Partial<Record<RuleId, Fix>> = {
   ruleTrailingSpaces: byMarks(replace(() => "")),
   ruleEmptyLines: byMarks(() => null),
   ruleHeaderBlankLine: byMarks(() => null),

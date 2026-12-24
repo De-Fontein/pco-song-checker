@@ -29,7 +29,7 @@ Every text in the extension and the emails uses the same word for the same thing
 - **empty line** (_lege regel_), **lead sheet** (_bladmuziek_), **time signature** (_maatsoort_), **key** (_toonsoort_), **lyrics** (_liedtekst_), **sequence** (_volgorde_)
 - **instruction** (_aanwijzing_): a note like (To Chorus)
 - **repeat** (_herhaling_): a note like (x2)
-- **must fix** (_verplicht_) and **should fix** (_aanbevolen_): how serious a finding is
+- **must fix** (_verplicht_), **should fix** (_aanbevolen_) and **informative** (_informatief_): how serious a finding is; **none** (_geen_) in the settings: the rule isn't checked
 
 ## Song rules
 
@@ -122,7 +122,7 @@ The lyrics are not empty. _(must)_
 A block is the lines between two empty lines, not counting the label. In ProPresenter each block becomes one slide, and it still belongs to the section above it.
 
 - A block has at most 4 lines for Dutch songs and 2 for other languages (Taal Engels or Overig), because ProPresenter shows the translation underneath. _(must)_ Splitting is done by hand, since it depends on how the song is sung.
-- A line has at most 44 characters. _(should)_ In a block that already has the maximum number of lines it's a _must_, because ProPresenter then wraps the line and the last line falls off the slide.
+- A line has at most 44 characters. _(should)_ In a block that already has the maximum number of lines this is a rule of its own, a _must_, because ProPresenter then wraps the line and the last line falls off the slide.
 - Trailing spaces are removed. _(fix)_
 - Several empty lines in a row become one. _(fix)_
 - Curly quotes, tabs, non-breaking spaces and emoji are replaced with plain characters. _(fix)_
@@ -146,7 +146,18 @@ Capitals are the hardest thing to get right automatically, so most of this only 
 
 ## Settings
 
-Only things that really differ, with De Fontein's values as defaults:
+Not every church has De Fontein's rules, so everyone can choose how serious each rule is.
+
+- The settings page lists every rule, one group at a time: must fix, should fix, informative or none. The severities in this document are the defaults.
+- A rule set to none isn't checked, and doesn't count as passed either.
+- The choices count everywhere in the extension: the panel, the marks in the lyrics, the fix buttons, which songs wait for slides, and whether Controle may be "Done". Missing or outdated slides never hold back making them.
+- They are saved in the browser, for one person. The browser may sync them to that person's other devices. Only choices that differ from the default are saved.
+- The page opens from "Settings" in the panel and from the browser's own extension menu. Open songs follow a change without a reload.
+- When the settings can't be loaded, the defaults count, and the panel and the note after generating slides say so.
+- The song check emails always use the defaults.
+- Findings that only say what the checker did, like "EN-NL.txt not checked", aren't on the page.
+
+These differ between churches too, but have no setting yet and use De Fontein's values:
 
 - maximum lines per block, for Dutch and for other languages
 - maximum characters per line

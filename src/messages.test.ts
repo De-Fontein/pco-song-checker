@@ -1,11 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { defaultSeverity, notices } from "./rules/severity.ts";
 
 const messages = JSON.parse(readFileSync("_locales/en/messages.json", "utf8"));
 const rules = new Set<string>(
   readdirSync("src/rules")
-    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+    // severity.ts lists the rules itself, so a rule that no longer exists would never be missed.
+    .filter(
+      (f) =>
+        f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "severity.ts",
+    )
     .flatMap(
       (f) =>
         readFileSync(`src/rules/${f}`, "utf8").match(/\brule[A-Z]\w+/g) ?? [],
@@ -18,6 +23,13 @@ test("every rule has a sentence and a short title", () => {
     assert.ok(messages[rule]?.message, `${rule} has no message`);
     assert.ok(messages[`${rule}Title`]?.message, `${rule} has no Title`);
   }
+});
+
+test("every rule is on the settings page or is a notice", () => {
+  assert.deepEqual(
+    [...rules].sort(),
+    [...Object.keys(defaultSeverity), ...notices].sort(),
+  );
 });
 
 // Reads the source as text, which Stryker rewrites, so stryker.config.json leaves this file out.

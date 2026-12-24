@@ -1,8 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { songRules } from "./song.ts";
+import { songRules as checks } from "./song.ts";
+import { withSeverities } from "./severity.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 import type { Finding, Song } from "./types.ts";
+
+// With the default severities, as the checker shows them.
+const songRules = (...args: Parameters<typeof checks>) =>
+  withSeverities(checks(...args), {});
 
 const status = (song: Partial<Song>, rule: string) =>
   songRules({ ...amazingGrace, ...song }).find((f: Finding) => f.rule === rule)

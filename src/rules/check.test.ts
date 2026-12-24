@@ -37,6 +37,7 @@ test("Amazing Grace as it is in PCS", () => {
     ruleDuplicateSections: "pass",
     ruleBlockLines: "error",
     ruleLineLength: "pass",
+    ruleLineLengthFull: "pass",
     ruleTrailingSpaces: "pass",
     ruleEmptyLines: "pass",
     ruleSpecialCharacters: "pass",

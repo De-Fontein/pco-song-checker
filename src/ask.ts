@@ -1,9 +1,17 @@
-import type { PlanReply, PlanRequest, Reply, Request } from "./background.ts";
+import type {
+  PlanReply,
+  PlanRequest,
+  Reply,
+  Request,
+  SettingsReply,
+  SettingsRequest,
+} from "./background.ts";
 
-// The plan's requests have their own replies, so a caller handles only the kinds it can get.
+// The plan's requests and the settings request have their own replies, so a caller handles only the kinds it can get.
 export type Ask = {
   (req: PlanRequest): Promise<PlanReply>;
-  (req: Exclude<Request, PlanRequest>): Promise<Reply>;
+  (req: SettingsRequest): Promise<SettingsReply>;
+  (req: Exclude<Request, PlanRequest | SettingsRequest>): Promise<Reply>;
 };
 
 // sendMessage throws right away, not in its promise, once an extension update cut this script off.

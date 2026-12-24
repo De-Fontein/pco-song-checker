@@ -9,7 +9,7 @@ import {
 } from "./chart.ts";
 import type { Settings } from "./settings.ts";
 import { taalOf } from "./song.ts";
-import { found, type Arrangement, type Finding, type Song } from "./types.ts";
+import { found, type Arrangement, type Check, type Song } from "./types.ts";
 
 export const divineNames = [
   "God",
@@ -38,7 +38,7 @@ export function capitalRules(
   a: Arrangement,
   song: Song,
   settings: Settings,
-): Finding[] {
+): Check[] {
   const all = linesOf(a.chordChart);
   const sections = sectionsOf(all, settings).map((s) => ({
     ...s,
@@ -91,22 +91,19 @@ export function capitalRules(
   );
 
   return [
-    found("ruleDivineNames", "error", misspelled, misspelledMarks),
+    found("ruleDivineNames", misspelled, misspelledMarks),
     found(
       "ruleDeityPronouns",
-      "info",
       distinctMatches(lines, pronouns),
       marksOf(inChart, wordsRegex(pronouns)),
     ),
     found(
       "ruleDivineTitles",
-      "info",
       distinctMatches(lines, divineTitles),
       marksOf(inChart, wordsRegex(divineTitles)),
     ),
     found(
       "ruleMidSentenceCapital",
-      "info",
       midSentence.map((l) => l.text.trim()),
       firstWords,
     ),

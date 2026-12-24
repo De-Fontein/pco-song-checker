@@ -1,3 +1,5 @@
+import type { RuleId } from "./severity.ts";
+
 export type Attachment = {
   filename: string;
   pcoType: string;
@@ -56,20 +58,28 @@ export type Status = "pass" | "warning" | "error" | "info";
 // A place in the chord chart: line index, and start and end within that line (string indices, as the editor counts).
 export type Mark = { line: number; start: number; end: number };
 
+// What a rule says: only whether it passes. How serious a failure is comes from severity.ts.
 // rule is a message name in _locales; details are values from the song, not text to translate.
-export type Finding = {
-  rule: string;
-  status: Status;
+export type Check = {
+  rule: RuleId;
+  passed: boolean;
   details?: string[];
   marks?: Mark[];
 };
+export type Finding = Omit<Check, "passed"> & { status: Status };
 
+export const check = (rule: RuleId, passed: boolean): Check => ({
+  rule,
+  passed,
+});
+// Passes when there is nothing to name or to mark.
 export const found = (
-  rule: string,
-  status: "warning" | "error" | "info",
+  rule: RuleId,
   details: string[],
-  marks: Mark[],
-): Finding =>
-  details.length ? { rule, status, details, marks } : { rule, status: "pass" };
-export const flag = (rule: string, marks: Mark[]): Finding =>
-  marks.length ? { rule, status: "warning", marks } : { rule, status: "pass" };
+  marks?: Mark[],
+): Check =>
+  details.length
+    ? { rule, passed: false, details, ...(marks && { marks }) }
+    : check(rule, true);
+export const flag = (rule: RuleId, marks: Mark[]): Check =>
+  marks.length ? { rule, passed: false, marks } : check(rule, true);
