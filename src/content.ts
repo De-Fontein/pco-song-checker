@@ -1,5 +1,6 @@
 import css from "./panel.css";
 import type { Reply } from "./background.ts";
+import { accountButtons } from "./account.ts";
 import { ask } from "./ask.ts";
 import { clearMarks, replaceText, selectMark, showMarks } from "./marks.ts";
 import { pageFromUrl } from "./page.ts";
@@ -331,37 +332,13 @@ function footer(ccliNumber: number | null = null) {
       ),
     );
   }
-  const settingsButton: HTMLButtonElement = el("button", {
-    type: "button",
-    className: "pcsc-btn pcsc-btn-text",
-    textContent: msg("settings"),
-    onclick: () => openSettings(settingsButton),
-  });
   f.append(
-    // Together, so in Dutch both go to the next line when the row is full.
-    el(
-      "span",
-      { className: "pcsc-push account" },
-      settingsButton,
-      el("button", {
-        type: "button",
-        className: "pcsc-btn pcsc-btn-quiet",
-        textContent: msg("signOut"),
-        onclick: () => signOut(),
-      }),
-    ),
+    accountButtons({
+      settingsOpened: () => toggle(false),
+      signOut: () => void signOut(),
+    }),
   );
   return f;
-}
-
-async function openSettings(settingsButton: HTMLButtonElement) {
-  const res = await ask({ type: "openSettings" });
-  if (res.kind === "failed") {
-    settingsButton.textContent = msg("settingsNotOpened");
-    settingsButton.title = res.error;
-    return;
-  }
-  toggle(false);
 }
 
 const notPassed = (findings: Finding[]) =>

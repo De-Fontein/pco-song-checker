@@ -158,10 +158,33 @@ label {
   color: var(--pcsc-ink-muted);
 }
 
+/* Room for the "Default: …" line, so changing a rule doesn't move the rules below it. */
+.pick {
+  min-height: calc(
+    var(--pcsc-size-button) + var(--pcsc-space-xs) + var(--pcsc-size-target)
+  );
+}
+
+.select {
+  position: relative;
+}
+
+/* Our own arrow: the browser's sits against the edge once the select has a border. */
+.select svg {
+  position: absolute;
+  top: calc((var(--pcsc-size-button) - var(--pcsc-size-icon)) / 2);
+  right: var(--pcsc-space-md);
+  color: var(--pcsc-ink-muted);
+  pointer-events: none;
+}
+
 select {
+  appearance: none;
+  display: block;
   width: 100%;
   height: var(--pcsc-size-button);
-  padding: 0 var(--pcsc-space-sm);
+  padding: 0 calc(var(--pcsc-space-md) * 2 + var(--pcsc-size-icon)) 0
+    var(--pcsc-space-md);
   border: 1px solid var(--pcsc-border-strong);
   border-radius: var(--pcsc-radius-md);
   background: var(--pcsc-surface);

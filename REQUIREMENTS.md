@@ -78,6 +78,7 @@ Line endings and encoding are not checked.
 - Only the arrangement the plan uses is checked, with the user's own severities. A song that is in the plan twice with the same arrangement is checked once. When the plan uses several arrangements of a song, their names are shown, and what is wrong with the song itself counts once.
 - A song without an arrangement chosen, one that can't be loaded, or one with a file that can't be read is named, counts as not checked and never as good.
 - "Check again" checks the plan again. This also happens after slides were generated, or after signing in for them, on the plan page.
+- "Settings" and "Sign out" are in the list's footer, as in the checker's menu on the song page.
 - Everyone who can see the plan can use it; it changes nothing in PCS.
 
 ## ProPresenter slides

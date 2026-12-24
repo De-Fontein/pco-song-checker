@@ -6,6 +6,11 @@
     <link rel="icon" href="icons/icon-32.png" />
     <title>PCO Song Checker</title>
     <style>
+      /* A long group scrolls and a short one doesn't. Always a scrollbar, so the page doesn't move sideways;
+         scrollbar-gutter had no effect on the page in Chromium. */
+      html {
+        overflow-y: scroll;
+      }
       body {
         margin: 0;
       }

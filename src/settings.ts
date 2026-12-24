@@ -17,7 +17,14 @@ import {
   saveSeverity,
   type SavedSettings,
 } from "./saved-settings.ts";
-import { el, msg, severityName, statusIcon, themedRoot } from "./ui.ts";
+import {
+  actionIcon,
+  el,
+  msg,
+  severityName,
+  statusIcon,
+  themedRoot,
+} from "./ui.ts";
 
 // What the browser has stored. A choice shows up here once it is saved, so the page never shows one that isn't.
 let saved: SavedSettings = { settings: defaults, failed: false };
@@ -122,7 +129,11 @@ function ruleRow(rule: ChoosableRule) {
       }),
     ),
   );
-  const pick = el("div", { className: "pick" }, select);
+  const pick = el(
+    "div",
+    { className: "pick" },
+    el("div", { className: "select" }, select, actionIcon("chevronDown")),
+  );
   if (severity !== standard) {
     pick.append(
       el(
@@ -220,26 +231,27 @@ document.documentElement.lang = chrome.i18n.getUILanguage().startsWith("nl")
   ? "nl"
   : "en";
 document.title = msg("settingsTitle");
-root.append(
+const page = el(
+  "div",
+  { className: "page" },
   el(
-    "div",
-    { className: "page" },
+    "header",
+    {},
     el(
-      "header",
-      {},
-      el(
-        "div",
-        { className: "name" },
-        el("img", { src: "icons/icon-48.png", width: 32, height: 32, alt: "" }),
-        el("h1", { textContent: msg("settingsTitle") }),
-      ),
-      el("p", { textContent: msg("settingsIntro") }),
+      "div",
+      { className: "name" },
+      el("img", { src: "icons/icon-48.png", width: 32, height: 32, alt: "" }),
+      el("h1", { textContent: msg("settingsTitle") }),
     ),
-    el("div", { className: "side" }, nav, total),
-    el("main", {}, el("div", { className: "head" }, heading, outcome), rules),
+    el("p", { textContent: msg("settingsIntro") }),
   ),
-  question,
+  el("div", { className: "side" }, nav, total),
+  el("main", {}, el("div", { className: "head" }, heading, outcome), rules),
 );
-void loadSettings().then(show);
+// Drawn once the choices are in, so nothing moves while the page opens.
+void loadSettings().then((now) => {
+  show(now);
+  root.append(page, question);
+});
 // Another settings tab, or another device through the browser's sync.
 onSettingsChange(show);

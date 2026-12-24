@@ -83,16 +83,3 @@ summary::-webkit-details-marker {
   line-height: 16px;
   color: var(--pcsc-ink-muted);
 }
-
-.pcsc-push {
-  margin-left: auto;
-}
-
-.pcsc-actions {
-  flex-wrap: wrap;
-}
-
-.account {
-  display: flex;
-  gap: var(--pcsc-space-sm);
-}

@@ -1,3 +1,5 @@
+import { accountButtons } from "./account.ts";
+import { ask } from "./ask.ts";
 import { checkPlan, type CheckedSong, type PlanResult } from "./plan-loader.ts";
 import { paragraph, popoverBelow, songLink, songsGroup } from "./plan-note.ts";
 import { overviewOf, type Overview } from "./plan-overview.ts";
@@ -114,7 +116,15 @@ export function planCheck() {
   popover.note.append(
     message,
     list,
-    el("div", { className: "pcsc-actions" }, again),
+    el(
+      "div",
+      { className: "pcsc-actions" },
+      again,
+      accountButtons({
+        settingsOpened: popover.hide,
+        signOut: () => void signOut(),
+      }),
+    ),
   );
 
   let planId: string | null = null;
@@ -243,6 +253,14 @@ export function planCheck() {
     }
     show(result.kind === "checked" ? result.songs : []);
     setState(result);
+  }
+
+  async function signOut() {
+    running.abort();
+    popover.hide();
+    const reply = await ask({ type: "signOut" });
+    show([]);
+    setState(reply.kind === "failed" ? reply : { kind: "signedOut" });
   }
 
   button.addEventListener("click", async () => {
