@@ -9,21 +9,21 @@ import {
 import { defaults } from "../rules/settings.ts";
 import { taalOf } from "../rules/song.ts";
 import type { Arrangement, Song } from "../rules/types.ts";
-import {
-  bilingualCueOf,
-  bilingualSchema,
-  bilingualStyleHash,
-  dutchStyle,
-  englishStyle,
-  type TextBox,
-} from "./bilingual-template.ts";
 import { encode, fieldIn, type Message, type Schema } from "./proto.ts";
+import {
+  cueOf,
+  lowerBoxOf,
+  lowerStyle,
+  slideSchema,
+  slideStyleHash,
+  upperBoxOf,
+  upperStyle,
+  type BoxText,
+} from "./slide-template.ts";
 import {
   applicationInfo,
   chordChart,
-  cueOf,
   groupColours,
-  rtfHead,
   schema,
   styleHash,
   timeline,
@@ -44,7 +44,7 @@ export type SlidesArrangement = Pick<
 export type Slides = { filename: string; bytes: Uint8Array; id: string };
 
 // Raise it when this file changes how slides are made, so every attached file counts as out of date. A new
-// template counts by itself, through its styleHash.
+// template counts by itself, through its hash.
 const generation = 1;
 
 // Every presentation the extension makes has a UUID that starts with this, so it can tell its own files from
@@ -99,6 +99,7 @@ export function fingerprintOf(
   const madeFrom = [
     generation,
     styleHash,
+    slideStyleHash,
     song.title,
     song.author,
     song.copyright,
@@ -106,7 +107,7 @@ export function fingerprintOf(
     arrangement.name,
     groupsOf(song, arrangement)?.map((group) => group.name),
     arrangement.lyrics,
-    ...(source?.boxes === 2 ? [bilingualStyleHash, source.text] : []),
+    ...(source?.boxes === 2 ? [source.text] : []),
   ];
   return OURS + uuidOf(JSON.stringify(madeFrom)).slice(OURS.length);
 }
@@ -150,28 +151,28 @@ function rtfLine(line: string): string {
   return out;
 }
 
-// How a text box's lines are written: the RTF header up to the first line, and what goes between two lines.
-type RtfStyle = { head: string; separator: string };
-const mainRtf: RtfStyle = { head: rtfHead, separator: "\\\n" };
+// How a text box's lines are written: the RTF header up to the first line, what goes between two lines, and what
+// ProPresenter notes for each line.
+type BoxStyle = { head: string; separator: string; lineAttribute: Message };
 
-// A bilingual box's text, and what ProPresenter notes for each line: where it starts and ends, the line break
-// counted in neither line. Like ProPresenter, a start of 0 is left out.
-function textBoxOf(
-  style: RtfStyle & { lineAttribute: Message },
-  lines: string[],
-): TextBox {
+// Where each line starts and ends, the line break counted in neither. Like ProPresenter, a start of 0 is left out.
+function rangesOf(lines: string[]): Message[] {
   let start = 0;
-  const lineAttributes = lines.map((line) => {
+  return lines.map((line) => {
     const end = start + line.length;
     const range: Message = start ? { start, end } : { end };
     start = end + 1;
-    return { range, ...style.lineAttribute };
+    return range;
   });
-  return { rtf: rtfOf(style, lines), lineAttributes };
 }
 
-const rtfOf = (style: RtfStyle, lines: string[]) =>
-  `${style.head}${lines.map(rtfLine).join(style.separator)}}`;
+const boxTextOf = (style: BoxStyle, lines: string[]): BoxText => ({
+  rtf: `${style.head}${lines.map(rtfLine).join(style.separator)}}`,
+  lineAttributes: rangesOf(lines).map((range) => ({
+    range,
+    ...style.lineAttribute,
+  })),
+});
 
 // The lines of each text box on a slide: one box, or the English and the Dutch.
 type Slide = [string[]] | [english: string[], dutch: string[]];
@@ -243,27 +244,27 @@ function sectionsIn(lyrics: string, sequence: string[]): Section[] | null {
 
 const cueUuid = (slideId: string) => uuidOf(`${slideId}:cue`);
 
+// Lyrics on their own go in the upper box, so they look like the English above its translation.
 function slide(slideId: string, [lines, dutch]: Slide): Message {
-  const ids = {
-    cue: cueUuid(slideId),
-    action: uuidOf(`${slideId}:action`),
-    slide: uuidOf(`${slideId}:slide`),
-  };
-  if (!dutch) {
-    return cueOf(
-      { ...ids, element: uuidOf(`${slideId}:element`) },
-      rtfOf(mainRtf, lines),
-      lines.join("\n").length,
+  const upper = upperBoxOf(
+    uuidOf(`${slideId}:upper`),
+    dutch ? "Engels" : "Text",
+    boxTextOf(upperStyle, lines),
+  );
+  const lower =
+    dutch &&
+    lowerBoxOf(
+      uuidOf(`${slideId}:lower`),
+      "Nederlands",
+      boxTextOf(lowerStyle, dutch),
     );
-  }
-  return bilingualCueOf(
+  return cueOf(
     {
-      ...ids,
-      english: uuidOf(`${slideId}:english`),
-      dutch: uuidOf(`${slideId}:dutch`),
+      cue: cueUuid(slideId),
+      action: uuidOf(`${slideId}:action`),
+      slide: uuidOf(`${slideId}:slide`),
     },
-    textBoxOf(englishStyle, lines),
-    textBoxOf(dutchStyle, dutch),
+    lower ? [upper, lower] : [upper],
   );
 }
 
@@ -339,12 +340,12 @@ export function slidesOf(
     ccli: ccliOf(song),
     timeline: timeline,
   };
-  // The bilingual template uses fields the main one lacks, such as the font face. Merged here, so the mailer,
-  // which only reads fingerprints, doesn't carry the bilingual table.
+  // Merged here, so the mailer, which only reads fingerprints, doesn't carry the slides' table.
   const slidesSchema: Schema = Object.fromEntries(
-    [...new Set([...Object.keys(schema), ...Object.keys(bilingualSchema)])].map(
-      (type) => [type, { ...schema[type], ...bilingualSchema[type] }],
-    ),
+    Object.keys({ ...schema, ...slideSchema }).map((type) => [
+      type,
+      { ...schema[type], ...slideSchema[type] },
+    ]),
   );
   return {
     filename: slidesFilename(song.title),

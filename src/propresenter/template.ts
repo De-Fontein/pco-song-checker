@@ -3,18 +3,9 @@
 import type { Message, Schema } from "./proto.ts";
 
 // A hash of everything below, part of each fingerprint: a new template makes every attached file out of date.
-export const styleHash = "0335f5b3477a2c72";
+export const styleHash = "778dee1a86c89e47";
 
 export const schema: Schema = {
-  Action: {
-    uuid: [1, "message", "UUID"],
-    isEnabled: [6, "bool", ""],
-    type: [9, "varint", ""],
-    slide: [23, "message", "Action.SlideType"],
-  },
-  "Action.SlideType": {
-    presentation: [2, "message", "PresentationSlide"],
-  },
   ApplicationInfo: {
     platform: [1, "varint", ""],
     platform_version: [2, "message", "Version"],
@@ -23,131 +14,17 @@ export const schema: Schema = {
   },
   Background: {},
   Color: {
-    red: [1, "float", ""],
     green: [2, "float", ""],
     blue: [3, "float", ""],
     alpha: [4, "float", ""],
   },
-  Cue: {
-    uuid: [1, "message", "UUID"],
-    completion_action_type: [5, "varint", ""],
-    hot_key: [8, "message", "HotKey"],
-    actions: [10, "message", "Action", true],
-    isEnabled: [12, "bool", ""],
-  },
-  Font: {
-    name: [1, "string", ""],
-    size: [2, "double", ""],
-    family: [9, "string", ""],
-  },
-  "Graphics.EdgeInsets": {},
-  "Graphics.Element": {
-    uuid: [1, "message", "UUID"],
-    name: [2, "string", ""],
-    bounds: [3, "message", "Graphics.Rect"],
-    opacity: [5, "double", ""],
-    path: [8, "message", "Graphics.Path"],
-    fill: [9, "message", "Graphics.Fill"],
-    stroke: [10, "message", "Graphics.Stroke"],
-    shadow: [11, "message", "Graphics.Shadow"],
-    feather: [12, "message", "Graphics.Feather"],
-    text: [13, "message", "Graphics.Text"],
-    text_line_mask: [14, "message", "Graphics.Text.LineFillMask"],
-  },
-  "Graphics.Feather": {
-    radius: [2, "double", ""],
-  },
-  "Graphics.Fill": {
-    color: [1, "message", "Color"],
-  },
-  "Graphics.Path": {
-    closed: [1, "bool", ""],
-    points: [2, "message", "Graphics.Path.BezierPoint", true],
-    shape: [3, "message", "Graphics.Path.Shape"],
-  },
-  "Graphics.Path.BezierPoint": {
-    point: [1, "message", "Graphics.Point"],
-    q0: [2, "message", "Graphics.Point"],
-    q1: [3, "message", "Graphics.Point"],
-  },
-  "Graphics.Path.Shape": {
-    type: [1, "varint", ""],
-  },
-  "Graphics.Point": {
-    x: [1, "double", ""],
-    y: [2, "double", ""],
-  },
-  "Graphics.Rect": {
-    origin: [1, "message", "Graphics.Point"],
-    size: [2, "message", "Graphics.Size"],
-  },
-  "Graphics.Shadow": {
-    angle: [2, "double", ""],
-    offset: [3, "double", ""],
-    radius: [4, "double", ""],
-    color: [5, "message", "Color"],
-    opacity: [6, "double", ""],
-  },
-  "Graphics.Size": {
-    width: [1, "double", ""],
-    height: [2, "double", ""],
-  },
-  "Graphics.Stroke": {
-    width: [2, "double", ""],
-    color: [3, "message", "Color"],
-  },
-  "Graphics.Text": {
-    attributes: [3, "message", "Graphics.Text.Attributes"],
-    shadow: [4, "message", "Graphics.Shadow"],
-    rtf_data: [5, "bytes", ""],
-    vertical_alignment: [6, "varint", ""],
-    margins: [8, "message", "Graphics.EdgeInsets"],
-    is_superscript_standardized: [9, "bool", ""],
-    transformDelimiter: [11, "string", ""],
-    chord_pro: [12, "message", "Graphics.Text.ChordPro"],
-  },
-  "Graphics.Text.Attributes": {
-    font: [1, "message", "Font"],
-    text_solid_fill: [3, "message", "Color"],
-    underline_style: [4, "message", "Graphics.Text.Attributes.Underline"],
-    paragraph_style: [6, "message", "Graphics.Text.Attributes.Paragraph"],
-    strikethrough_style: [9, "message", "Graphics.Text.Attributes.Underline"],
-    stroke_width: [11, "double", ""],
-    custom_attributes: [
-      13,
-      "message",
-      "Graphics.Text.Attributes.CustomAttribute",
-      true,
-    ],
-    ligature_style: [19, "varint", ""],
-  },
-  "Graphics.Text.Attributes.CustomAttribute": {
-    range: [1, "message", "IntRange"],
-    original_font: [12, "message", "Font"],
-  },
-  "Graphics.Text.Attributes.Paragraph": {
-    alignment: [1, "varint", ""],
-    line_height_multiple: [5, "double", ""],
-    default_tab_interval: [12, "double", ""],
-    text_list: [13, "message", "Graphics.Text.Attributes.Paragraph.TextList"],
-  },
-  "Graphics.Text.Attributes.Paragraph.TextList": {},
-  "Graphics.Text.Attributes.Underline": {},
-  "Graphics.Text.ChordPro": {
-    color: [3, "message", "Color"],
-  },
-  "Graphics.Text.LineFillMask": {},
   Group: {
     uuid: [1, "message", "UUID"],
     name: [2, "string", ""],
     color: [3, "message", "Color"],
     hotKey: [4, "message", "HotKey"],
-    application_group_identifier: [5, "message", "UUID"],
   },
   HotKey: {},
-  IntRange: {
-    end: [2, "varint", ""],
-  },
   Presentation: {
     application_info: [1, "message", "ApplicationInfo"],
     uuid: [2, "message", "UUID"],
@@ -157,7 +34,6 @@ export const schema: Schema = {
     selected_arrangement: [10, "message", "UUID"],
     arrangements: [11, "message", "Presentation.Arrangement", true],
     cue_groups: [12, "message", "Presentation.CueGroup", true],
-    cues: [13, "message", "Cue", true],
     ccli: [14, "message", "Presentation.CCLI"],
     timeline: [17, "message", "Presentation.Timeline"],
   },
@@ -180,25 +56,6 @@ export const schema: Schema = {
   "Presentation.Timeline": {
     duration: [5, "double", ""],
   },
-  PresentationSlide: {
-    base_slide: [1, "message", "Slide"],
-    chord_chart: [4, "message", "URL"],
-  },
-  Slide: {
-    elements: [1, "message", "Slide.Element", true],
-    size: [6, "message", "Graphics.Size"],
-    uuid: [7, "message", "UUID"],
-  },
-  "Slide.Element": {
-    element: [1, "message", "Graphics.Element"],
-    info: [4, "varint", ""],
-    text_scroller: [9, "message", "Slide.Element.TextScroller"],
-  },
-  "Slide.Element.TextScroller": {
-    scroll_rate: [2, "double", ""],
-    should_repeat: [3, "bool", ""],
-    repeat_distance: [4, "double", ""],
-  },
   URL: {
     platform: [3, "varint", ""],
   },
@@ -212,9 +69,6 @@ export const schema: Schema = {
     build: [4, "string", ""],
   },
 };
-
-export const rtfHead =
-  "{\\rtf1\\ansi\\ansicpg1252\\cocoartf2870\n\\cocoatextscaling0\\cocoaplatform0{\\fonttbl\\f0\\fnil\\fcharset0 HelveticaNeue;}\n{\\colortbl;\\red255\\green255\\blue255;\\red255\\green255\\blue255;}\n{\\*\\expandedcolortbl;;\\cssrgb\\c100000\\c100000\\c100000;}\n\\deftab1680\n\\pard\\pardeftab1680\\pardirnatural\\qc\\partightenfactor0\n\n\\f0\\fs84 \\cf2 \\CocoaLigature0 ";
 
 export const applicationInfo: Message = {
   platform: 1,
@@ -240,12 +94,6 @@ export const timeline: Message = {
 };
 
 export const groupColours: Record<string, Message> = {
-  Intro: {
-    red: 0.7019608020782471,
-    green: 0.6549019813537598,
-    blue: 0.1411764770746231,
-    alpha: 1,
-  },
   "Verse 1": {
     green: 0.46666666865348816,
     blue: 0.800000011920929,
@@ -261,215 +109,4 @@ export const groupColours: Record<string, Message> = {
     blue: 0.4000000059604645,
     alpha: 1,
   },
-  Outro: {
-    red: 0.4941176474094391,
-    green: 0.4627451002597809,
-    blue: 0.09803921729326248,
-    alpha: 1,
-  },
 };
-
-export function cueOf(
-  ids: { cue: string; action: string; slide: string; element: string },
-  rtf: string,
-  length: number,
-): Message {
-  return {
-    uuid: {
-      string: ids.cue,
-    },
-    completion_action_type: 1,
-    hot_key: {},
-    actions: [
-      {
-        uuid: {
-          string: ids.action,
-        },
-        isEnabled: true,
-        type: 11,
-        slide: {
-          presentation: {
-            base_slide: {
-              elements: [
-                {
-                  element: {
-                    uuid: {
-                      string: ids.element,
-                    },
-                    name: "Text",
-                    bounds: {
-                      origin: {
-                        x: 150,
-                        y: 100,
-                      },
-                      size: {
-                        width: 1620,
-                        height: 880,
-                      },
-                    },
-                    opacity: 1,
-                    path: {
-                      closed: true,
-                      points: [
-                        {
-                          point: {},
-                          q0: {},
-                          q1: {},
-                        },
-                        {
-                          point: {
-                            x: 1,
-                          },
-                          q0: {
-                            x: 1,
-                          },
-                          q1: {
-                            x: 1,
-                          },
-                        },
-                        {
-                          point: {
-                            x: 1,
-                            y: 1,
-                          },
-                          q0: {
-                            x: 1,
-                            y: 1,
-                          },
-                          q1: {
-                            x: 1,
-                            y: 1,
-                          },
-                        },
-                        {
-                          point: {
-                            y: 1,
-                          },
-                          q0: {
-                            y: 1,
-                          },
-                          q1: {
-                            y: 1,
-                          },
-                        },
-                      ],
-                      shape: {
-                        type: 1,
-                      },
-                    },
-                    fill: {
-                      color: {
-                        red: 0.12999999523162842,
-                        green: 0.5899999737739563,
-                        blue: 0.949999988079071,
-                        alpha: 1,
-                      },
-                    },
-                    stroke: {
-                      width: 3,
-                      color: {
-                        red: 1,
-                        green: 1,
-                        blue: 1,
-                        alpha: 1,
-                      },
-                    },
-                    shadow: {
-                      angle: 315,
-                      offset: 5,
-                      radius: 5,
-                      color: {
-                        alpha: 1,
-                      },
-                      opacity: 0.75,
-                    },
-                    feather: {
-                      radius: 0.05,
-                    },
-                    text: {
-                      attributes: {
-                        font: {
-                          name: "HelveticaNeue",
-                          size: 42,
-                          family: "Helvetica Neue",
-                        },
-                        text_solid_fill: {
-                          red: 1,
-                          green: 1,
-                          blue: 1,
-                          alpha: 1,
-                        },
-                        underline_style: {},
-                        paragraph_style: {
-                          alignment: 2,
-                          line_height_multiple: 1,
-                          default_tab_interval: 84,
-                          text_list: {},
-                        },
-                        strikethrough_style: {},
-                        stroke_width: -0,
-                        custom_attributes: [
-                          {
-                            range: {
-                              end: length,
-                            },
-                            original_font: {
-                              name: "HelveticaNeue",
-                              size: 42,
-                              family: "Helvetica Neue",
-                            },
-                          },
-                        ],
-                        ligature_style: 1,
-                      },
-                      shadow: {
-                        angle: 315,
-                        offset: 5,
-                        radius: 5,
-                        color: {
-                          alpha: 1,
-                        },
-                        opacity: 0.75,
-                      },
-                      rtf_data: rtf,
-                      vertical_alignment: 1,
-                      margins: {},
-                      is_superscript_standardized: true,
-                      transformDelimiter: "  •  ",
-                      chord_pro: {
-                        color: {
-                          red: 0.9929999709129333,
-                          green: 0.7599999904632568,
-                          blue: 0.03200000151991844,
-                          alpha: 1,
-                        },
-                      },
-                    },
-                    text_line_mask: {},
-                  },
-                  info: 3,
-                  text_scroller: {
-                    scroll_rate: 0.5,
-                    should_repeat: true,
-                    repeat_distance: 0.06172839506172839,
-                  },
-                },
-              ],
-              size: {
-                width: 1920,
-                height: 1080,
-              },
-              uuid: {
-                string: ids.slide,
-              },
-            },
-            chord_chart: {
-              platform: 1,
-            },
-          },
-        },
-      },
-    ],
-    isEnabled: true,
-  };
-}
