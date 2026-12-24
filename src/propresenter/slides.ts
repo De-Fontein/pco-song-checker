@@ -13,8 +13,9 @@ import {
   bilingualCueOf,
   bilingualSchema,
   bilingualStyleHash,
-  dutchRtf,
-  englishRtf,
+  dutchStyle,
+  englishStyle,
+  type TextBox,
 } from "./bilingual-template.ts";
 import { encode, fieldIn, type Message, type Schema } from "./proto.ts";
 import {
@@ -153,6 +154,22 @@ function rtfLine(line: string): string {
 type RtfStyle = { head: string; separator: string };
 const mainRtf: RtfStyle = { head: rtfHead, separator: "\\\n" };
 
+// A bilingual box's text, and what ProPresenter notes for each line: where it starts and ends, the line break
+// counted in neither line. Like ProPresenter, a start of 0 is left out.
+function textBoxOf(
+  style: RtfStyle & { lineAttribute: Message },
+  lines: string[],
+): TextBox {
+  let start = 0;
+  const lineAttributes = lines.map((line) => {
+    const end = start + line.length;
+    const range: Message = start ? { start, end } : { end };
+    start = end + 1;
+    return { range, ...style.lineAttribute };
+  });
+  return { rtf: rtfOf(style, lines), lineAttributes };
+}
+
 const rtfOf = (style: RtfStyle, lines: string[]) =>
   `${style.head}${lines.map(rtfLine).join(style.separator)}}`;
 
@@ -245,8 +262,8 @@ function slide(slideId: string, [lines, dutch]: Slide): Message {
       english: uuidOf(`${slideId}:english`),
       dutch: uuidOf(`${slideId}:dutch`),
     },
-    rtfOf(englishRtf, lines),
-    rtfOf(dutchRtf, dutch),
+    textBoxOf(englishStyle, lines),
+    textBoxOf(dutchStyle, dutch),
   );
 }
 

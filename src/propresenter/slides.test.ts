@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { bilingualSchema } from "./bilingual-template.ts";
 import { decode, valueAt, type Message } from "./proto.ts";
 import {
   fingerprintIn,
@@ -42,6 +43,14 @@ Tweede couplet
 `,
   bilingual: null,
 };
+
+// The bilingual slides use fields the main template lacks.
+const bilingualFields = Object.fromEntries(
+  Object.keys({ ...schema, ...bilingualSchema }).map((type) => [
+    type,
+    { ...schema[type], ...bilingualSchema[type] },
+  ]),
+);
 
 type DecodedCue = Message & { uuid: { string: string } };
 // The shape of what the tests read; decode itself can only promise a Message.
@@ -329,6 +338,73 @@ test("an English song with an EN-NL file shows the Dutch under the English on ea
     boxesOf(intro!).map((b) => b.lines),
     [["\\uc0\\u8206 "], ["\\uc0\\u8206 "]],
   );
+});
+
+const baseSlideOf = (cue: Message, s: SlidesSong, a: SlidesArrangement) => {
+  const id = (cue as DecodedCue).uuid.string;
+  const p = decode(
+    slidesOf(s, a)!.bytes,
+    "Presentation",
+    bilingualFields,
+  ) as unknown as Decoded;
+  return valueAt(
+    p.cues.find((c) => c.uuid.string === id)!,
+    "actions",
+    0,
+    "slide",
+    "presentation",
+    "base_slide",
+  ) as Message;
+};
+
+test("the Dutch is in italics under the English, on the presenter's full HD slide without its background", () => {
+  const [first] = slidesOfGroup(decoded(english, holyNight), "Verse 1");
+  const slide = baseSlideOf(first!, english, holyNight);
+  assert.deepEqual(slide.size, { width: 1920, height: 1080 });
+  const boxes = (slide.elements as Message[]).map((e) => ({
+    name: valueAt(e, "element", "name"),
+    y: valueAt(e, "element", "bounds", "origin", "y"),
+    font: valueAt(e, "element", "text", "attributes", "font", "name"),
+    size: valueAt(e, "element", "text", "attributes", "font", "size"),
+    italic: /\\i /.test(
+      textOf(e, "element", "text", "rtf_data").replaceAll("\\", " \\"),
+    ),
+  }));
+  assert.deepEqual(boxes, [
+    { name: "Engels", y: 115, font: "Arial-BoldMT", size: 75, italic: false },
+    {
+      name: "Nederlands",
+      y: 560,
+      font: "Arial-BoldItalicMT",
+      size: 75,
+      italic: true,
+    },
+  ]);
+});
+
+test("each line of a bilingual text box has its own range, as ProPresenter counts them", () => {
+  const [first] = slidesOfGroup(decoded(english, holyNight), "Verse 1");
+  const slide = baseSlideOf(first!, english, holyNight);
+  const ranges = (slide.elements as Message[]).map((e) =>
+    (
+      valueAt(
+        e,
+        "element",
+        "text",
+        "attributes",
+        "custom_attributes",
+      ) as Message[]
+    ).map((a) => a.range),
+  );
+  // ProPresenter leaves a start of 0 out, and the line break belongs to neither line.
+  const ends = (one: string, two: string) => [
+    { end: one.length },
+    { start: one.length + 1, end: one.length + 1 + two.length },
+  ];
+  assert.deepEqual(ranges, [
+    ends("O holy night", "the stars are brightly shining."),
+    ends("Licht in de nacht:", "Een ster schijnt door de wolken,"),
+  ]);
 });
 
 test("a Dutch song, or an English one without an EN-NL file, keeps one box and its fingerprint", () => {

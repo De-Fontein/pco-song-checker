@@ -3,7 +3,7 @@
 import type { Message, Schema } from "./proto.ts";
 
 // A hash of everything below, part of the fingerprint of bilingual slides.
-export const bilingualStyleHash = "48d611fe25b5fe2a";
+export const bilingualStyleHash = "0f0dfb75f3bc0696";
 
 export const bilingualSchema: Schema = {
   Action: {
@@ -17,9 +17,6 @@ export const bilingualSchema: Schema = {
   "Action.SlideType": {
     presentation: [2, "message", "PresentationSlide"],
   },
-  Background: {
-    color: [1, "message", "Color"],
-  },
   Color: {
     red: [1, "float", ""],
     green: [2, "float", ""],
@@ -28,8 +25,9 @@ export const bilingualSchema: Schema = {
   },
   Cue: {
     uuid: [1, "message", "UUID"],
-    name: [2, "string", ""],
+    completion_target_uuid: [4, "message", "UUID"],
     completion_action_type: [5, "varint", ""],
+    completion_action_uuid: [6, "message", "UUID"],
     hot_key: [8, "message", "HotKey"],
     actions: [10, "message", "Action", true],
     isEnabled: [12, "bool", ""],
@@ -37,6 +35,8 @@ export const bilingualSchema: Schema = {
   Font: {
     name: [1, "string", ""],
     size: [2, "double", ""],
+    italic: [4, "bool", ""],
+    bold: [8, "bool", ""],
     family: [9, "string", ""],
     face: [10, "string", ""],
   },
@@ -100,7 +100,6 @@ export const bilingualSchema: Schema = {
     attributes: [3, "message", "Graphics.Text.Attributes"],
     shadow: [4, "message", "Graphics.Shadow"],
     rtf_data: [5, "bytes", ""],
-    vertical_alignment: [6, "varint", ""],
     margins: [8, "message", "Graphics.EdgeInsets"],
     transformDelimiter: [11, "string", ""],
     chord_pro: [12, "message", "Graphics.Text.ChordPro"],
@@ -117,34 +116,29 @@ export const bilingualSchema: Schema = {
       true,
     ],
   },
-  "Graphics.Text.Attributes.CustomAttribute": {},
-  "Graphics.Text.Attributes.Paragraph": {
-    alignment: [1, "varint", ""],
-    line_height_multiple: [5, "double", ""],
+  "Graphics.Text.Attributes.CustomAttribute": {
+    range: [1, "message", "IntRange"],
+    original_font: [12, "message", "Font"],
   },
+  "Graphics.Text.Attributes.Paragraph": {
+    line_height_multiple: [5, "double", ""],
+    line_spacing: [8, "double", ""],
+    text_list: [13, "message", "Graphics.Text.Attributes.Paragraph.TextList"],
+  },
+  "Graphics.Text.Attributes.Paragraph.TextList": {},
   "Graphics.Text.ChordPro": {
     color: [3, "message", "Color"],
   },
   "Graphics.Text.LineFillMask": {},
-  Group: {
-    uuid: [1, "message", "UUID"],
-    name: [2, "string", ""],
-    color: [3, "message", "Color"],
-    hotKey: [4, "message", "HotKey"],
-    application_group_identifier: [5, "message", "UUID"],
-  },
-  HotKey: {
-    code: [1, "varint", ""],
+  HotKey: {},
+  IntRange: {
+    start: [1, "varint", ""],
+    end: [2, "varint", ""],
   },
   Presentation: {
-    uuid: [2, "message", "UUID"],
-    name: [3, "string", ""],
-    background: [8, "message", "Background"],
     selected_arrangement: [10, "message", "UUID"],
-    cue_groups: [12, "message", "Presentation.CueGroup", true],
     cues: [13, "message", "Cue", true],
     ccli: [14, "message", "Presentation.CCLI"],
-    timeline: [17, "message", "Presentation.Timeline"],
   },
   "Presentation.CCLI": {
     author: [1, "string", ""],
@@ -153,15 +147,13 @@ export const bilingualSchema: Schema = {
     copyright_year: [5, "varint", ""],
     song_number: [6, "varint", ""],
   },
-  "Presentation.CueGroup": {
-    group: [1, "message", "Group"],
-    cue_identifiers: [2, "message", "UUID", true],
-  },
-  "Presentation.Timeline": {
-    duration: [5, "double", ""],
-  },
   PresentationSlide: {
     base_slide: [1, "message", "Slide"],
+    notes: [2, "message", "PresentationSlide.Notes"],
+  },
+  "PresentationSlide.Notes": {
+    rtf_data: [1, "bytes", ""],
+    attributes: [2, "message", "Graphics.Text.Attributes"],
   },
   Slide: {
     elements: [1, "message", "Slide.Element", true],
@@ -184,17 +176,35 @@ export const bilingualSchema: Schema = {
   },
 };
 
-export const englishRtf = {
-  head: "{\\rtf0\\ansi\\ansicpg1252{\\fonttbl\\f0\\fnil ArialMT;}{\\colortbl;\\red255\\green255\\blue255;\\red255\\green255\\blue255;}{\\*\\expandedcolortbl;\\csgenericrgb\\c100000\\c100000\\c100000\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c0;}{\\*\\listtable}{\\*\\listoverridetable}\\uc1\\paperw38400\\margl0\\margr0\\margt0\\margb0\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec1\\nosupersub\\ulc0\\highlight2\\cb2 ",
+export const englishStyle = {
+  head: "{\\rtf0\\ansi\\ansicpg1252{\\fonttbl\\f0\\fnil Arial-BoldMT;}{\\colortbl;\\red255\\green255\\blue255;\\red255\\green255\\blue255;}{\\*\\expandedcolortbl;\\csgenericrgb\\c100000\\c100000\\c100000\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c0;}{\\*\\listtable}{\\*\\listoverridetable}\\uc1\\paperw32761\\margl0\\margr0\\margt0\\margb0\\pard\\li0\\fi0\\ri0\\ql\\sb0\\sa0\\sl240\\slmult1\\slleading720\\f0\\b\\i0\\ul0\\strike0\\fs150\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec1\\nosupersub\\ulc0\\highlight2\\cb2 ",
   separator:
-    "\\par\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec1\\nosupersub\\ulc0\\highlight2\\cb2 ",
+    "\\par\\pard\\li0\\fi0\\ri0\\ql\\sb0\\sa0\\sl240\\slmult1\\slleading720\\f0\\b\\i0\\ul0\\strike0\\fs150\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec1\\nosupersub\\ulc0\\highlight2\\cb2 ",
+  lineAttribute: {
+    original_font: {
+      name: "ArialMT",
+      family: "Arial",
+      face: "Regular",
+    },
+  },
 };
 
-export const dutchRtf = {
-  head: "{\\rtf0\\ansi\\ansicpg1252{\\fonttbl\\f0\\fnil ArialMT;}{\\colortbl;\\red255\\green215\\blue0;\\red255\\green255\\blue255;\\red255\\green255\\blue255;}{\\*\\expandedcolortbl;\\csgenericrgb\\c100000\\c84313\\c0\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c0;}{\\*\\listtable}{\\*\\listoverridetable}\\uc1\\paperw38400\\margl0\\margr0\\margt0\\margb0\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec2\\nosupersub\\ulc0\\highlight3\\cb3 ",
+export const dutchStyle = {
+  head: "{\\rtf0\\ansi\\ansicpg1252{\\fonttbl\\f0\\fnil Arial-BoldItalicMT;}{\\colortbl;\\red245\\green222\\blue179;\\red255\\green255\\blue255;\\red255\\green255\\blue255;}{\\*\\expandedcolortbl;\\csgenericrgb\\c96078\\c87058\\c70196\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c0;}{\\*\\listtable}{\\*\\listoverridetable}\\uc1\\paperw32761\\margl0\\margr0\\margt0\\margb0\\pard\\li0\\fi0\\ri0\\ql\\sb0\\sa0\\sl240\\slmult1\\slleading720\\f0\\b\\i\\ul0\\strike0\\fs150\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec2\\nosupersub\\ulc0\\highlight3\\cb3 ",
   separator:
-    "\\par\\pard\\li0\\fi0\\ri0\\qc\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec2\\nosupersub\\ulc0\\highlight3\\cb3 ",
+    "\\par\\pard\\li0\\fi0\\ri0\\ql\\sb0\\sa0\\sl240\\slmult1\\slleading720\\f0\\b\\i\\ul0\\strike0\\fs150\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec2\\nosupersub\\ulc0\\highlight3\\cb3 ",
+  lineAttribute: {
+    original_font: {
+      name: "Arial-BoldItalicMT",
+      italic: true,
+      bold: true,
+      family: "Arial",
+      face: "Bold Italic",
+    },
+  },
 };
+
+export type TextBox = { rtf: string; lineAttributes: Message[] };
 
 export function bilingualCueOf(
   ids: {
@@ -204,14 +214,20 @@ export function bilingualCueOf(
     english: string;
     dutch: string;
   },
-  english: string,
-  dutch: string,
+  english: TextBox,
+  dutch: TextBox,
 ): Message {
   return {
     uuid: {
       string: ids.cue,
     },
+    completion_target_uuid: {
+      string: "00000000-0000-0000-0000-000000000000",
+    },
     completion_action_type: 1,
+    completion_action_uuid: {
+      string: "00000000-0000-0000-0000-000000000000",
+    },
     hot_key: {},
     actions: [
       {
@@ -233,12 +249,12 @@ export function bilingualCueOf(
                     name: "Engels",
                     bounds: {
                       origin: {
-                        x: 320,
-                        y: 213.54297693920336,
+                        x: 140.95927601809944,
+                        y: 115,
                       },
                       size: {
-                        width: 1920,
-                        height: 202.5157232704402,
+                        width: 1638.0814479638009,
+                        height: 786.4657814096017,
                       },
                     },
                     opacity: 1,
@@ -323,10 +339,11 @@ export function bilingualCueOf(
                     text: {
                       attributes: {
                         font: {
-                          name: "ArialMT",
-                          size: 50,
+                          name: "Arial-BoldMT",
+                          size: 75,
+                          bold: true,
                           family: "Arial",
-                          face: "Regular",
+                          face: "Bold",
                         },
                         text_solid_fill: {
                           red: 1,
@@ -335,8 +352,9 @@ export function bilingualCueOf(
                           alpha: 1,
                         },
                         paragraph_style: {
-                          alignment: 2,
                           line_height_multiple: 1,
+                          line_spacing: 36,
+                          text_list: {},
                         },
                         stroke_color: {
                           red: 1,
@@ -344,7 +362,7 @@ export function bilingualCueOf(
                           blue: 1,
                           alpha: 1,
                         },
-                        custom_attributes: [{}, {}],
+                        custom_attributes: english.lineAttributes,
                       },
                       shadow: {
                         angle: 315,
@@ -355,15 +373,12 @@ export function bilingualCueOf(
                         },
                         opacity: 0.75,
                       },
-                      rtf_data: english,
-                      vertical_alignment: 1,
+                      rtf_data: english.rtf,
                       margins: {},
                       transformDelimiter: "  •  ",
                       chord_pro: {
                         color: {
-                          red: 1,
-                          green: 1,
-                          blue: 1,
+                          alpha: 1,
                         },
                       },
                     },
@@ -373,7 +388,7 @@ export function bilingualCueOf(
                   text_scroller: {
                     scroll_rate: 0.5,
                     should_repeat: true,
-                    repeat_distance: 0.052083333333333336,
+                    repeat_distance: 0.06104702554583223,
                   },
                 },
                 {
@@ -384,12 +399,12 @@ export function bilingualCueOf(
                     name: "Nederlands",
                     bounds: {
                       origin: {
-                        x: 320,
-                        y: 1060.041928721174,
+                        x: 140.95927601809944,
+                        y: 560,
                       },
                       size: {
-                        width: 1920,
-                        height: 202.5157232704402,
+                        width: 1638.0814479638009,
+                        height: 646.2257405515833,
                       },
                     },
                     opacity: 1,
@@ -474,19 +489,23 @@ export function bilingualCueOf(
                     text: {
                       attributes: {
                         font: {
-                          name: "ArialMT",
-                          size: 50,
+                          name: "Arial-BoldItalicMT",
+                          size: 75,
+                          italic: true,
+                          bold: true,
                           family: "Arial",
-                          face: "Regular",
+                          face: "Bold Italic",
                         },
                         text_solid_fill: {
-                          red: 1,
-                          green: 0.843137264251709,
+                          red: 0.9607843160629272,
+                          green: 0.8705882430076599,
+                          blue: 0.7019608020782471,
                           alpha: 1,
                         },
                         paragraph_style: {
-                          alignment: 2,
                           line_height_multiple: 1,
+                          line_spacing: 36,
+                          text_list: {},
                         },
                         stroke_color: {
                           red: 1,
@@ -494,7 +513,7 @@ export function bilingualCueOf(
                           blue: 1,
                           alpha: 1,
                         },
-                        custom_attributes: [{}, {}],
+                        custom_attributes: dutch.lineAttributes,
                       },
                       shadow: {
                         angle: 315,
@@ -505,15 +524,12 @@ export function bilingualCueOf(
                         },
                         opacity: 0.75,
                       },
-                      rtf_data: dutch,
-                      vertical_alignment: 1,
+                      rtf_data: dutch.rtf,
                       margins: {},
                       transformDelimiter: "  •  ",
                       chord_pro: {
                         color: {
-                          red: 1,
-                          green: 1,
-                          blue: 1,
+                          alpha: 1,
                         },
                       },
                     },
@@ -523,7 +539,7 @@ export function bilingualCueOf(
                   text_scroller: {
                     scroll_rate: 0.5,
                     should_repeat: true,
-                    repeat_distance: 0.052083333333333336,
+                    repeat_distance: 0.06104702554583223,
                   },
                 },
               ],
@@ -531,11 +547,46 @@ export function bilingualCueOf(
                 alpha: 1,
               },
               size: {
-                width: 2560,
-                height: 1440,
+                width: 1920,
+                height: 1080,
               },
               uuid: {
                 string: ids.slide,
+              },
+            },
+            notes: {
+              rtf_data:
+                "{\\rtf0\\ansi\\ansicpg1252{\\fonttbl\\f0\\fnil ArialMT;}{\\colortbl;\\red0\\green0\\blue0;\\red255\\green255\\blue255;\\red255\\green255\\blue255;}{\\*\\expandedcolortbl;\\csgenericrgb\\c0\\c0\\c0\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c100000;\\csgenericrgb\\c100000\\c100000\\c100000\\c0;}{\\*\\listtable}{\\*\\listoverridetable}\\uc1\\paperw12240\\margl0\\margr0\\margt0\\margb0\\pard\\li0\\fi0\\ri0\\ql\\sb0\\sa0\\sl240\\slmult1\\slleading0\\f0\\b0\\i0\\ul0\\strike0\\fs100\\expnd0\\expndtw0\\CocoaLigature1\\cf1\\strokewidth0\\strokec2\\nosupersub\\ulc0\\highlight3\\cb3}",
+              attributes: {
+                font: {
+                  name: "ArialMT",
+                  size: 50,
+                  family: "Arial",
+                  face: "Regular",
+                },
+                text_solid_fill: {
+                  alpha: 1,
+                },
+                paragraph_style: {
+                  line_height_multiple: 1,
+                  text_list: {},
+                },
+                stroke_color: {
+                  red: 1,
+                  green: 1,
+                  blue: 1,
+                  alpha: 1,
+                },
+                custom_attributes: [
+                  {
+                    range: {},
+                    original_font: {
+                      name: "ArialMT",
+                      family: "Arial",
+                      face: "Regular",
+                    },
+                  },
+                ],
               },
             },
           },

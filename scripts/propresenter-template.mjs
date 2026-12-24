@@ -138,7 +138,11 @@ export const styleHash = "${hashOf(style)}";
 
 ${style}`;
   };
-  return { cueTemplate: cueTemplateOf(cue, ["@ids.element"]), write };
+  return {
+    cueTemplate: cueTemplateOf(cue, ["@ids.element"]),
+    usedMessage: song,
+    write,
+  };
 }
 
 // A run of RTF control words, which ends where a paragraph's text starts.
@@ -155,45 +159,70 @@ function paragraphStyleOf(rtf) {
   };
 }
 
+// What ProPresenter notes for each line of a text box besides its range, the same for every line.
+function lineAttributeOf(element) {
+  const [first, ...others] = element.text.attributes.custom_attributes.map(
+    (attribute) => {
+      const style = { ...attribute };
+      delete style.range;
+      return style;
+    },
+  );
+  if (others.some((o) => JSON.stringify(o) !== JSON.stringify(first))) {
+    throw new Error("the lines of a bilingual text box differ in style");
+  }
+  return first;
+}
+
 // Two text boxes, the English above the Dutch, each line a paragraph.
 function bilingualTemplate() {
+  // The presenter's slides also hold a full-screen background image. Left out: the file only points to it in that
+  // computer's media folder.
+  const textBoxesOf = (cue) =>
+    elementsOf(cue).filter((e) => !e.element.fill.media);
   // A slide with two lines in each box: its RTF shows what goes between two lines.
   const twoLines = (cue) =>
-    elementsOf(cue).length === 2 &&
-    elementsOf(cue).every((e) =>
+    textBoxesOf(cue).length === 2 &&
+    textBoxesOf(cue).every((e) =>
       e.element.text.rtf_data.includes("\\par\\pard"),
     );
   const cue = structuredClone(song.cues.find(twoLines));
   delete cue.name;
-  // The upper box is the English, whatever the operator named the boxes. sort orders the slide's own list.
-  const [english, dutch] = elementsOf(cue).sort(
+  // The upper box is the English. The operator's theme had the two names swapped, so they are set here.
+  const boxes = textBoxesOf(cue).sort(
     (a, b) => a.element.bounds.origin.y - b.element.bounds.origin.y,
   );
-  const englishRtf = paragraphStyleOf(english.element.text.rtf_data);
-  const dutchRtf = paragraphStyleOf(dutch.element.text.rtf_data);
-  for (const [e, placeholder] of [
+  cue.actions[0].slide.presentation.base_slide.elements = boxes;
+  const [english, dutch] = boxes.map((b) => b.element);
+  english.name = "Engels";
+  dutch.name = "Nederlands";
+  const styleOf = (element) => ({
+    ...paragraphStyleOf(element.text.rtf_data),
+    lineAttribute: lineAttributeOf(element),
+  });
+  const englishStyle = styleOf(english);
+  const dutchStyle = styleOf(dutch);
+  const usedMessage = { cues: [structuredClone(cue)] };
+  for (const [element, placeholder] of [
     [english, "@english"],
     [dutch, "@dutch"],
   ]) {
-    // A range would need the text's length, which bilingualCueOf doesn't fill in yet.
-    if (e.element.text.attributes.custom_attributes?.some((a) => a.range)) {
-      throw new Error(
-        "the bilingual text boxes have ranges: fill them in like cueOf",
-      );
-    }
-    e.element.text.rtf_data = placeholder;
+    element.text.rtf_data = `${placeholder}.rtf`;
+    element.text.attributes.custom_attributes = `${placeholder}.lineAttributes`;
   }
   const write = (schemaLiteral, cueLiteral) => {
     const style = `export const bilingualSchema: Schema = ${schemaLiteral};
 
-export const englishRtf = ${literal(englishRtf)};
+export const englishStyle = ${literal(englishStyle)};
 
-export const dutchRtf = ${literal(dutchRtf)};
+export const dutchStyle = ${literal(dutchStyle)};
+
+export type TextBox = { rtf: string; lineAttributes: Message[] };
 
 export function bilingualCueOf(
   ids: { cue: string; action: string; slide: string; english: string; dutch: string },
-  english: string,
-  dutch: string,
+  english: TextBox,
+  dutch: TextBox,
 ): Message {
   return ${cueLiteral};
 }
@@ -209,72 +238,77 @@ ${style}`;
   };
   return {
     cueTemplate: cueTemplateOf(cue, ["@ids.english", "@ids.dutch"]),
+    usedMessage,
     write,
   };
 }
 
 const template = bilingual ? bilingualTemplate() : mainTemplate();
 
-// Only the messages and fields a generated presentation uses, so the extension carries a small table.
-const used = new Map();
-const use = (type, name) => {
-  const f = type.fields[name];
-  if (!f) {
-    throw new Error(`no field ${name} in ${type.fullName}`);
-  }
-  (used.get(type) ?? used.set(type, new Map()).get(type)).set(name, f);
-  return f;
-};
-function walk(value, type) {
-  if (!used.has(type)) {
-    used.set(type, new Map());
-  }
-  for (const [name, v] of Object.entries(value)) {
-    const f = use(type, name);
-    if (kindOf(f) === "message") {
-      for (const item of f.repeated ? v : [v]) {
-        walk(item, f.resolvedType);
+// Only the messages and fields that a presentation uses, so the extension carries a small table.
+function schemaOf(presentation, extraFields = []) {
+  const used = new Map();
+  const use = (type, name) => {
+    const f = type.fields[name];
+    if (!f) {
+      throw new Error(`no field ${name} in ${type.fullName}`);
+    }
+    (used.get(type) ?? used.set(type, new Map()).get(type)).set(name, f);
+    return f;
+  };
+  function walk(value, type) {
+    if (!used.has(type)) {
+      used.set(type, new Map());
+    }
+    for (const [name, v] of Object.entries(value)) {
+      const f = use(type, name);
+      if (kindOf(f) === "message") {
+        for (const item of f.repeated ? v : [v]) {
+          walk(item, f.resolvedType);
+        }
       }
     }
   }
-}
-walk(song, presentationType);
-for (const name of ["selected_arrangement", "ccli"]) {
-  use(presentationType, name);
-}
-for (const name of [
-  "author",
-  "song_title",
-  "publisher",
-  "copyright_year",
-  "song_number",
-]) {
-  use(root.lookupType("rv.data.Presentation.CCLI"), name);
+  walk(presentation, presentationType);
+  for (const [type, name] of extraFields) {
+    use(root.lookupType(type), name);
+  }
+
+  const short = (type) => type.fullName.replace(/^\.rv\.data\./, "");
+  const schema = {};
+  for (const [type, fields] of [...used].sort(([a], [b]) =>
+    a.fullName.localeCompare(b.fullName),
+  )) {
+    schema[short(type)] = Object.fromEntries(
+      [...fields.values()]
+        .sort((a, b) => a.id - b.id)
+        .map((f) => {
+          const kind = kindOf(f);
+          const entry = [
+            f.id,
+            kind,
+            kind === "message" ? short(f.resolvedType) : "",
+          ];
+          return [f.name, f.repeated ? [...entry, true] : entry];
+        }),
+    );
+  }
+  return schema;
 }
 
-const short = (type) => type.fullName.replace(/^\.rv\.data\./, "");
-const schema = {};
-for (const [type, fields] of [...used].sort(([a], [b]) =>
-  a.fullName.localeCompare(b.fullName),
-)) {
-  schema[short(type)] = Object.fromEntries(
-    [...fields.values()]
-      .sort((a, b) => a.id - b.id)
-      .map((f) => {
-        const kind = kindOf(f);
-        const entry = [
-          f.id,
-          kind,
-          kind === "message" ? short(f.resolvedType) : "",
-        ];
-        return [f.name, f.repeated ? [...entry, true] : entry];
-      }),
-  );
-}
+// What slides.ts fills in itself, so the sample song may lack it.
+const filledIn = [
+  ["rv.data.Presentation", "selected_arrangement"],
+  ["rv.data.Presentation", "ccli"],
+  ...["author", "song_title", "publisher", "copyright_year", "song_number"].map(
+    (name) => ["rv.data.Presentation.CCLI", name],
+  ),
+];
+const schema = schemaOf(template.usedMessage, filledIn);
 
 // protobufjs skips fields the definitions lack. The song must encode back byte for byte, or the template would
 // silently miss part of ProPresenter's style.
-if (!songBytes.equals(encode(song, "Presentation", schema))) {
+if (!songBytes.equals(encode(song, "Presentation", schemaOf(song)))) {
   throw new Error(`${songFile} doesn't encode back byte for byte`);
 }
 
@@ -294,6 +328,5 @@ const cueLiteral = literal(template.cueTemplate)
   .replace(/ids\.(\w+)"/g, "ids.$1")
   .replaceAll('"@rtf"', "rtf")
   .replaceAll('"@length"', "length")
-  .replaceAll('"@english"', "english")
-  .replaceAll('"@dutch"', "dutch");
+  .replace(/"@(english|dutch)\.(\w+)"/g, "$1.$2");
 process.stdout.write(template.write(literal(schema), cueLiteral));

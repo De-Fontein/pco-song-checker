@@ -102,7 +102,7 @@ The extension makes ProPresenter presentations (`.pro` files) from arrangements 
 - A song in the plan without an arrangement chosen is named in the note.
 - ProPresenter keeps the old version of a presentation in its library as "<song title>-1" when it gets a new one. Operators delete these now and then.
 - The song check emails keep the slides out of the worship leader's emails and out of the per-song lists. The Monday overview has one line per plan, with the number of songs whose slides are missing or out of date, and points to the "Generate ProPresenter Slides" button. When only slides are left to do, its subject says so instead of "All songs ready".
-- An English song's slides show the Dutch translation under the English, made from the arrangement's EN-NL file: each English block and the Dutch block after it share one slide, the English in the upper text box and the Dutch in the lower one. The style comes from a bilingual sample song made by the tech team. Without the file the slides have the English lyrics only.
+- An English song's slides show the Dutch translation under the English, made from the arrangement's EN-NL file: each English block and the Dutch block after it share one slide, the English in the upper text box and the Dutch in the lower one. The Dutch is in italics. The style comes from a bilingual song saved on the presenter computer, without its background image, because the file only points to that image in the computer's own media folder. Without the file the slides have the English lyrics only.
 - When the EN-NL file can't be read, or an English block in it has no Dutch block, no slides are made, so they never replace good bilingual slides. The bilingual rules say why.
 
 ## Sequence rules
