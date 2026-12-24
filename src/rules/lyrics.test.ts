@@ -194,6 +194,45 @@ test("trailing spaces, several empty lines, special characters", () => {
   );
 });
 
+test("a dash with spaces around it is a warning, a hyphen inside a word is fine", () => {
+  assert.deepEqual(
+    find(check("VERSE\nHal - le - lu - ja\nEen"), "ruleLooseDash"),
+    {
+      rule: "ruleLooseDash",
+      status: "warning",
+      details: ["Hal - le - lu - ja"],
+    },
+  );
+  assert.deepEqual(
+    marked("VERSE\nZing [C]hal - [G]le voor Hem", "ruleLooseDash"),
+    ["[C]hal - [G]le"],
+    "between chords",
+  );
+  assert.deepEqual(
+    marked("VERSE\nHal - l[G]e - [C] lu", "ruleLooseDash"),
+    ["Hal - l[G]e - [C] lu"],
+    "a chord inside a word doesn't end it",
+  );
+  assert.deepEqual(
+    find(check("VERSE\nHal - l[G]e - [C] lu"), "ruleLooseDash")?.details,
+    ["Hal - le - lu"],
+  );
+  for (const line of [
+    "De ever-living God",
+    "Heer -U bent goed",
+    "Heer- U bent goed",
+    "(1) - Heer, U bent goed",
+    "[C] - [G]",
+    "[C] - Heer",
+    "[C maj7] - Heer",
+    "ever[C]-[G]living",
+    "Heer -[G]U bent goed",
+    "Heer[C]- U bent goed",
+  ]) {
+    assert.equal(status("VERSE\n" + line, "ruleLooseDash"), "pass", line);
+  }
+});
+
 test("mixed line endings: CRLF lines with LF LF between blocks", () => {
   const chart = "VERSE 1\r\nEen\r\nTwee\n\nVERSE 2\r\nDrie\r\nVier\r\n\r\nVijf";
   const byRule = Object.fromEntries(

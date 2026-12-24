@@ -1,6 +1,7 @@
 import {
   blank,
   blocksOf,
+  chords,
   isHeaded,
   lineMark,
   linesOf,
@@ -25,6 +26,18 @@ import {
 // Counts code points, so "é" counts once; an emoji may count twice, but lyrics have none.
 // oxlint-disable-next-line typescript/no-misused-spread
 const length = (line: string) => [...line.trimEnd()].length;
+
+// "hal - le - lu": words with a loose dash between them. Both sides need a letter, so the canon mark "(1) -" is left
+// to ruleCanonDash. A chord takes no room: "ever[C]-[G]living" is one word. A dash right
+// after a chord belongs to the chords.
+const chord = chords.source;
+const inWord = String.raw`(?:${chord}|[^\s\[])*`;
+const word = String.raw`${inWord}\p{L}${inWord}`;
+const gap = String.raw`(?:${chord}|\s)*`;
+const looseDash = new RegExp(
+  String.raw`(?<!\S)${word}(?:\s${gap}(?<!\]\s*)-${gap}\s${word})+`,
+  "gu",
+);
 
 export function lyricsRules(
   a: Arrangement,
@@ -158,6 +171,15 @@ export function lyricsRules(
     flag(
       "ruleSpecialCharacters",
       marksOf(lines, /[‘’“”\t\xa0]|\p{Extended_Pictographic}/gu),
+    ),
+    found(
+      "ruleLooseDash",
+      lines.flatMap((l) =>
+        (l.text.match(looseDash) ?? []).map((m) =>
+          m.replace(chords, "").replace(/\s+/g, " "),
+        ),
+      ),
+      marksOf(lines, looseDash),
     ),
   ];
 }

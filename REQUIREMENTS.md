@@ -50,7 +50,7 @@ Every text in the extension and the emails uses the same word for the same thing
 - BPM is filled in and above 0, and the time signature is filled in. _(must)_
 - There is a YouTube link or an mp3. Spotify doesn't count, because Music Stand can't play it. _(should)_
 - The lead sheet, an uploaded PDF, is on the "Origineel" key, because Music Stand shows the files of the key chosen in the service. The lyrics and chord chart PDFs that PCS makes itself don't count. _(must)_
-- For the Bundel Opwekking, a lead sheet on the "Origineel" key has the name Opwekking gives it: "OPWV", four digits and "LS", such as OPWV0123LS.pdf, sometimes with more text after it. _(should)_ Another name probably means it isn't the original. There is no fix, because renaming the file would only hide that. Opwekking Kids and Tieners aren't checked.
+- For the arrangement named "Opwekking" of a song with Bundel "Opwekking", a lead sheet on the "Origineel" key has the name Opwekking gives it: "OPWV", four digits and "LS", such as OPWV0123LS.pdf, sometimes with more text after it. _(should)_ Another name probably means it isn't the original. There is no fix, because renaming the file would only hide that. Other arrangements, and Opwekking Kids and Tieners, aren't checked.
 - There is no uploaded PDF on the arrangement itself, also when the key has one too: a lead sheet belongs on a key. The PDFs that PCS makes itself are fine. _(must)_
 - There is a sequence. _(must)_
 - The lyrics are in the song's Taal: an arrangement sung in Dutch belongs under a Dutch song, one sung in English under an English song, so the language rules and the CCLI report fit what is sung. The browser detects the language of the lyrics, without labels and chords. Only a reliable result of at least 70% Dutch for an English song, or English for a Dutch song, counts. Overig is not checked. _(should)_
@@ -137,6 +137,7 @@ A block is the lines between two empty lines, not counting the label. In ProPres
 - Trailing spaces are removed. _(fix)_
 - Several empty lines in a row become one. _(fix)_
 - Curly quotes, tabs, non-breaking spaces and emoji are replaced with plain characters. _(fix)_
+- A dash with a space on both sides, like "hal - le - lu - ja", is highlighted, because it is often a word split for singing. _(should)_ A person fixes it, since a dash can also belong between two words. A hyphen inside a word ("ever-living") is fine.
 - Repeats like `(x2)` and `2x` are removed. _(must, fix)_ The sequence does the repeating.
 - Instructions like `(To Chorus)`, `(Naar Outro)` and `(Repeat)` are removed. _(must, fix)_ Only the name of a section, in English or Dutch, may follow "to" or "naar", so lyrics are never touched.
 

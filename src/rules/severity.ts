@@ -51,6 +51,7 @@ export const groups = {
     ruleTrailingSpaces: "warning",
     ruleEmptyLines: "warning",
     ruleSpecialCharacters: "warning",
+    ruleLooseDash: "warning",
   },
   settingsCapitals: {
     ruleDivineNames: "error",
