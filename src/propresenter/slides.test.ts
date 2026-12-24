@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decode, valueAt, type Message } from "./proto.ts";
-import { slideSchema } from "./slide-template.ts";
 import {
   fingerprintIn,
   fingerprintOf,
@@ -44,14 +43,6 @@ Tweede couplet
   bilingual: null,
 };
 
-// A type can be in both tables, each with the fields its part of the file uses.
-const fields = Object.fromEntries(
-  Object.keys({ ...schema, ...slideSchema }).map((type) => [
-    type,
-    { ...schema[type], ...slideSchema[type] },
-  ]),
-);
-
 type DecodedCue = Message & { uuid: { string: string } };
 // The shape of what the tests read; decode itself can only promise a Message.
 type Decoded = {
@@ -64,7 +55,7 @@ type Decoded = {
     group_identifiers: { string: string }[];
   }[];
   cue_groups: {
-    group: { uuid: { string: string }; name: string };
+    group: { uuid: { string: string }; name: string; color?: Message };
     cue_identifiers: { string: string }[];
   }[];
   cues: DecodedCue[];
@@ -72,7 +63,7 @@ type Decoded = {
 };
 
 const decoded = (s: SlidesSong, a: SlidesArrangement) =>
-  decode(slidesOf(s, a)!.bytes, "Presentation", fields) as unknown as Decoded;
+  decode(slidesOf(s, a)!.bytes, "Presentation", schema) as unknown as Decoded;
 
 const textOf = (cue: Message, ...path: (string | number)[]) => {
   const value = valueAt(cue, ...path);
@@ -120,6 +111,20 @@ test("every block of lyrics becomes a slide in its section's group", () => {
     ],
   );
   assert.equal(p.name, "Wij zingen één lied");
+});
+
+test("groups have no colour of their own, so ProPresenter gives them the one set up there", () => {
+  const p = decoded(song, arrangement);
+  assert.deepEqual(
+    p.cue_groups.filter((g) => g.group.color),
+    [],
+  );
+});
+
+test("a slide holds nothing of the sample song besides its style", () => {
+  const [first] = slidesOfGroup(decoded(song, arrangement), "Verse 1");
+  const presentation = valueAt(first!, "actions", 0, "slide", "presentation");
+  assert.deepEqual(Object.keys(presentation as Message), ["base_slide"]);
 });
 
 test("a header without lyrics gets one slide with an invisible character", () => {

@@ -1,9 +1,7 @@
-// Writes the templates of the slides from ProPresenter's protobuf definitions and songs saved by ProPresenter.
-// Run it again when a ProPresenter update changes the file format or De Fontein changes the slide style.
-// What a presentation holds besides its slides, from any song:
+// Writes src/propresenter/template.ts from ProPresenter's protobuf definitions and one song saved by ProPresenter,
+// with an English text box above a Dutch one on its slides.
+// Run it again when a ProPresenter update changes the file format or De Fontein changes the slide style:
 //   node scripts/propresenter-template.mjs <ProPresenter7-Proto/autogen-proto> <song.pro> > src/propresenter/template.ts
-// With --slide the slides themselves, from a song with English and Dutch boxes on each slide:
-//   node scripts/propresenter-template.mjs --slide <autogen-proto> <EN-NL.pro> > src/propresenter/slide-template.ts
 // The definitions are reverse engineered: https://github.com/greyshirtguy/ProPresenter7-Proto
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -11,11 +9,10 @@ import { join } from "node:path";
 import protobuf from "protobufjs";
 import { encode } from "../src/propresenter/proto.ts";
 
-const forSlide = process.argv[2] === "--slide";
-const [protoDir, songFile] = process.argv.slice(forSlide ? 3 : 2);
+const [protoDir, songFile] = process.argv.slice(2);
 if (!protoDir || !songFile) {
   console.error(
-    "usage: node scripts/propresenter-template.mjs [--slide] <autogen-proto dir> <song.pro>",
+    "usage: node scripts/propresenter-template.mjs <autogen-proto dir> <song.pro>",
   );
   process.exit(1);
 }
@@ -74,35 +71,6 @@ function plain(message, type) {
 const songBytes = readFileSync(songFile);
 const presentationType = root.lookupType("rv.data.Presentation");
 const song = plain(presentationType.decode(songBytes), presentationType);
-const elementsOf = (cue) =>
-  cue.actions[0].slide.presentation.base_slide.elements;
-
-function presentationTemplate() {
-  const usedMessage = { ...song };
-  delete usedMessage.cues;
-  const groupColours = Object.fromEntries(
-    song.cue_groups.map((g) => [g.group.name, g.group.color]),
-  );
-  const { major_version, minor_version } =
-    song.application_info.application_version;
-  return {
-    usedMessage,
-    source: `scripts/propresenter-template.mjs from ProPresenter's protobuf definitions and a song saved by
-// ProPresenter ${major_version}.${minor_version}`,
-    hashName: "styleHash",
-    write: (schema) => `export const schema: Schema = ${schema};
-
-export const applicationInfo: Message = ${literal(song.application_info)};
-
-export const chordChart: Message = ${literal(song.chord_chart)};
-
-export const timeline: Message = ${literal(song.timeline)};
-
-export const groupColours: Record<string, Message> = ${literal(groupColours)};
-`,
-  };
-}
-
 // A run of RTF control words, which ends where a paragraph's text starts.
 const controlWords = /^(\\[a-zA-Z]+-?\d* ?)+/;
 
@@ -125,77 +93,49 @@ function lineAttributeOf(element) {
   return { original_font: originalFont };
 }
 
-// A slide and its two text boxes, one above the other, each line a paragraph. The style only: no lyrics, names or
-// IDs of the song it came from. Placeholders stand where the functions' parameters go.
-function slideTemplate() {
-  // The presenter's slides also hold a full-screen background image. Left out: the file only points to it in that
-  // computer's media folder.
-  const textBoxesOf = (cue) =>
-    elementsOf(cue).filter((e) => !e.element.fill.media);
-  // A slide with two lines in each box: its RTF shows what goes between two lines.
-  const twoLines = (cue) =>
-    textBoxesOf(cue).length === 2 &&
-    textBoxesOf(cue).every((e) =>
-      e.element.text.rtf_data.includes("\\par\\pard"),
-    );
-  const cue = structuredClone(song.cues.find(twoLines));
-  delete cue.name;
-  const boxes = textBoxesOf(cue).sort(
-    (a, b) => a.element.bounds.origin.y - b.element.bounds.origin.y,
+const slideActionOf = (cue) => cue.actions.find((a) => a.slide?.presentation);
+// The presenter's slides also hold a full-screen background image. Left out: the file only points to it in that
+// computer's media folder.
+const textBoxesOf = (cue) =>
+  (slideActionOf(cue)?.slide.presentation.base_slide.elements ?? []).filter(
+    (e) => e.element.text && !e.element.fill?.media,
   );
-  const action = cue.actions[0];
-  const baseSlide = action.slide.presentation.base_slide;
-  baseSlide.elements = boxes;
-  const usedMessage = { cues: [structuredClone(cue)] };
+// Its RTF shows what goes between two lines.
+const hasTwoLines = (box) => box.element.text.rtf_data.includes("\\par\\pard");
 
-  const [upperStyle, lowerStyle] = boxes.map(({ element }) => ({
-    ...paragraphStyleOf(element.text.rtf_data),
-    lineAttribute: lineAttributeOf(element),
-  }));
-  for (const { element } of boxes) {
-    element.uuid = { string: "@uuid" };
-    element.name = "@name";
-    element.text.rtf_data = "@text.rtf";
-    element.text.attributes.custom_attributes = "@text.lineAttributes";
-  }
-  const [upperBox, lowerBox] = boxes;
-  baseSlide.elements = "@boxes";
-  baseSlide.uuid = { string: "@ids.slide" };
-  action.uuid = { string: "@ids.action" };
-  cue.uuid = { string: "@ids.cue" };
+const sampleCue = song.cues.find(
+  (cue) => textBoxesOf(cue).length === 2 && textBoxesOf(cue).every(hasTwoLines),
+);
+if (!sampleCue) {
+  throw new Error(
+    `${songFile} needs a slide with two text boxes, one above the other, of two lines each`,
+  );
+}
 
+// The slide's style only: none of the sample's other actions, notes or names.
+const boxes = textBoxesOf(sampleCue).sort(
+  (a, b) => a.element.bounds.origin.y - b.element.bounds.origin.y,
+);
+const slideAction = slideActionOf(sampleCue);
+const baseSlide = slideAction.slide.presentation.base_slide;
+const cueWith = (elements, ids) => {
+  const { name: _name, ...cue } = sampleCue;
   return {
-    usedMessage,
-    source: `scripts/propresenter-template.mjs --slide from ProPresenter's protobuf definitions and a song with
-// English and Dutch boxes on each slide`,
-    hashName: "slideStyleHash",
-    write: (schema) => `export const slideSchema: Schema = ${schema};
-
-export type BoxText = { rtf: string; lineAttributes: Message[] };
-
-export const upperStyle = ${literal(upperStyle)};
-
-export const lowerStyle = ${literal(lowerStyle)};
-
-export function upperBoxOf(uuid: string, name: string, text: BoxText): Message {
-  return ${withParameters(upperBox)};
-}
-
-export function lowerBoxOf(uuid: string, name: string, text: BoxText): Message {
-  return ${withParameters(lowerBox)};
-}
-
-export function cueOf(
-  ids: { cue: string; action: string; slide: string },
-  boxes: Message[],
-): Message {
-  return ${withParameters(cue)};
-}
-`,
+    ...cue,
+    uuid: { string: ids.cue },
+    actions: [
+      {
+        ...slideAction,
+        uuid: { string: ids.action },
+        slide: {
+          presentation: {
+            base_slide: { ...baseSlide, uuid: { string: ids.slide }, elements },
+          },
+        },
+      },
+    ],
   };
-}
-
-const template = forSlide ? slideTemplate() : presentationTemplate();
+};
 
 // Only the messages and fields that a presentation uses, so the extension carries a small table.
 function schemaOf(presentation, extraFields = []) {
@@ -256,7 +196,10 @@ const filledIn = [
     (name) => ["rv.data.Presentation.CCLI", name],
   ),
 ];
-const schema = schemaOf(template.usedMessage, forSlide ? [] : filledIn);
+const schema = schemaOf(
+  { ...song, cues: [cueWith(boxes, { cue: "", action: "", slide: "" })] },
+  filledIn,
+);
 
 // protobufjs skips fields the definitions lack. The song must encode back byte for byte, or the template would
 // silently miss part of ProPresenter's style.
@@ -273,18 +216,77 @@ function literal(v) {
   ).replaceAll('"__minus_zero__"', "-0");
 }
 
-// "@ids.cue" in the template becomes ids.cue in the code.
-function withParameters(v) {
-  return literal(v).replace(/"@([\w.]+)"/g, "$1");
+// Code that makes the message: "@ids.cue" in it stands for the parameter ids.cue.
+const codeOf = (message) => literal(message).replace(/"@([\w.]+)"/g, "$1");
+
+function boxCode(box) {
+  const { element } = box;
+  const { attributes } = element.text;
+  const withText = {
+    ...box,
+    element: {
+      ...element,
+      uuid: { string: "@uuid" },
+      name: "@name",
+      text: {
+        ...element.text,
+        rtf_data: "@text.rtf",
+        attributes: {
+          ...attributes,
+          custom_attributes: "@text.lineAttributes",
+        },
+      },
+    },
+  };
+  const { head, separator } = paragraphStyleOf(element.text.rtf_data);
+  return `{
+  head: ${literal(head)},
+  separator: ${literal(separator)},
+  lineAttribute: ${literal(lineAttributeOf(element))},
+  elementOf: (uuid, name, text) => (${codeOf(withText)}),
+}`;
 }
 
-const style = template.write(literal(schema));
-const hash = createHash("sha256").update(style).digest("hex").slice(0, 16);
+const cue = cueWith("@boxes", {
+  cue: "@ids.cue",
+  action: "@ids.action",
+  slide: "@ids.slide",
+});
+const template = `export const schema: Schema = ${literal(schema)};
+
+export const timeline: Message = ${literal(song.timeline)};
+
+// A text box: the RTF header up to its first line, what goes between two lines, what ProPresenter notes for each
+// line besides its range, and the box around the text.
+export type Box = {
+  head: string;
+  separator: string;
+  lineAttribute: Message;
+  elementOf: (
+    uuid: string,
+    name: string,
+    text: { rtf: string; lineAttributes: Message[] },
+  ) => Message;
+};
+
+export const upperBox: Box = ${boxCode(boxes[0])};
+
+export const lowerBox: Box = ${boxCode(boxes[1])};
+
+export function cueOf(
+  ids: { cue: string; action: string; slide: string },
+  boxes: Message[],
+): Message {
+  return ${codeOf(cue)};
+}
+`;
+const hash = createHash("sha256").update(template).digest("hex").slice(0, 16);
 process.stdout
-  .write(`// Generated by ${template.source}. Don't edit by hand: run the script again.
+  .write(`// Generated by scripts/propresenter-template.mjs from ProPresenter's protobuf definitions and a song saved by
+// ProPresenter. Don't edit by hand: run the script again.
 import type { Message, Schema } from "./proto.ts";
 
 // A hash of everything below, part of each fingerprint: a new template makes every attached file out of date.
-export const ${template.hashName} = "${hash}";
+export const styleHash = "${hash}";
 
-${style}`);
+${template}`);

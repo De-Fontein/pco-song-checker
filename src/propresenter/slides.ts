@@ -9,24 +9,15 @@ import {
 import { defaults } from "../rules/settings.ts";
 import { taalOf } from "../rules/song.ts";
 import type { Arrangement, Song } from "../rules/types.ts";
-import { encode, fieldIn, type Message, type Schema } from "./proto.ts";
+import { encode, fieldIn, type Message } from "./proto.ts";
 import {
   cueOf,
-  lowerBoxOf,
-  lowerStyle,
-  slideSchema,
-  slideStyleHash,
-  upperBoxOf,
-  upperStyle,
-  type BoxText,
-} from "./slide-template.ts";
-import {
-  applicationInfo,
-  chordChart,
-  groupColours,
+  lowerBox,
   schema,
   styleHash,
   timeline,
+  upperBox,
+  type Box,
 } from "./template.ts";
 
 // A ProPresenter presentation (.pro) made from an arrangement, to attach to it in PCO. ProPresenter downloads it
@@ -99,7 +90,6 @@ export function fingerprintOf(
   const madeFrom = [
     generation,
     styleHash,
-    slideStyleHash,
     song.title,
     song.author,
     song.copyright,
@@ -151,10 +141,6 @@ function rtfLine(line: string): string {
   return out;
 }
 
-// How a text box's lines are written: the RTF header up to the first line, what goes between two lines, and what
-// ProPresenter notes for each line.
-type BoxStyle = { head: string; separator: string; lineAttribute: Message };
-
 // Where each line starts and ends, the line break counted in neither. Like ProPresenter, a start of 0 is left out.
 function rangesOf(lines: string[]): Message[] {
   let start = 0;
@@ -166,13 +152,14 @@ function rangesOf(lines: string[]): Message[] {
   });
 }
 
-const boxTextOf = (style: BoxStyle, lines: string[]): BoxText => ({
-  rtf: `${style.head}${lines.map(rtfLine).join(style.separator)}}`,
-  lineAttributes: rangesOf(lines).map((range) => ({
-    range,
-    ...style.lineAttribute,
-  })),
-});
+const elementOf = (box: Box, uuid: string, name: string, lines: string[]) =>
+  box.elementOf(uuid, name, {
+    rtf: `${box.head}${lines.map(rtfLine).join(box.separator)}}`,
+    lineAttributes: rangesOf(lines).map((range) => ({
+      range,
+      ...box.lineAttribute,
+    })),
+  });
 
 // The lines of each text box on a slide: one box, or the English and the Dutch.
 type Slide = [string[]] | [english: string[], dutch: string[]];
@@ -244,27 +231,25 @@ function sectionsIn(lyrics: string, sequence: string[]): Section[] | null {
 
 const cueUuid = (slideId: string) => uuidOf(`${slideId}:cue`);
 
-// Lyrics on their own go in the upper box, so they look like the English above its translation.
-function slide(slideId: string, [lines, dutch]: Slide): Message {
-  const upper = upperBoxOf(
-    uuidOf(`${slideId}:upper`),
-    dutch ? "Engels" : "Text",
-    boxTextOf(upperStyle, lines),
-  );
-  const lower =
-    dutch &&
-    lowerBoxOf(
-      uuidOf(`${slideId}:lower`),
-      "Nederlands",
-      boxTextOf(lowerStyle, dutch),
-    );
+// The text boxes of a slide with one text and with two. Lyrics on their own look like the English above its Dutch.
+const layouts = {
+  1: [{ box: upperBox, name: "Text" }],
+  2: [
+    { box: upperBox, name: "Engels" },
+    { box: lowerBox, name: "Nederlands" },
+  ],
+};
+
+function slide(slideId: string, texts: Slide): Message {
   return cueOf(
     {
       cue: cueUuid(slideId),
       action: uuidOf(`${slideId}:action`),
       slide: uuidOf(`${slideId}:slide`),
     },
-    lower ? [upper, lower] : [upper],
+    layouts[texts.length].map(({ box, name }, i) =>
+      elementOf(box, uuidOf(`${slideId}:${name}`), name, texts[i]!),
+    ),
   );
 }
 
@@ -300,12 +285,11 @@ export function slidesOf(
       cues.push(slide(slideId, boxes));
       return { string: cueUuid(slideId) };
     });
-    const colour = groupColours[group.name];
     return {
+      // Without a colour: ProPresenter gives the group the one set up there for its name.
       group: {
         uuid: { string: uuidOf(`${id}:group:${g}`) },
         name: group.name,
-        ...(colour ? { color: colour } : {}),
         hotKey: {},
       },
       cue_identifiers: cueIds,
@@ -318,11 +302,9 @@ export function slidesOf(
   const order = arrangement.sequence.flatMap((s) => byKey.get(keyOf(s)) ?? []);
   const arrangementId = { string: uuidOf(`${id}:arrangement`) };
   const presentation: Message = {
-    application_info: applicationInfo,
     uuid: { string: id },
     name: song.title,
     background: {},
-    chord_chart: chordChart,
     ...(order.length
       ? {
           selected_arrangement: arrangementId,
@@ -338,18 +320,11 @@ export function slidesOf(
     cue_groups: cueGroups,
     cues,
     ccli: ccliOf(song),
-    timeline: timeline,
+    timeline,
   };
-  // Merged here, so the mailer, which only reads fingerprints, doesn't carry the slides' table.
-  const slidesSchema: Schema = Object.fromEntries(
-    Object.keys({ ...schema, ...slideSchema }).map((type) => [
-      type,
-      { ...schema[type], ...slideSchema[type] },
-    ]),
-  );
   return {
     filename: slidesFilename(song.title),
-    bytes: encode(presentation, "Presentation", slidesSchema),
+    bytes: encode(presentation, "Presentation", schema),
     id,
   };
 }
