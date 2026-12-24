@@ -55,7 +55,7 @@ type Decoded = {
     group_identifiers: { string: string }[];
   }[];
   cue_groups: {
-    group: { uuid: { string: string }; name: string };
+    group: { uuid: { string: string }; name: string; color?: Message };
     cue_identifiers: { string: string }[];
   }[];
   cues: DecodedCue[];
@@ -71,33 +71,24 @@ const textOf = (cue: Message, ...path: (string | number)[]) => {
   return value;
 };
 
-// The RTF of a cue, from the end of ProPresenter's fixed header.
-const rtfOf = (cue: Message) => {
-  const element = [
-    "actions",
-    0,
-    "slide",
-    "presentation",
-    "base_slide",
-    "elements",
-    0,
-    "element",
-    "text",
-  ];
-  const end = valueAt(
-    cue,
-    ...element,
-    "attributes",
-    "custom_attributes",
-    0,
-    "range",
-    "end",
-  );
-  return {
-    body: textOf(cue, ...element, "rtf_data").split("\\CocoaLigature0 ")[1],
-    end,
-  };
-};
+const baseSlideOf = (cue: Message) =>
+  valueAt(cue, "actions", 0, "slide", "presentation", "base_slide") as Message;
+
+const attributesOf = (box: Message) =>
+  valueAt(box, "element", "text", "attributes") as Message;
+
+const lineAttributesOf = (box: Message) =>
+  attributesOf(box).custom_attributes as Message[];
+
+// The name and lines of each text box, from the RTF after each box's fixed header.
+const boxesOf = (cue: Message) =>
+  (baseSlideOf(cue).elements as Message[]).map((e) => ({
+    name: textOf(e, "element", "name"),
+    lines: textOf(e, "element", "text", "rtf_data")
+      .replace(/^.*?\\cb\d /, "")
+      .replace(/\}$/, "")
+      .split(/\\par\\pard.*?\\cb\d /),
+  }));
 
 const slidesOfGroup = (p: Decoded, name: string) => {
   const group = p.cue_groups.find((g) => g.group.name === name)!;
@@ -122,25 +113,37 @@ test("every block of lyrics becomes a slide in its section's group", () => {
   assert.equal(p.name, "Wij zingen één lied");
 });
 
+test("groups have no colour of their own, so ProPresenter gives them the one set up there", () => {
+  const p = decoded(song, arrangement);
+  assert.deepEqual(
+    p.cue_groups.filter((g) => g.group.color),
+    [],
+  );
+});
+
+test("a slide holds nothing of the sample song besides its style", () => {
+  const [first] = slidesOfGroup(decoded(song, arrangement), "Verse 1");
+  const presentation = valueAt(first!, "actions", 0, "slide", "presentation");
+  assert.deepEqual(Object.keys(presentation as Message), ["base_slide"]);
+});
+
 test("a header without lyrics gets one slide with an invisible character", () => {
   const [intro] = slidesOfGroup(decoded(song, arrangement), "Intro");
-  assert.deepEqual(rtfOf(intro!), { body: "\\uc0\\u8206 }", end: 1 });
+  assert.deepEqual(boxesOf(intro!), [
+    { name: "Text", lines: ["\\uc0\\u8206 "] },
+  ]);
 });
 
 test("accented letters, braces and backslashes are written as ProPresenter's RTF", () => {
   const [first, second] = slidesOfGroup(decoded(song, arrangement), "Verse 1");
-  assert.equal(
-    rtfOf(first!).body,
-    "Wij zingen \\uc0\\u233 \\uc0\\u233 n lied,\\\nge\\uc0\\u235 erd is Uw naam.}",
-  );
-  assert.equal(
-    rtfOf(second!).body,
-    "Wij knielen in ontzag,\\\nna\\uc0\\u239 ef en \\{oprecht\\} \\\\ stil.}",
-  );
-  assert.equal(
-    rtfOf(first!).end,
-    "Wij zingen één lied,\ngeëerd is Uw naam.".length,
-  );
+  assert.deepEqual(boxesOf(first!)[0]!.lines, [
+    "Wij zingen \\uc0\\u233 \\uc0\\u233 n lied,",
+    "ge\\uc0\\u235 erd is Uw naam.",
+  ]);
+  assert.deepEqual(boxesOf(second!)[0]!.lines, [
+    "Wij knielen in ontzag,",
+    "na\\uc0\\u239 ef en \\{oprecht\\} \\\\ stil.",
+  ]);
 });
 
 test("the arrangement follows the sequence, repeats included, and is selected", () => {
@@ -280,26 +283,6 @@ const holyNight: SlidesArrangement = {
   bilingual: { filename: "EN-NL.txt", text: enNl },
 };
 
-// The name and lines of each text box, from the RTF after each box's fixed header.
-const boxesOf = (cue: Message) => {
-  const elements = valueAt(
-    cue,
-    "actions",
-    0,
-    "slide",
-    "presentation",
-    "base_slide",
-    "elements",
-  ) as Message[];
-  return elements.map((e) => ({
-    name: textOf(e, "element", "name"),
-    lines: textOf(e, "element", "text", "rtf_data")
-      .replace(/^.*?\\cb\d /, "")
-      .replace(/\}$/, "")
-      .split(/\\par\\pard.*?\\cb\d /),
-  }));
-};
-
 test("an English song with an EN-NL file shows the Dutch under the English on each slide", () => {
   const p = decoded(english, holyNight);
   assert.deepEqual(
@@ -329,6 +312,60 @@ test("an English song with an EN-NL file shows the Dutch under the English on ea
     boxesOf(intro!).map((b) => b.lines),
     [["\\uc0\\u8206 "], ["\\uc0\\u8206 "]],
   );
+});
+
+// How each box looks, and where it is.
+const looksOf = (cue: Message) =>
+  (baseSlideOf(cue).elements as Message[]).map((e) => ({
+    y: valueAt(e, "element", "bounds", "origin", "y"),
+    font: valueAt(attributesOf(e), "font", "name"),
+    size: valueAt(attributesOf(e), "font", "size"),
+    italic: /\\i\\/.test(textOf(e, "element", "text", "rtf_data")),
+  }));
+const upper = { y: 115, font: "Arial-BoldMT", size: 75, italic: false };
+const lower = { y: 560, font: "Arial-BoldItalicMT", size: 75, italic: true };
+
+test("regular slides look like the upper box of bilingual ones, whose Dutch is under it in italics", () => {
+  const [regular] = slidesOfGroup(decoded(song, arrangement), "Verse 1");
+  const [bilingual] = slidesOfGroup(decoded(english, holyNight), "Verse 1");
+  for (const cue of [regular!, bilingual!]) {
+    assert.deepEqual(baseSlideOf(cue).size, { width: 1920, height: 1080 });
+  }
+  assert.deepEqual(looksOf(regular!), [upper]);
+  assert.deepEqual(looksOf(bilingual!), [upper, lower]);
+});
+
+test("each line of a text box has its own range, as ProPresenter counts them", () => {
+  const [regular] = slidesOfGroup(decoded(song, arrangement), "Verse 1");
+  const [bilingual] = slidesOfGroup(decoded(english, holyNight), "Verse 1");
+  const rangesOf = (cue: Message) =>
+    (baseSlideOf(cue).elements as Message[]).map((e) =>
+      lineAttributesOf(e).map((line) => line.range),
+    );
+  // ProPresenter leaves a start of 0 out, and the line break belongs to neither line.
+  const ranges = (one: string, two: string) => [
+    { end: one.length },
+    { start: one.length + 1, end: one.length + 1 + two.length },
+  ];
+  assert.deepEqual(rangesOf(regular!), [
+    ranges("Wij zingen één lied,", "geëerd is Uw naam."),
+  ]);
+  assert.deepEqual(rangesOf(bilingual!), [
+    ranges("O holy night", "the stars are brightly shining."),
+    ranges("Licht in de nacht:", "Een ster schijnt door de wolken,"),
+  ]);
+});
+
+// ProPresenter showed the English in regular type while its lines named another original font than their box.
+test("each line of a text box names the box's own font as its original font", () => {
+  const [first] = slidesOfGroup(decoded(english, holyNight), "Verse 1");
+  const fonts = (baseSlideOf(first!).elements as Message[]).map((e) =>
+    lineAttributesOf(e).map((line) => valueAt(line, "original_font", "name")),
+  );
+  assert.deepEqual(fonts, [
+    ["Arial-BoldMT", "Arial-BoldMT"],
+    ["Arial-BoldItalicMT", "Arial-BoldItalicMT"],
+  ]);
 });
 
 test("a Dutch song, or an English one without an EN-NL file, keeps one box and its fingerprint", () => {
