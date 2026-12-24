@@ -9,6 +9,7 @@ import {
   tagsWithControle,
   type Detect,
   type Doc,
+  type Get,
   type Read,
 } from "./pco.ts";
 import {
@@ -48,6 +49,7 @@ export type Request =
       oldChart: string;
     }
   | PlanRequest
+  | PlanCheckRequest
   | SettingsRequest;
 // Only the background can open the settings page.
 export type SettingsRequest = { type: "openSettings" };
@@ -59,6 +61,16 @@ export type PlanRequest = {
   planId: string;
   withErrors?: boolean;
 };
+// The overview on the plan page asks for the songs first and then for each song, so it can show how far it is.
+export type PlanCheckRequest =
+  | { type: "planSongs"; planId: string }
+  | { type: "planSong"; songId: string; arrangementId: string };
+export type PlanCheckReply =
+  | { kind: "planSongs"; songs: PlannedSong[] }
+  // The song with only the arrangement asked for.
+  | { kind: "planSong"; song: Song }
+  | { kind: "signedOut" }
+  | { kind: "failed"; error: string };
 export type Reply =
   // saved: this request wrote a fix.
   | {
@@ -524,11 +536,12 @@ type PlannedSlides = { song: Song; arrangement: Arrangement };
 async function loadPlanned(
   songId: string,
   arrangementId: string,
+  from: Get = get,
 ): Promise<PlannedSlides> {
-  const song = await loadSong(get, detect, read, songId, arrangementId);
+  const song = await loadSong(from, detect, read, songId, arrangementId);
   const arrangement = song.arrangements[0];
   if (!arrangement) {
-    throw new Error(`slides refused: arrangement not in song ${songId}`);
+    throw new Error(`planned arrangement not in song ${songId}`);
   }
   return { song, arrangement };
 }
@@ -619,6 +632,40 @@ function planSlides(req: PlanRequest) {
   );
 }
 
+// The tag groups are the same for every song, so a plan check reads them once. A failed read isn't kept.
+const TAG_GROUPS = "/tag_groups?per_page=100";
+let tagGroups: Doc | null = null;
+const getForPlan: Get = async (path) => {
+  if (path !== TAG_GROUPS) {
+    return get(path);
+  }
+  tagGroups ??= await get(path);
+  return tagGroups;
+};
+
+async function songsToCheck(
+  req: Extract<PlanCheckRequest, { type: "planSongs" }>,
+): Promise<PlanCheckReply> {
+  if (!isId(req.planId)) {
+    throw new Error(`plan check refused: plan ${req.planId}`);
+  }
+  tagGroups = null;
+  const songs = await plannedSongs(get, req.planId);
+  console.info(`plan ${req.planId}: checking ${songs.length} songs`);
+  return { kind: "planSongs", songs };
+}
+
+async function songToCheck(
+  req: Extract<PlanCheckRequest, { type: "planSong" }>,
+): Promise<PlanCheckReply> {
+  const { songId, arrangementId } = req;
+  if (!isId(songId) || !isId(arrangementId)) {
+    throw new Error(`plan check refused: song ${songId}/${arrangementId}`);
+  }
+  const { song } = await loadPlanned(songId, arrangementId, getForPlan);
+  return { kind: "planSong", song };
+}
+
 // One write at a time: two quick clicks would both read the same chart, and the second save would undo the first fix.
 let writing: Promise<unknown> = Promise.resolve();
 function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
@@ -629,7 +676,7 @@ function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
 
 async function handle(
   req: Request,
-): Promise<Reply | PlanReply | SettingsReply> {
+): Promise<Reply | PlanReply | PlanCheckReply | SettingsReply> {
   if (req.type === "openSettings") {
     await chrome.runtime.openOptionsPage();
     return { kind: "settingsOpened" };
@@ -649,6 +696,12 @@ async function handle(
     }
     if (req.type === "planSlides") {
       return await planSlides(req);
+    }
+    if (req.type === "planSongs") {
+      return await songsToCheck(req);
+    }
+    if (req.type === "planSong") {
+      return await songToCheck(req);
     }
     // Awaited, so a sign-out during its permission lookup reaches the catch below.
     return await loaded(await loadSong(get, detect, read, req.songId));

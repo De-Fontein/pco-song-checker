@@ -1,6 +1,8 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import type {
+  PlanCheckReply,
+  PlanCheckRequest,
   PlanReply,
   PlanRequest,
   Reply,
@@ -90,7 +92,7 @@ function detach(path: string) {
 let onMessage: (
   req: Request,
   sender: unknown,
-  respond: (reply: Reply | PlanReply) => void,
+  respond: (reply: Reply | PlanReply | PlanCheckReply) => void,
 ) => boolean;
 // What the sign-in window comes back with, given the address it was opened with.
 let signInAnswer: (opened: URL) => Record<string, string>;
@@ -242,11 +244,14 @@ Object.assign(globalThis, {
 const { accessToken } = await import("./background.ts");
 
 function send(req: PlanRequest): Promise<PlanReply>;
+function send(req: PlanCheckRequest): Promise<PlanCheckReply>;
 function send(req: SettingsRequest): Promise<SettingsReply>;
 function send(
-  req: Exclude<Request, PlanRequest | SettingsRequest>,
+  req: Exclude<Request, PlanRequest | PlanCheckRequest | SettingsRequest>,
 ): Promise<Reply>;
-function send(req: Request): Promise<Reply | PlanReply | SettingsReply> {
+function send(
+  req: Request,
+): Promise<Reply | PlanReply | PlanCheckReply | SettingsReply> {
   return new Promise((respond) => {
     const answersLater = onMessage(req, {}, respond);
     assert.equal(answersLater, true, "or the browser drops the reply");
@@ -1128,4 +1133,88 @@ test("signing out during a plan is reported as signed out", async () => {
       assert.equal((await planSlides(true)).kind, "signedOut");
     },
   );
+});
+
+const planSongs = (planId = "7") => send({ type: "planSongs", planId });
+const planSong = (
+  song: Song,
+  arrangementId: string = song.arrangements[0]!.id,
+) => send({ type: "planSong", songId: song.id, arrangementId });
+
+test("the plan's songs come in plan order, also for people who can't edit songs", async () => {
+  permission("Viewer");
+  plan(second, amazingGrace);
+  const reply = await planSongs();
+  assert.deepEqual(reply, {
+    kind: "planSongs",
+    songs: [second, amazingGrace].map((song) => ({
+      songId: song.id,
+      arrangementId: song.arrangements[0]!.id,
+      title: song.title,
+    })),
+  });
+});
+
+test("a planned song comes with only the arrangement the plan uses", async () => {
+  const other = { ...sung, id: "77", name: "Other" };
+  const song = { ...second, arrangements: [...second.arrangements, other] };
+  plan(song);
+  const reply = await planSong(song, "77");
+  assert.ok(reply.kind === "planSong");
+  assert.deepEqual(
+    reply.song.arrangements.map((a) => a.id),
+    ["77"],
+  );
+  assert.deepEqual(reply.song.arrangementNames, [sung.name, "Other"]);
+});
+
+test("a plan check reads the tag groups once, and the next check reads them again", async () => {
+  plan(second, current);
+  let reads = 0;
+  await withFetch(
+    (url) => {
+      reads += url.startsWith(`${API}/tag_groups?`) ? 1 : 0;
+      return null;
+    },
+    async () => {
+      await planSongs();
+      const first = await planSong(second);
+      await planSong(current);
+      assert.equal(reads, 1);
+      assert.ok(first.kind === "planSong");
+      assert.equal(first.song.taal, "Nederlands", "the names still arrive");
+      await planSongs();
+      await planSong(second);
+      assert.equal(reads, 2);
+    },
+  );
+});
+
+test("tag groups that failed to load are asked for again", async () => {
+  plan(second, current);
+  await planSongs();
+  const tagGroups = docs["/tag_groups?per_page=100"]!;
+  delete docs["/tag_groups?per_page=100"];
+  assert.equal((await planSong(second)).kind, "failed");
+  docs["/tag_groups?per_page=100"] = tagGroups;
+  assert.equal((await planSong(current)).kind, "planSong");
+});
+
+test("a planned arrangement that is gone from its song fails the check of that song", async () => {
+  plan(second);
+  assert.equal((await planSong(second, "999")).kind, "failed");
+});
+
+test("plan check ids that aren't numbers are refused", async () => {
+  plan(second);
+  const bad = "7/../../me";
+  assert.equal((await planSongs(bad)).kind, "failed");
+  assert.equal((await planSong(second, bad)).kind, "failed");
+  assert.equal((await planSong({ ...second, id: bad })).kind, "failed");
+});
+
+test("signed out, a plan check says so", async () => {
+  store = {};
+  assert.equal((await planSongs()).kind, "signedOut");
+  assert.equal((await planSong(second)).kind, "signedOut");
 });

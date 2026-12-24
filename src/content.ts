@@ -17,6 +17,7 @@ import {
 } from "./saved-settings.ts";
 import {
   actionIcon,
+  countsLabel,
   el,
   msg,
   sectionTitle,
@@ -429,15 +430,9 @@ function showReport(saved: Song, canEdit: boolean) {
       findings: text ? a.findings.filter((f) => !inLyrics(f)) : a.findings,
     })),
   ];
-  const label = [
-    errors && msg("checkMust", [String(errors)]),
-    warnings && msg("checkShould", [String(warnings)]),
-  ]
-    .filter(Boolean)
-    .join(" · ");
   setButton(
     errors ? "error" : warnings ? "warning" : "pass",
-    label ? msg("checkToFix", [label]) : msg("checkAllGood"),
+    countsLabel(errors, warnings),
   );
   // The editor shows none of what an API fix changes, so the note only belongs on the song and arrangement pages.
   const note = [

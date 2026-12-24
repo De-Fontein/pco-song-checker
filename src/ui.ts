@@ -49,9 +49,20 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 // icon: the section's status, shown before its text; error: a red count badge.
 export type TitleLook = { icon?: Status; error?: boolean };
 
+// What a check button says: how much must and should be fixed, or that all is good.
+export function countsLabel(errors: number, warnings: number): string {
+  const counts = [
+    errors && msg("checkMust", [String(errors)]),
+    warnings && msg("checkShould", [String(warnings)]),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return counts ? msg("checkToFix", [counts]) : msg("checkAllGood");
+}
+
 // A section title with a count badge. No badge for a count of 0.
 export function sectionTitle(
-  text: string,
+  text: string | Node,
   count: number,
   { icon, error = false }: TitleLook = {},
 ): HTMLHeadingElement {

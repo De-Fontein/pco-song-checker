@@ -1,4 +1,6 @@
 import type {
+  PlanCheckReply,
+  PlanCheckRequest,
   PlanReply,
   PlanRequest,
   Reply,
@@ -10,8 +12,11 @@ import type {
 // The plan's requests and the settings request have their own replies, so a caller handles only the kinds it can get.
 export type Ask = {
   (req: PlanRequest): Promise<PlanReply>;
+  (req: PlanCheckRequest): Promise<PlanCheckReply>;
   (req: SettingsRequest): Promise<SettingsReply>;
-  (req: Exclude<Request, PlanRequest | SettingsRequest>): Promise<Reply>;
+  (
+    req: Exclude<Request, PlanRequest | PlanCheckRequest | SettingsRequest>,
+  ): Promise<Reply>;
 };
 
 // sendMessage throws right away, not in its promise, once an extension update cut this script off.
