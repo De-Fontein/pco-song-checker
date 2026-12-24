@@ -35,11 +35,19 @@
 
 .pcsc-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--pcsc-space-sm);
   margin-top: var(--pcsc-space-md);
   padding: var(--pcsc-space-md) var(--pcsc-space-lg) 0;
   border-top: 1px solid var(--pcsc-hairline);
+}
+
+/* Settings and Sign out, at the right of a menu's footer. */
+.pcsc-account {
+  display: flex;
+  gap: var(--pcsc-space-sm);
+  margin-left: auto;
 }
 
 /* Finding row: icon, title, optional Fix. Text after the icon starts at 16 + 8 = 24px. */

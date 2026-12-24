@@ -1,3 +1,5 @@
+import { accountButtons } from "./account.ts";
+import { ask } from "./ask.ts";
 import { checkPlan, type CheckedSong, type PlanResult } from "./plan-loader.ts";
 import { paragraph, popoverBelow, songLink, songsGroup } from "./plan-note.ts";
 import { overviewOf, type Overview } from "./plan-overview.ts";
@@ -20,15 +22,13 @@ import {
   statusIcon,
   statusLabel,
   themedRoot,
+  reloadText,
 } from "./ui.ts";
 
 type State =
   | { kind: "starting" }
   | { kind: "checking"; current: number; total: number }
   | Exclude<PlanResult, { kind: "stopped" }>;
-
-// Read now: after an extension update the old script can't reach chrome.i18n any more.
-const reloadText = msg("reloadPage");
 
 type Row = [status: Status, text: string];
 const row = (status: Status, text: string) =>
@@ -114,7 +114,15 @@ export function planCheck() {
   popover.note.append(
     message,
     list,
-    el("div", { className: "pcsc-actions" }, again),
+    el(
+      "div",
+      { className: "pcsc-actions" },
+      again,
+      accountButtons({
+        settingsOpened: popover.hide,
+        signOut: () => void signOut(),
+      }),
+    ),
   );
 
   let planId: string | null = null;
@@ -197,6 +205,10 @@ export function planCheck() {
 
   // The new list has new links, so someone on a link with the keyboard is put back on the same one.
   function drawList() {
+    // The texts are gone after an extension update; draw() then says to reload.
+    if (!chrome.runtime?.id) {
+      return;
+    }
     const root = list.getRootNode() as ShadowRoot;
     const focused = root.activeElement?.getAttribute("href");
     list.replaceChildren(...listOf(overviewOf(shown, chosen.settings)));
@@ -243,6 +255,14 @@ export function planCheck() {
     }
     show(result.kind === "checked" ? result.songs : []);
     setState(result);
+  }
+
+  async function signOut() {
+    running.abort();
+    popover.hide();
+    const reply = await ask({ type: "signOut" });
+    show([]);
+    setState(reply.kind === "failed" ? reply : { kind: "signedOut" });
   }
 
   button.addEventListener("click", async () => {

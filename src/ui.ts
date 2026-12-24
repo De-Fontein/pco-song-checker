@@ -1,6 +1,7 @@
 import type { Severity } from "./rules/severity.ts";
 import type { Status } from "./rules/types.ts";
 import { onTheme } from "./theme.ts";
+import chevronDownSvg from "./icons/chevron-down.svg";
 import errorSvg from "./icons/error.svg";
 import externalLinkSvg from "./icons/external-link.svg";
 import infoSvg from "./icons/info.svg";
@@ -12,6 +13,10 @@ import uiCss from "./ui.css";
 
 export const msg = (name: string, subs?: string[]) =>
   chrome.i18n.getMessage(name, subs);
+
+// Read now: an extension update cuts open tabs off, and then every chrome.* call throws. chrome.runtime.id is
+// gone too, which is how to tell.
+export const reloadText = msg("reloadPage");
 
 const severityText: Record<Severity, string> = {
   error: "statusError",
@@ -111,6 +116,11 @@ export const statusLabel = (status: Status) =>
   statusIcon(status, status === "pass" ? "" : severityName(status));
 
 // In the text colour of their button. Always beside a label, so hidden from screen readers.
-export function actionIcon(name: "refresh" | "externalLink"): SVGSVGElement {
-  return icon(name === "refresh" ? refreshSvg : externalLinkSvg);
+const actionSvg = {
+  refresh: refreshSvg,
+  externalLink: externalLinkSvg,
+  chevronDown: chevronDownSvg,
+};
+export function actionIcon(name: keyof typeof actionSvg): SVGSVGElement {
+  return icon(actionSvg[name]);
 }

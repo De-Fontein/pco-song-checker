@@ -4,12 +4,9 @@ import type { PlannedSong } from "./pco.ts";
 import { planIdFromUrl } from "./page.ts";
 import { paragraph, popoverBelow, songsGroup } from "./plan-note.ts";
 import { signInError } from "./sign-in.ts";
-import { el, msg } from "./ui.ts";
+import { el, msg, reloadText } from "./ui.ts";
 
 type Answer = PlanReply | { kind: "signInFailed"; error: string };
-
-// Read now: after an extension update the old script can't reach chrome.i18n any more.
-const reloadText = msg("reloadPage");
 
 function resultOf(
   reply: Extract<PlanReply, { kind: "slidesGenerated" }>,
