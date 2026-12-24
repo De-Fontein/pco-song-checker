@@ -164,6 +164,7 @@ test("an Opwekking lead sheet has Opwekking's own file name", () => {
   const rule = "ruleOpwekkingLeadSheet";
   const opwekking: Partial<Song> = { bundel: "Opwekking" };
   const named = (...filenames: string[]): Partial<Arrangement> => ({
+    name: "Opwekking",
     keys: [
       origineel({
         attachments: filenames.map((filename) => ({ ...pdf, filename })),
@@ -205,6 +206,19 @@ test("an Opwekking lead sheet has Opwekking's own file name", () => {
   );
   for (const bundel of ["Sela", "Opwekking Kids", "Opwekking Tieners", null]) {
     assert.equal(status(named("lead.pdf"), rule, { bundel }), undefined);
+  }
+});
+
+test("only the arrangement Opwekking needs Opwekking's own lead sheet", () => {
+  const leadSheetStatus = (name: string) =>
+    status({ name, keys: [origineel()] }, "ruleOpwekkingLeadSheet", {
+      bundel: "Opwekking",
+    });
+  for (const name of ["Opwekking", " opwekking "]) {
+    assert.equal(leadSheetStatus(name), "warning", name);
+  }
+  for (const name of ["De Fontein", "Opwekking Kids", "Opwekking 2", ""]) {
+    assert.equal(leadSheetStatus(name), undefined, name);
   }
 });
 
