@@ -947,8 +947,19 @@ test("slides wait for what is an error under the user's own severities", async (
   const reply = await planSlides();
   assert.deepEqual(titlesIn(reply).generated, ["Amazing Grace"]);
   plan(second);
-  severities = { ruleControleChecked: "error", ruleSlidesMissing: "error" };
+  severities = { ruleControleChecked: "error" };
   assert.deepEqual(titlesIn(await planSlides()).skipped, ["Second Song"]);
+});
+
+test("missing or outdated slides that must be fixed don't hold back making them", async () => {
+  permission("Editor");
+  severities = { ruleSlidesMissing: "error", ruleSlidesOutdated: "error" };
+  const done = {
+    ...second,
+    arrangements: [{ ...second.arrangements[0]!, controle: "Done" }],
+  };
+  plan(done);
+  assert.deepEqual(titlesIn(await planSlides()).generated, ["Second Song"]);
 });
 
 test("settings that can't be read count as the defaults", async () => {

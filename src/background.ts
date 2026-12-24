@@ -22,6 +22,7 @@ import {
 import { slidesOf, type Slides } from "./propresenter/slides.ts";
 import { checkSong, summarize } from "./rules/check.ts";
 import { defaults, type Settings } from "./rules/settings.ts";
+import type { Severities } from "./rules/severity.ts";
 import { slidesState } from "./rules/slides.ts";
 import type { Arrangement, Song } from "./rules/types.ts";
 import { challengeFor, randomString } from "./pkce.ts";
@@ -514,8 +515,18 @@ function renameSequence(
 }
 
 // Slides made from a song with errors would show what the checker calls wrong, so those wait for the user's yes.
-const hasErrors = (song: Song, arrangement: Arrangement, settings: Settings) =>
-  summarize(checkSong(song, settings), arrangement.id).errors > 0;
+// The slides themselves don't count, however serious someone made those rules: generating is their fix.
+const slidesAside: Severities = {
+  ruleSlidesMissing: "none",
+  ruleSlidesOutdated: "none",
+};
+function hasErrors(song: Song, arrangement: Arrangement, settings: Settings) {
+  const report = checkSong(song, {
+    ...settings,
+    severities: { ...settings.severities, ...slidesAside },
+  });
+  return summarize(report, arrangement.id).errors > 0;
+}
 
 type PlannedSlides = { song: Song; arrangement: Arrangement };
 

@@ -150,7 +150,7 @@ Not every church has De Fontein's rules, so everyone can choose how serious each
 
 - The settings page lists every rule, one group at a time: must fix, should fix, informative or none. The severities in this document are the defaults.
 - A rule set to none isn't checked, and doesn't count as passed either.
-- The choices count everywhere in the extension: the panel, the marks in the lyrics, the fix buttons, which songs wait for slides, and whether Controle may be "Done".
+- The choices count everywhere in the extension: the panel, the marks in the lyrics, the fix buttons, which songs wait for slides, and whether Controle may be "Done". Missing or outdated slides never hold back making them.
 - They are saved in the browser, for one person. The browser may sync them to that person's other devices. Only choices that differ from the default are saved.
 - The page opens from "Settings" in the panel and from the browser's own extension menu. Open songs follow a change without a reload.
 - When the settings can't be loaded, the defaults count and the panel says so.
