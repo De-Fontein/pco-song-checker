@@ -1115,6 +1115,22 @@
   "slidesHandMade": {
     "message": "Slides made by hand, left alone"
   },
+  "slidesNameTaken": {
+    "message": "\"$FILE$\" was made by hand, so it isn't replaced. Rename or remove it first.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "slidesNameUnread": {
+    "message": "Couldn't read \"$FILE$\", so it isn't replaced. Try again.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
   "slidesSongsFailed": {
     "message": "Couldn't generate slides"
   },

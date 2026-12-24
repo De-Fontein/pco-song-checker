@@ -147,10 +147,14 @@ async function fingerprintOfFile(
   return content ? fingerprintIn(content.bytes()) : undefined;
 }
 
-export type SlidesFile = { id: string; filename: string; ours: boolean };
+// unknown: it couldn't be downloaded, so it may be a person's.
+export type SlidesFile = {
+  id: string;
+  filename: string;
+  madeBy: "extension" | "person" | "unknown";
+};
 
-// The .pro files in an arrangement's attachments document, and which of them the extension made. A file that can't be
-// downloaded doesn't count as ours, since it may be a person's.
+// The .pro files in an arrangement's attachments document, and who made them.
 export const slidesFilesIn = (
   read: Read,
   attachments: Doc,
@@ -158,11 +162,15 @@ export const slidesFilesIn = (
   Promise.all(
     list<AttachmentAttributes>(attachments)
       .filter(isSlidesFile)
-      .map(async (f) => ({
-        id: f.id,
-        filename: f.attributes.filename,
-        ours: madeByUs((await fingerprintOfFile(read, f.id)) ?? null),
-      })),
+      .map(async (f) => {
+        const { filename } = f.attributes;
+        const fingerprint = await fingerprintOfFile(read, f.id);
+        if (fingerprint === undefined) {
+          return { id: f.id, filename, madeBy: "unknown" };
+        }
+        const madeBy = madeByUs(fingerprint) ? "extension" : "person";
+        return { id: f.id, filename, madeBy };
+      }),
   );
 
 // Only the newest .pro counts: an older one may still be there after a failed clean-up.

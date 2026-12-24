@@ -645,6 +645,22 @@
   "slidesHandMade": {
     "message": "Slides zelf gemaakt, niet aangepast"
   },
+  "slidesNameTaken": {
+    "message": "\"$FILE$\" is zelf gemaakt en wordt niet vervangen. Hernoem of verwijder het eerst.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "slidesNameUnread": {
+    "message": "\"$FILE$\" kon niet worden gelezen en is niet vervangen. Probeer het opnieuw.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
   "slidesSongsFailed": {
     "message": "Slides genereren is niet gelukt"
   },

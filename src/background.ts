@@ -125,6 +125,9 @@ class SignedOut extends Error {}
 // PCO turned the grant down; other failures may pass, so the tokens stay.
 class Refused extends Error {}
 
+// The slides would overwrite a file a person made.
+class HandMade extends Error {}
+
 async function requestTokens(params: Record<string, string>): Promise<Tokens> {
   const r = await fetch(`${PCO}/oauth/token`, {
     method: "POST",
@@ -406,9 +409,15 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
     read,
     await getAll(get, `${attachments}?per_page=100`),
   );
-  if (files.some((f) => !f.ours && f.filename === slides.filename)) {
+  const sameName = files.filter((f) => f.filename === slides.filename);
+  if (sameName.some((f) => f.madeBy === "person")) {
+    throw new HandMade(
+      chrome.i18n.getMessage("slidesNameTaken", [slides.filename]),
+    );
+  }
+  if (sameName.some((f) => f.madeBy === "unknown")) {
     throw new Error(
-      `"${slides.filename}" is already attached and wasn't made by the extension`,
+      chrome.i18n.getMessage("slidesNameUnread", [slides.filename]),
     );
   }
   const fileId = await upload(slides);
@@ -424,7 +433,9 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
   const attached = (await answer.json()) as { data: { id: string } };
   const newId = attached.data.id;
   rememberFingerprint(newId, slides.id);
-  const old = files.filter((f) => f.ours && f.id !== newId).map((f) => f.id);
+  const old = files
+    .filter((f) => f.madeBy === "extension" && f.id !== newId)
+    .map((f) => f.id);
   let removed = 0;
   for (const id of old) {
     try {
@@ -636,7 +647,8 @@ async function generateSlides(
         throw e;
       }
       console.warn(`${label}: slides for ${title} failed:`, e);
-      songsBy.failed.push({ ...planned, title });
+      const reason = e instanceof HandMade ? "handMade" : "failed";
+      songsBy[reason].push({ ...planned, title });
     }
   }
   console.info(

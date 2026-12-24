@@ -108,6 +108,8 @@ Object.assign(globalThis, {
       },
     },
     i18n: {
+      getMessage: (name: string, subs: string[] = []) =>
+        [name, ...subs].join(" "),
       detectLanguage: async () => ({ isReliable: false, languages: [] }),
     },
     runtime: {
@@ -697,7 +699,29 @@ test("slides that would overwrite a hand-made file with the same name are refuse
   files["theirs"] = new TextEncoder().encode("a presentation made by hand");
   files["renamed"] = staleSlides();
   const reply = await fix("ruleSlidesOutdated", arrangementId);
-  assert.equal(reply.kind, "failed");
+  assert.deepEqual(reply, {
+    kind: "failed",
+    error: "slidesNameTaken Amazing Grace.pro",
+  });
+  assert.deepEqual(writes, []);
+  permission("Editor");
+  plan(amazingGrace);
+  assert.deepEqual(titlesIn(await planSlides(true)).handMade, [
+    "Amazing Grace",
+  ]);
+  assert.deepEqual(writes, []);
+});
+
+test("an unreadable file with the same name is not replaced, nor called hand-made", async () => {
+  (docs[attachmentsPath]!.data as unknown[]).push(
+    slidesFile("unreadable", "2026-11-01T10:00:00Z"),
+    slidesFile("renamed", "2026-12-01T10:00:00Z", "Amazing Grace (old).pro"),
+  );
+  files["renamed"] = staleSlides();
+  assert.deepEqual(await fix("ruleSlidesOutdated", arrangementId), {
+    kind: "failed",
+    error: "slidesNameUnread Amazing Grace.pro",
+  });
   assert.deepEqual(writes, []);
 });
 
