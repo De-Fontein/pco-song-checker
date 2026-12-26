@@ -70,6 +70,8 @@ The file's format: the same labels as the lyrics, and under each the same blocks
 - An empty line has no spaces or tabs. _(must)_ That keeps the file clean.
 - When the file can't be read, the panel says so, and the rules about its content are skipped.
 
+The older `EN-NL.txt`, with both languages in it, is not read and gets no message: a song with only that file counts as not translated, so its slides are made in English only. All of them are converted to `NL.txt` before the first version with this rule is released.
+
 Line endings and encoding are not checked. A lyric change that keeps the number of lines can still need another translation. Only a person can tell, so the finding for outdated slides then asks to check it.
 
 ## Translation screen
@@ -81,7 +83,7 @@ Line endings and encoding are not checked. A lyric change that keeps the number 
 - "Save" writes `NL.txt`, also when it isn't finished. It makes no slides: the checker then shows that they are out of date.
 - When the lyrics changed since the translation was made, the Dutch goes back in order under its label. Lines without a place are shown under their section until the next save.
 - It opens at once with what the page already loaded, or else loads only the lyrics and the translation. It never waits for the check of the whole song, which can hit PCO's limit of 100 calls per 20 seconds.
-- When someone else changed the file after it was loaded, nothing is saved, and the text can be copied.
+- When someone else changed the file after it was loaded, nothing is saved. When saving fails, for this or any other reason, the text can be copied.
 - Closing with changes asks first. "Keep editing" is the main button.
 - "Download EN-NL.txt" gives the lyrics with the Dutch under each block, as `<song title> (EN-NL).txt`, to import in ProPresenter when the slides can't be used. It shows only when every line is translated and none is left over.
 - People who can't edit songs open it from the panel, where they can read and download the translation.

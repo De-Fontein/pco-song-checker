@@ -178,6 +178,13 @@ export function openTranslation(options: OpenTranslation): void {
     );
     const usual = [status, downloadButton, cancel, ...(canEdit ? [save] : [])];
 
+    const copy = button(msg("translationCopy"), "secondary", () => {
+      navigator.clipboard.writeText(translationText(rows)).then(
+        () => (copy.textContent = msg("translationCopied")),
+        (e) => setStatus(String(e), "error"),
+      );
+    });
+
     const setStatus = (text: string, look = "") => {
       status.className = `status ${look}`;
       status.textContent = text;
@@ -244,18 +251,16 @@ export function openTranslation(options: OpenTranslation): void {
       }
       setBusy(false);
       setStatus(noteFor(reply), "error");
+      // Whatever went wrong, the text can be taken along before closing.
+      if (!usual.includes(copy)) {
+        usual.splice(usual.indexOf(save), 0, copy);
+      }
       if (reply.kind === "changed") {
         options.onChanged();
-        const copy = button(msg("translationCopy"), "secondary", () => {
-          navigator.clipboard.writeText(translationText(rows)).then(
-            () => (copy.textContent = msg("translationCopied")),
-            (e) => setStatus(String(e), "error"),
-          );
-        });
-        // Saving again would be refused again, so copying takes its place.
-        save.replaceWith(copy);
-        usual.splice(usual.indexOf(save), 1, copy);
+        // Saving again would be refused again.
+        usual.splice(usual.indexOf(save), 1);
       }
+      footer.replaceChildren(...usual);
     }
 
     const fields: LineField[] = [];
