@@ -20,7 +20,7 @@ test("slides that are not attached are missing", () => {
 
 test("slides made from other lyrics are out of date", () => {
   assert.deepEqual(
-    rule({ slides: current, lyrics: `${base.lyrics}\nOne more line` }),
+    rule({ slides: current, lyrics: base.lyrics.replace("sweet", "great") }),
     { rule: "ruleSlidesOutdated", status: "warning" },
   );
 });

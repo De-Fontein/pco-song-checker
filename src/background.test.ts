@@ -22,6 +22,8 @@ const used = new Set<string>();
 const API = "https://api.planningcenteronline.com/services/v2";
 let docs: Record<string, Doc> = {};
 let writes: { method: string; path: string; body: unknown }[] = [];
+// How many calls the API got, writes and opening files included.
+let apiCalls = 0;
 // How many API calls PCO answers with 429 before it lets them through again.
 let rateLimited = 0;
 // The bytes behind each attachment id, served from the short-lived S3 link PCO's open call answers with.
@@ -174,6 +176,7 @@ Object.assign(globalThis, {
       return Response.json({ data: [stored] });
     }
     if (url.startsWith(API)) {
+      apiCalls++;
       if (rateLimited > 0) {
         rateLimited--;
         return new Response("", {
@@ -270,8 +273,9 @@ beforeEach(() => {
   docs = fakeApi();
   writes = [];
   rateLimited = 0;
-  // Amazing Grace's EN-NL file: its arrangement's third attachment, which fake-pco gives id 2.
-  files = { "2": amazingGrace.arrangements[0]!.bilingual!.text! };
+  apiCalls = 0;
+  // Amazing Grace's translation: its arrangement's third attachment, which fake-pco gives id 2.
+  files = { "2": amazingGrace.arrangements[0]!.translation!.text! };
   uploads = {};
   attachFails = false;
 });
@@ -618,32 +622,138 @@ test("a song says whether the user can edit it, so the panel offers fixes only t
   }
 });
 
-// Amazing Grace's EN-NL file is its arrangement's third attachment, so fake-pco gives it id 2.
-test("a song comes with the text of its EN-NL file", async () => {
-  files["2"] = "VERSE 1\r\nAmazing grace how sweet the sound";
+// Amazing Grace's translation is its arrangement's third attachment, so fake-pco gives it id 2.
+test("a song comes with the text of its translation", async () => {
+  files["2"] = "VERSE 1\r\nGenade, wat een mooi geluid";
   const reply = await send({ type: "loadSong", songId: amazingGrace.id });
   assert.equal(reply.kind, "loaded");
   assert.deepEqual(
-    reply.kind === "loaded" && reply.song.arrangements[0]!.bilingual,
+    reply.kind === "loaded" && reply.song.arrangements[0]!.translation,
     {
-      filename: "Amazing Grace EN-NL.txt",
-      text: "VERSE 1\r\nAmazing grace how sweet the sound",
+      text: "VERSE 1\r\nGenade, wat een mooi geluid",
     },
   );
   assert.deepEqual(writes, [], "opening a file is no write");
 });
 
-test("an EN-NL file that can't be read leaves its text out, and the song still loads", async () => {
+test("a translation that can't be read leaves its text out, and the song still loads", async () => {
   delete files["2"];
   const reply = await send({ type: "loadSong", songId: amazingGrace.id });
   assert.equal(reply.kind, "loaded");
   assert.deepEqual(
-    reply.kind === "loaded" && reply.song.arrangements[0]!.bilingual,
+    reply.kind === "loaded" && reply.song.arrangements[0]!.translation,
     {
-      filename: "Amazing Grace EN-NL.txt",
       text: null,
     },
   );
+});
+
+const oldTranslation = amazingGrace.arrangements[0]!.translation!.text;
+const saveTranslation = (before: string | null, text = "VERSE 1\nNieuw\n") =>
+  send({
+    type: "saveTranslation",
+    songId: amazingGrace.id,
+    arrangementId,
+    text,
+    before,
+  });
+const loadTranslation = (songId = amazingGrace.id) =>
+  send({ type: "loadTranslation", songId, arrangementId });
+const removeTranslation = () => {
+  const path = `${arrangementPath}/attachments?per_page=100`;
+  const list = docs[path]!.data as Entry[];
+  docs[path] = { data: list.filter((a) => a.id !== "2") };
+};
+
+test("the Dutch box loads only the lyrics and the translation", async () => {
+  permission("Editor");
+  assert.deepEqual(await loadTranslation(), {
+    kind: "translation",
+    source: {
+      title: "Amazing Grace",
+      arrangementName: "Alan Jackson",
+      chordChart: amazingGrace.arrangements[0]!.chordChart,
+      translation: { text: oldTranslation },
+    },
+    canEdit: true,
+  });
+  // The song, the arrangement, its attachments, the permission and opening the file.
+  assert.equal(apiCalls, 5);
+  assert.equal((await loadTranslation("../people/1")).kind, "failed");
+});
+
+test("a first translation is attached as NL.txt, and reads back at once", async () => {
+  permission("Editor");
+  removeTranslation();
+  assert.deepEqual(await saveTranslation(null), { kind: "translationSaved" });
+  // The permission, the attachments and attaching: loading the song takes dozens, which hits PCO's rate limit.
+  assert.equal(apiCalls, 3);
+  const reply = await loadTranslation();
+  assert.deepEqual(
+    reply.kind === "translation" && reply.source.translation,
+    { text: "VERSE 1\nNieuw\n" },
+    "also while PCO can't serve the new file yet",
+  );
+  const posted = writes.find((w) => w.path.endsWith("/attachments"))!;
+  assert.deepEqual(posted.body, {
+    data: {
+      type: "Attachment",
+      attributes: {
+        file_upload_identifier: "upload-1",
+        filename: "NL.txt",
+      },
+    },
+  });
+  assert.equal(
+    new TextDecoder().decode(uploads["upload-1"]),
+    "VERSE 1\nNieuw\n",
+  );
+});
+
+test("a translation someone else changed or added meanwhile isn't overwritten", async () => {
+  permission("Editor");
+  for (const before of ["VERSE 1\nOud\n", null]) {
+    assert.deepEqual(await saveTranslation(before), {
+      kind: "changed",
+      text: oldTranslation,
+    });
+  }
+  removeTranslation();
+  assert.deepEqual(await saveTranslation(oldTranslation), {
+    kind: "changed",
+    text: null,
+  });
+  assert.deepEqual(writes, []);
+});
+
+test("a translation that can't be read isn't overwritten", async () => {
+  permission("Editor");
+  delete files["2"];
+  const reply = await saveTranslation(oldTranslation);
+  assert.deepEqual(reply, {
+    kind: "failed",
+    error: "translationUnread NL.txt",
+  });
+  assert.deepEqual(writes, []);
+});
+
+test("people who can't edit songs can't save a translation", async () => {
+  permission("Viewer");
+  assert.deepEqual(await saveTranslation(oldTranslation), {
+    kind: "notEditor",
+  });
+  assert.deepEqual(writes, []);
+});
+
+test("a translation for an id that isn't a number is refused", async () => {
+  const reply = await send({
+    type: "saveTranslation",
+    songId: "../people/1",
+    arrangementId,
+    text: "",
+    before: null,
+  });
+  assert.equal(reply.kind, "failed");
 });
 
 // Slides: the checker's panel and the buttons both write them through the same path.
@@ -1244,4 +1354,12 @@ test("signed out, a plan check says so", async () => {
   store = {};
   assert.equal((await planSongs()).kind, "signedOut");
   assert.equal((await planSong(second)).kind, "signedOut");
+});
+
+// Last in this file: the saved text is remembered under the attachment's id for a minute.
+test("saving again overwrites the file it was opened with", async () => {
+  permission("Editor");
+  const reply = await saveTranslation(oldTranslation);
+  assert.equal(reply.kind, "translationSaved");
+  assert.ok(!writes.some((w) => w.method === "DELETE"));
 });

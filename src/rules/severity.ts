@@ -65,11 +65,11 @@ export const groups = {
     ruleCanonDash: "warning",
   },
   settingsBilingual: {
-    ruleBilingualFile: "error",
-    ruleBilingualName: "warning",
-    ruleBilingualPairs: "error",
-    ruleBilingualEnglish: "error",
+    ruleBilingualFile: "warning",
     ruleBilingualHeaders: "error",
+    ruleBilingualPairs: "error",
+    ruleBilingualUnfinished: "error",
+    ruleBilingualUntranslated: "error",
     ruleBilingualBlankLines: "error",
   },
   settingsProPresenter: {

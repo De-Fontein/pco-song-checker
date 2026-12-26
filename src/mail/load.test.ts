@@ -188,7 +188,7 @@ test("the mailer reads the .pro file and counts a song with outdated slides", as
       const arrangement = amazingGrace.arrangements[0]!;
       if (id !== "pro") {
         return contentOf(
-          new TextEncoder().encode(arrangement.bilingual!.text!),
+          new TextEncoder().encode(arrangement.translation!.text!),
         );
       }
       // Slides the extension made before the song was renamed.

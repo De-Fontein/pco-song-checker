@@ -27,6 +27,7 @@ Every text in the extension and the emails uses the same word for the same thing
 - **label** (_label_): the line above a section in the lyrics, like VERSE 1, and the same name in the sequence
 - **block** (_blok_): the lines between two empty lines; one slide in ProPresenter
 - **empty line** (_lege regel_), **lead sheet** (_bladmuziek_), **time signature** (_maatsoort_), **key** (_toonsoort_), **lyrics** (_liedtekst_), **sequence** (_volgorde_)
+- **translation** (_vertaling_): the Dutch text of an English song, shown under the English on the slides
 - **instruction** (_aanwijzing_): a note like (To Chorus)
 - **repeat** (_herhaling_): a note like (x2)
 - **must fix** (_verplicht_), **should fix** (_aanbevolen_) and **informative** (_informatief_): how serious a finding is; **none** (_geen_) in the settings: the rule isn't checked
@@ -55,21 +56,39 @@ Every text in the extension and the emails uses the same word for the same thing
 - There is a sequence. _(must)_
 - The lyrics are in the song's Taal: an arrangement sung in Dutch belongs under a Dutch song, one sung in English under an English song, so the language rules and the CCLI report fit what is sung. The browser detects the language of the lyrics, without labels and chords. Only a reliable result of at least 70% Dutch for an English song, or English for a Dutch song, counts. Overig is not checked. _(should)_
 
-## Bilingual file rules
+## Translation rules
 
-Each arrangement of an English song (Taal Engels) has a text file with the English and Dutch lyrics. The extension makes the ProPresenter slides from it, with the Dutch translation under the English. The file is made by hand, so the checker reads it and compares it with the arrangement's lyrics.
+An arrangement of an English song (Taal Engels) can have a Dutch translation, in a text file named exactly `NL.txt` that is attached to the arrangement. The slides show it under the English. The Dutch box makes the file; one made by hand works too.
 
-The file's format: the same labels as the lyrics. Under each label, an English block, an empty line, then its Dutch translation with the same number of lines, and so on. An empty section (intro, instrumental, outro) holds blocks with only an invisible character, so ProPresenter shows an empty slide.
+The file's format: the same labels as the lyrics, and under each the same blocks with the same number of lines, in Dutch. A section without lyrics (intro, instrumental, outro) has only its label. A line with only an invisible character isn't translated yet.
 
-- The arrangement has the file. _(must)_
-- It is named exactly `EN-NL.txt`, so it never goes out of step with a renamed song or arrangement. _(should)_ An older name with EN or ENG and NL or NED in it, like `Ancient Of Days (ENG-NL).txt`, is still checked.
-- Every English block has a Dutch block with the same number of lines. _(must)_
-- The English lines are the arrangement's lyrics: in each section the same lines, ignoring spaces, tabs and curly quotes. _(must)_ A line split in two in the file counts as different, because the slides then differ from the lyrics.
-- The file has the same labels as the lyrics, in the same order. _(must)_
-- A line with only spaces or tabs, where an empty line belongs, is an error. _(must)_ ProPresenter doesn't see it as blank, so two slides become one.
+- The arrangement has the file. _(should)_ Some songs have no translation, and then the slides show only the English.
+- The file has the same labels as the lyrics, in the same order, and nothing above the first one. _(must)_
+- Each section has the same blocks as the lyrics, each with the same number of lines. _(must)_ The empty lines in the lyrics decide where a slide ends.
+- Every line is translated. _(must)_
+- At most 25% of the different lines are the same as a line in the lyrics, ignoring capitals and punctuation. _(must)_ More means it wasn't translated; a name or "Hallelujah" can be the same.
+- An empty line has no spaces or tabs. _(must)_ That keeps the file clean.
 - When the file can't be read, the panel says so, and the rules about its content are skipped.
 
-Line endings and encoding are not checked.
+The older `EN-NL.txt`, with both languages in it, is not read and gets no message: a song with only that file counts as not translated, so its slides are made in English only. All of them are converted to `NL.txt` before the first version with this rule is released.
+
+Line endings and encoding are not checked. A lyric change that keeps the number of lines can still need another translation. Only a person can tell, so the finding for outdated slides then asks to check it.
+
+## Dutch box
+
+- A "Translation" button left of the checker in the lyrics & chords editor of an English song opens it. The findings about the translation have the same button; outside the editor it opens the editor in a new tab with the box open.
+- The English stays in PCS's own editor. Beside it, over the PDF preview, is one plain text field for the Dutch. The Dutch lyrics usually exist already, so someone pastes the whole song and corrects it by typing. Lines are never split, joined or copied by themselves.
+- Pasting changes the labels to the ones PCS uses, whatever way they are written: "Couplet 1" becomes VERSE 1, "Refrein (2x)" CHORUS and "1." VERSE 1. Ctrl+Z undoes a paste.
+- Pasting also leaves out what SongSelect puts below the lyrics (the authors, CCLI numbers and copyright) and repeats like (2x) at the end of a line. A repeat isn't written out, and a title above the lyrics stays, since it looks like any other line.
+- Dutch without labels, or with a label the English doesn't have, gets the labels and empty lines of the English as soon as it has as many lines, after a paste or while typing. With another number of lines nothing moves, because one missing line would shift everything after it; the message then gives the difference. Ctrl+Z removes the labels, and they stay away until the next paste. Labels that are right always decide.
+- One message below the field says what doesn't fit, like "VERSE 2: 1 line short", and how many more there are. A click goes to that place. It follows what is typed in both the Dutch and the English. Labels without a number are counted. A section without lyrics can be left out.
+- Empty lines and chords in the Dutch don't count. "Save" takes the empty lines, so the slide breaks, and the order of the sections from the English in the editor.
+- "Save" writes `NL.txt`, also when it doesn't fit yet. Nothing is left out then: lines that are missing count as not translated, and what is too many stays in the file, so the checker says so and no slides are made. The box stays open. Saving makes no slides: the checker then shows that they are out of date.
+- It opens at once with what the page already loaded, or else loads only the lyrics and the translation. It never waits for the check of the whole song, which can hit PCO's limit of 100 calls per 20 seconds.
+- When someone else changed the file after it was loaded, nothing is saved. When saving fails, for this or any other reason, the text stays in the field, to copy or save again.
+- Closing it or going to another page with changes asks first. "Keep editing" is the main button.
+- "Download EN-NL.txt" gives the lyrics with the Dutch under each block, as `<song title> (EN-NL).txt`, to import in ProPresenter when the slides can't be used. It shows only when everything fits.
+- People who can't edit songs open it from the panel, where they can read and download the translation.
 
 ## Song overview on the plan page
 
@@ -103,8 +122,8 @@ The extension makes ProPresenter presentations (`.pro` files) from arrangements 
 - ProPresenter keeps the old version of a presentation in its library as "<song title>-1" when it gets a new one. Operators delete these now and then.
 - The song check emails keep the slides out of the worship leader's emails and out of the per-song lists. The Monday overview has one line per plan, with the number of songs whose slides are missing or out of date, and points to the "Generate ProPresenter Slides" button. When only slides are left to do, its subject says so instead of "All songs ready".
 - Every slide has the same style: bold text at the top left, in white. Slides without a translation use only the upper text box. The groups have no colour in the file, so they get the ones set up in ProPresenter. The style comes from a bilingual song saved on the presenter computer, without its background image, because the file only points to that image in the computer's own media folder.
-- An English song's slides show the Dutch translation under the English, made from the arrangement's EN-NL file: each English block and the Dutch block after it share one slide, the English in the upper text box and the Dutch in the lower one. The Dutch is beige and in italics. Without the file the slides have the English lyrics only.
-- When the EN-NL file can't be read, or an English block in it has no Dutch block, no slides are made, so they never replace good bilingual slides. The bilingual rules say why.
+- An English song's slides show the Dutch translation (`NL.txt`) under the English: each block of the lyrics and its Dutch block share one slide, the English in the upper text box and the Dutch in the lower one. The Dutch is beige and in italics. Without a translation the slides have the English lyrics only.
+- When the translation can't be read, doesn't match the lyrics or isn't finished, no slides are made, so they never replace good bilingual slides. The translation rules say why.
 
 ## Sequence rules
 
@@ -167,7 +186,7 @@ Not every church has De Fontein's rules, so everyone can choose how serious each
 - The page opens from "Settings" in the panel and from the browser's own extension menu. Open songs follow a change without a reload.
 - When the settings can't be loaded, the defaults count, and the panel and the note after generating slides say so.
 - The song check emails always use the defaults.
-- Findings that only say what the checker did, like "EN-NL.txt not checked", aren't on the page.
+- Findings that only say what the checker did, like "NL.txt not checked", aren't on the page.
 
 These differ between churches too, but have no setting yet and use De Fontein's values:
 

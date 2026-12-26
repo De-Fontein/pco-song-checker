@@ -14,10 +14,10 @@ import { schema } from "./propresenter/template.ts";
 import { amazingGrace } from "./rules/fixtures/amazing-grace.ts";
 import { contentOf, fakeApi, groups, tag } from "./fake-pco.ts";
 
-// The only file these songs have to read is the EN-NL file.
+// The only file these songs have to read is the translation.
 const enNl = async (): Promise<Content | null> =>
   contentOf(
-    new TextEncoder().encode(amazingGrace.arrangements[0]!.bilingual!.text!),
+    new TextEncoder().encode(amazingGrace.arrangements[0]!.translation!.text!),
   );
 
 test("loads a song with its tags, arrangements, keys and attachments", async () => {
@@ -45,8 +45,8 @@ test("loads a song with its tags, arrangements, keys and attachments", async () 
   );
   assert.equal(
     asked.length,
-    Object.keys(docs).length,
-    "every document is fetched once",
+    Object.keys(docs).length - 1,
+    "every document is fetched once, except the arrangement on its own",
   );
 });
 
@@ -112,7 +112,7 @@ test("loads only the asked arrangement, or none for null", async () => {
   assert.ok(!asked.some((p) => p.includes("/arrangements/other")));
 });
 
-test("the EN-NL file of an arrangement is read by its attachment id", async () => {
+test("the translation of an arrangement is read by its attachment id", async () => {
   const docs = fakeApi();
   const files = `/songs/${amazingGrace.id}/arrangements/${amazingGrace.arrangements[0]!.id}/attachments?per_page=100`;
   const txt = (id: string, filename: string) => ({
@@ -125,7 +125,7 @@ test("the EN-NL file of an arrangement is read by its attachment id", async () =
     },
   });
   docs[files] = {
-    data: [txt("7", "Amazing Grace (ENG-NL).txt"), txt("8", "EN-NL.txt")],
+    data: [txt("7", "EN-NL.txt"), txt("8", "NL.txt")],
   };
   const read: string[] = [];
   const load = (answer: Uint8Array | null) =>
@@ -139,14 +139,26 @@ test("the EN-NL file of an arrangement is read by its attachment id", async () =
       amazingGrace.id,
     );
   const song = await load(new TextEncoder().encode("VERSE 1\r\nAmazing grace"));
-  assert.deepEqual(song.arrangements[0]!.bilingual, {
-    filename: "EN-NL.txt",
+  assert.deepEqual(song.arrangements[0]!.translation, {
     text: "VERSE 1\r\nAmazing grace",
   });
-  assert.deepEqual(read, ["8"], "only the file named EN-NL.txt is read");
+  assert.deepEqual(read, ["8"], "only the file named NL.txt is read");
+  const marked = await loadSong(
+    async (path) => docs[path]!,
+    async () => null,
+    async () => ({
+      text: () => "\uFEFFVERSE 1\nGenade",
+      bytes: () => new Uint8Array(),
+    }),
+    amazingGrace.id,
+  );
+  assert.deepEqual(
+    marked.arrangements[0]!.translation,
+    { text: "VERSE 1\nGenade" },
+    "the mailer's reader can keep the byte order mark",
+  );
   const failed = await load(null);
-  assert.deepEqual(failed.arrangements[0]!.bilingual, {
-    filename: "EN-NL.txt",
+  assert.deepEqual(failed.arrangements[0]!.translation, {
     text: null,
   });
 });

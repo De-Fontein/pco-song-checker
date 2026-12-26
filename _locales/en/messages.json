@@ -350,46 +350,46 @@
     "message": "Sequence and labels don't match"
   },
   "ruleBilingualFile": {
-    "message": "Add a file called EN-NL.txt with the English and Dutch lyrics to the arrangement. The slides show the Dutch translation from this file."
+    "message": "Add the Dutch translation with the Translation button in the lyrics & chords editor. The slides show it under the English. Without it, they show only the English."
   },
   "ruleBilingualFileTitle": {
-    "message": "No EN-NL.txt file"
-  },
-  "ruleBilingualName": {
-    "message": "Rename the file with the English and Dutch lyrics to exactly EN-NL.txt."
-  },
-  "ruleBilingualNameTitle": {
-    "message": "Wrong name for the EN-NL.txt file"
-  },
-  "ruleBilingualPairs": {
-    "message": "Put an empty line and the Dutch translation after each English block. Both blocks need the same number of lines."
-  },
-  "ruleBilingualPairsTitle": {
-    "message": "English and Dutch don't line up in EN-NL.txt"
-  },
-  "ruleBilingualEnglish": {
-    "message": "Make the English lines in EN-NL.txt the same as the lyrics of this arrangement, with the same line breaks."
-  },
-  "ruleBilingualEnglishTitle": {
-    "message": "English in EN-NL.txt differs from the lyrics"
+    "message": "No NL.txt file"
   },
   "ruleBilingualHeaders": {
-    "message": "Use the same labels in EN-NL.txt as in the lyrics, in the same order."
+    "message": "Use the same labels in the translation (NL.txt) as in the lyrics, in the same order. Until then, no slides can be made."
   },
   "ruleBilingualHeadersTitle": {
-    "message": "Labels in EN-NL.txt differ from the lyrics"
+    "message": "Labels in the translation differ from the lyrics"
+  },
+  "ruleBilingualPairs": {
+    "message": "Give the translation (NL.txt) the same blocks as the lyrics, each with the same number of lines. Until then, no slides can be made."
+  },
+  "ruleBilingualPairsTitle": {
+    "message": "Translation doesn't line up with the lyrics"
+  },
+  "ruleBilingualUnfinished": {
+    "message": "Add the missing Dutch lines in these sections. Until then, no slides can be made."
+  },
+  "ruleBilingualUnfinishedTitle": {
+    "message": "Translation isn't finished"
+  },
+  "ruleBilingualUntranslated": {
+    "message": "Translate these lines: they are the same as in the lyrics. Up to a quarter of the lines may be the same."
+  },
+  "ruleBilingualUntranslatedTitle": {
+    "message": "Too much English in the translation"
   },
   "ruleBilingualBlankLines": {
-    "message": "Remove the spaces and tabs from the empty lines. Otherwise ProPresenter makes one slide out of two."
+    "message": "Remove the spaces and tabs from the empty lines in NL.txt."
   },
   "ruleBilingualBlankLinesTitle": {
-    "message": "Spaces or tabs on an empty line in EN-NL.txt"
+    "message": "Spaces or tabs on an empty line in NL.txt"
   },
   "ruleBilingualUnread": {
     "message": "The file couldn't be read. Open the song again later."
   },
   "ruleBilingualUnreadTitle": {
-    "message": "EN-NL.txt not checked"
+    "message": "NL.txt not checked"
   },
   "ruleSlides": {
     "message": "The ProPresenter slides are up to date."
@@ -1113,7 +1113,7 @@
     "message": "Already up to date"
   },
   "slidesNoSlides": {
-    "message": "No labels, or lyrics above the first label"
+    "message": "No labels, lyrics above the first label, or a translation that isn't finished or doesn't match the lyrics"
   },
   "slidesNoArrangement": {
     "message": "No arrangement chosen in the plan"
@@ -1156,6 +1156,182 @@
     "message": "Generating ProPresenter slides failed: $ERROR$",
     "placeholders": {
       "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "translation": {
+    "message": "Translation"
+  },
+  "translationNoLabels": {
+    "message": "Add the lyrics first, with a label above each section, like VERSE 1 or CHORUS."
+  },
+  "translationNone": {
+    "message": "This arrangement has no translation yet."
+  },
+  "translationUnread": {
+    "message": "Couldn't read $FILE$. Try again in a moment.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationSave": {
+    "message": "Save"
+  },
+  "translationSaving": {
+    "message": "Saving…"
+  },
+  "translationClose": {
+    "message": "Close"
+  },
+  "translationDiscardQuestion": {
+    "message": "Discard your changes?"
+  },
+  "translationDiscard": {
+    "message": "Discard"
+  },
+  "translationKeep": {
+    "message": "Keep editing"
+  },
+  "translationChanged": {
+    "message": "Not saved: someone else changed $FILE$ after you opened it. Copy your text, then close this and open it again.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationFailed": {
+    "message": "Something went wrong: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationNotEditor": {
+    "message": "Only song Editors and Administrators can save a translation."
+  },
+  "translationSignIn": {
+    "message": "You're signed out. Close this, sign in with the button at the top and open it again."
+  },
+  "translationDownload": {
+    "message": "Download EN-NL.txt"
+  },
+  "translationStillFits": {
+    "message": "Also check that the translation still fits."
+  },
+  "translationDutch": {
+    "message": "Dutch"
+  },
+  "translationPlaceholder": {
+    "message": "Paste the Dutch lyrics here"
+  },
+  "translationEmpty": {
+    "message": "No Dutch yet"
+  },
+  "translationFits": {
+    "message": "Everything fits"
+  },
+  "translationSaved": {
+    "message": "Saved"
+  },
+  "translationAbove": {
+    "message": "Text above the first label"
+  },
+  "translationMissing": {
+    "message": "$NAME$ is missing",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationShortOne": {
+    "message": "$NAME$: 1 line short",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationShortMany": {
+    "message": "$NAME$: $COUNT$ lines short",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "translationTooManyOne": {
+    "message": "$NAME$: 1 line too many",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationTooManyMany": {
+    "message": "$NAME$: $COUNT$ lines too many",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "translationNotInLyrics": {
+    "message": "$NAME$ isn't in the English",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationTwice": {
+    "message": "$NAME$ is there more often than in the English",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationMore": {
+    "message": "$PROBLEM$ (and $COUNT$ more)",
+    "placeholders": {
+      "problem": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "translationShortInAllOne": {
+    "message": "1 line short"
+  },
+  "translationShortInAllMany": {
+    "message": "$COUNT$ lines short",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationTooManyInAllOne": {
+    "message": "1 line too many"
+  },
+  "translationTooManyInAllMany": {
+    "message": "$COUNT$ lines too many",
+    "placeholders": {
+      "count": {
         "content": "$1"
       }
     }
