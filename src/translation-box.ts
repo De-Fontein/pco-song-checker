@@ -9,10 +9,10 @@ import {
   bilingualText,
   boxText,
   lyricsSections,
+  pastedDutch,
   problemsOf,
   translationName,
   translationText,
-  withEnglishLabels,
   withLabelsByCount,
   type Problem,
 } from "./rules/translation.ts";
@@ -289,7 +289,7 @@ export function openTranslation(options: OpenTranslation): void {
       setTimeout(addLabels);
     }
   });
-  // One line can be pasted inside another, so only more lines can have labels.
+  // One line can be pasted inside another, so only more lines can have labels or a footer.
   box.addEventListener("paste", (e) => {
     const pasted = e.clipboardData?.getData("text/plain") ?? "";
     if (box.readOnly || !/[\r\n]/.test(pasted)) {
@@ -297,7 +297,7 @@ export function openTranslation(options: OpenTranslation): void {
     }
     e.preventDefault();
     mayAddLabels = true;
-    insert(withEnglishLabels(pasted));
+    insert(pastedDutch(pasted));
   });
 
   const place = () => {

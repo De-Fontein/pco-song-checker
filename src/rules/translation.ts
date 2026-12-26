@@ -1,4 +1,5 @@
 import {
+  blank,
   blocksOf,
   dutchHeaders,
   englishOf,
@@ -164,6 +165,34 @@ export const withEnglishLabels = (text: string): string =>
       return label ? englishName(label) : line;
     })
     .join("\n");
+
+const songSelectLine = /^(?:CCLI\b.*\d|©)|\bccli\.com\b/i;
+
+// Without what SongSelect puts below the lyrics: the authors, the CCLI numbers and the copyright.
+function withoutSongSelect(lines: string[]): string[] {
+  const start = lines.findIndex((l) => songSelectLine.test(l.trim()));
+  if (start < 0) {
+    return lines;
+  }
+  // The authors are one line, right above. Without an empty line before it, it can be a line of lyrics.
+  const authors =
+    start > 1 && !blank(lines[start - 1]!) && blank(lines[start - 2]!);
+  const from = authors ? start - 1 : start;
+  const length = lines.slice(from).findIndex(blank);
+  const after = length < 0 ? [] : lines.slice(from + length);
+  return [
+    ...lines.slice(0, from),
+    ...after.filter((l) => !songSelectLine.test(l.trim())),
+  ];
+}
+
+// Pasted Dutch lyrics as the box takes them: only lyrics, with the labels as PCS writes them.
+export const pastedDutch = (text: string): string =>
+  withEnglishLabels(
+    withoutSongSelect(text.split(/\r\n?|\n/))
+      .map((line) => line.replace(repeatNote, ""))
+      .join("\n"),
+  );
 
 // Each section of the lyrics with the Dutch under the same label, in any order, and the Dutch that is left.
 function matched(lyrics: TextSection[], text: string) {

@@ -5,6 +5,7 @@ import {
   boxText,
   lyricsSections,
   pairsOf,
+  pastedDutch,
   problemsOf,
   translationText,
   withEnglishLabels,
@@ -232,4 +233,33 @@ test("unfinished Dutch without labels comes back without labels", () => {
   const file = translationText(lyrics, "Genade\ndat mij redde");
   assert.equal(boxText(file), "Genade\ndat mij redde\n");
   assert.equal(pairsOf(lyrics, file), null);
+});
+
+test("pasted SongSelect lyrics lose the authors, CCLI lines and repeats", () => {
+  const footer = {
+    dutch:
+      "Jan Jansen, Piet Pietersen\r\nCCLI Lied  #1234567\r\n© Een Uitgever B.V.\r\nUitsluitend voor gebruik onder de SongSelect® gebruiksvoorwaarden. Alle rechten voorbehouden. www.ccli.com\r\nCCLI Licentie #123456",
+    english:
+      "Jan Jansen\nCCLI Song # 1234567\n© 2001 A Publisher\nFor use solely with the SongSelect® Terms of Use. All rights reserved. www.ccli.com\nCCLI License # 123456\n",
+    apart: "Jan Jansen\nCCLI Song # 1234567\n\n© 2001 A Publisher\n",
+  };
+  for (const text of Object.values(footer)) {
+    const pasted = `Verse 1\nEen regel (2X)\nNog een [x3]\n\nChorus 1\nSlot van het lied 2x\n\n${text}`;
+    assert.equal(
+      pastedDutch(pasted).trimEnd(),
+      "VERSE 1\nEen regel\nNog een\n\nCHORUS 1\nSlot van het lied",
+    );
+  }
+});
+
+test("a line of lyrics right above the CCLI lines stays", () => {
+  assert.equal(
+    pastedDutch("Een\nTwee\nCCLI Song # 1234567\n\nDrie"),
+    "Een\nTwee\n\nDrie",
+  );
+});
+
+test("other pasted lyrics keep every line", () => {
+  const text = "Een\n\nTwee 2 maal\nMax\n1 x 1 is een";
+  assert.equal(pastedDutch(text), text);
 });
