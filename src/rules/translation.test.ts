@@ -6,6 +6,7 @@ import {
   changesAt,
   copyRepeats,
   countsOf,
+  editLines,
   fit,
   lyricsSections,
   matchedSheet,
@@ -88,7 +89,7 @@ test("a section split into other blocks keeps its Dutch in order, with the rest 
   assert.deepEqual(section!.lines, ["Een", "Twee", "Drie", "Vier"]);
   assert.deepEqual(countsOf(section!), { missing: 0, extra: 1 });
   assert.equal(translationText([section!]), "VERSE\nEen\n\nTwee\n\nDrie\n");
-  assert.match(allText([section!]), /Vier/);
+  assert.match(allText({ sections: [section!], parts: [] }), /Vier/);
 });
 
 test("with as many blocks as before, a shorter block doesn't shift the next one", () => {
@@ -271,6 +272,45 @@ test("labels without a number are counted", () => {
   );
 });
 
+test("a label can have its repeat inside the brackets or before the colon", () => {
+  for (const label of ["[Refrein 2x]", "(Refrein 2x)", "Refrein (2x):"]) {
+    assert.deepEqual(
+      partsOf(`Couplet 1\nEen\n\n${label}\nTwee`).map((p) => p.lines),
+      [["Een"], ["Twee"]],
+      label,
+    );
+  }
+});
+
+test("sections with the same Dutch under other labels are both used", () => {
+  const two = lyricsSections("CHORUS\nPraise\n\nBRIDGE\nSing it");
+  assert.deepEqual(
+    matchedSheet(two, "Refrein\nHalleluja\n\nBrug\nHalleluja").sections.map(
+      (s) => s.lines,
+    ),
+    [["Halleluja"], ["Halleluja"]],
+  );
+});
+
+test("a slide that comes back doesn't shift the others when the lines add up", () => {
+  const slides = ["Een\nTwee", "Drie\nVier", "Vijf\nZes", "Drie\nVier"];
+  const two = lyricsSections("VERSE\na\nb\n\nc\nd\n\nCHORUS\ne\nf\n\ng\nh");
+  assert.deepEqual(
+    matchedSheet(two, slides.join("\n\n")).sections.map((s) => s.lines),
+    [
+      ["Een", "Twee", "Drie", "Vier"],
+      ["Vijf", "Zes", "Drie", "Vier"],
+    ],
+  );
+});
+
+test("the text to take along has the parts no section uses", () => {
+  assert.match(
+    allText(matchedSheet(song, labelled)),
+    /\nCouplet 3\nNog een\n$/,
+  );
+});
+
 test("text with nothing but labels and empty lines has no parts", () => {
   assert.deepEqual(partsOf("Couplet 1\n\n(2x)\n \n"), []);
 });
@@ -316,7 +356,7 @@ test("no word is lost or changed by splitting and joining", () => {
 test("a change can be undone, also after lines above it moved", () => {
   const { sections } = matchedSheet(song, labelled);
   const verse = sections[2]!;
-  verse.lines.unshift("Nieuw");
+  editLines(verse, ["Nieuw", ...verse.lines]);
   const [[at, change]] = [...changesAt(verse)] as [[number, never]];
   assert.equal(at, 2);
   undoChange(verse, change);
@@ -326,7 +366,9 @@ test("a change can be undone, also after lines above it moved", () => {
 
 test("a line someone edited is no longer a change of the screen", () => {
   const { sections } = matchedSheet(song, labelled);
-  sections[1]!.lines[1] = "Draagt uw genade mij";
+  const lines = [...sections[1]!.lines];
+  lines[1] = "Draagt uw genade mij";
+  editLines(sections[1]!, lines);
   assert.equal(changesAt(sections[1]!).size, 0);
 });
 
@@ -369,6 +411,32 @@ test("copies follow the line that was changed, and what someone typed stays", ()
   verse!.lines = [""];
   copyRepeats(sections, verse!, [0]);
   assert.deepEqual(tag!.lines, [""], "also when it is emptied");
+});
+
+test("an edited copy leaves the line it came from alone", () => {
+  const { sections } = matchedSheet(
+    lyricsSections("VERSE\nHallelujah\nHallelujah\nAmen"),
+    "Couplet\nHalleluja",
+  );
+  const [section] = sections;
+  assert.deepEqual(section!.lines, ["Halleluja", "Halleluja", ""]);
+  editLines(section!, ["Halleluja", "Prijs de Heer", ""]);
+  assert.equal(changesAt(section!).size, 0);
+});
+
+test("a copy is never the source of other copies", () => {
+  const { sections } = sheetOf(repeating, null);
+  const [verse, chorusSection, tag] = sections;
+  chorusSection!.lines = ["Val neer", "Oud"];
+  copyRepeats(sections);
+  assert.deepEqual([verse!.lines[0], tag!.lines[0]], ["Oud", "Oud"]);
+  usePart(chorusSection!, { label: "Refrein 2", lines: ["Val", "Nieuw"] });
+  copyRepeats(sections, chorusSection!, [0, 1]);
+  assert.deepEqual([verse!.lines[0], tag!.lines[0]], ["Nieuw", "Nieuw"]);
+  usePart(chorusSection!, null);
+  copyRepeats(sections, chorusSection!, [0, 1]);
+  copyRepeats(sections);
+  assert.deepEqual(chorusSection!.lines, [], "the old Dutch doesn't return");
 });
 
 test("a line without words has no repeats", () => {

@@ -157,6 +157,7 @@ export function openTranslation(options: OpenTranslation): void {
   }
 
   function edit({ source, canEdit }: Loaded, before: string | null) {
+    dialog.classList.toggle("read-only", !canEdit);
     const lyrics = lyricsSections(source.chordChart);
     let sheet = sheetOf(lyrics, before);
     // The pasted text, and whether its field is on the screen instead of the sheet.
@@ -179,6 +180,11 @@ export function openTranslation(options: OpenTranslation): void {
     };
     const status = el("span", { className: "status" });
     status.setAttribute("role", "status");
+    // Stays the same button: one replaced between the press and the release of the mouse gets no click.
+    const notUsed = button("", "text", () =>
+      body.querySelector(".unused")?.scrollIntoView({ block: "nearest" }),
+    );
+    const progress = el("div", { className: "progress" }, status, notUsed);
     const save = button(texts.save, "primary", () => void saveNow());
     const downloadButton = button(msg("translationDownload"), "text", () =>
       download(bilingualFilename(source.title), bilingualText(sheet.sections)),
@@ -206,16 +212,21 @@ export function openTranslation(options: OpenTranslation): void {
         ...(canEdit ? [` ${texts.hint}`] : []),
       ),
     );
-    const usual = [status, downloadButton, cancel, ...(canEdit ? [save] : [])];
+    const usual = [
+      progress,
+      downloadButton,
+      cancel,
+      ...(canEdit ? [save] : []),
+    ];
     const showFooter = () =>
       footer.replaceChildren(
-        ...(pasting ? [status, hasSheet() ? back : cancel, match] : usual),
+        ...(pasting ? [progress, hasSheet() ? back : cancel, match] : usual),
       );
     const hasSheet = () =>
       before !== null || sheet.sections.some((s) => s.lines.length);
 
     const copy = button(msg("translationCopy"), "secondary", () => {
-      navigator.clipboard.writeText(allText(sheet.sections)).then(
+      navigator.clipboard.writeText(allText(sheet)).then(
         () => (copy.textContent = texts.copiedText),
         (e) => setStatus(String(e), "error"),
       );
@@ -251,19 +262,9 @@ export function openTranslation(options: OpenTranslation): void {
           ...(extra ? [statusIcon("warning")] : []),
           el("span", { textContent: text }),
         ),
-        ...(unused
-          ? [
-              button(
-                msg("translationNotUsedCount", [String(unused)]),
-                "text",
-                () =>
-                  body
-                    .querySelector(".unused")
-                    ?.scrollIntoView({ block: "nearest" }),
-              ),
-            ]
-          : []),
       );
+      notUsed.hidden = !unused;
+      notUsed.textContent = msg("translationNotUsedCount", [String(unused)]);
       // Lines without a place aren't in the file being written, so dropping them is a change too.
       save.disabled =
         missing === total || translationText(sheet.sections) === before;
@@ -287,6 +288,7 @@ export function openTranslation(options: OpenTranslation): void {
       columnNames.hidden = true;
       headerAction.replaceChildren();
       setStatus("");
+      notUsed.hidden = true;
       match.disabled = !raw.trim();
       body.replaceChildren(
         pasteView({

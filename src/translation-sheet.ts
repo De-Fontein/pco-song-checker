@@ -2,6 +2,7 @@ import {
   changesAt,
   copyRepeats,
   countsOf,
+  editLines,
   pastedLines,
   undoChange,
   unusedParts,
@@ -127,12 +128,15 @@ export function sheetView(options: {
     }
   };
   for (const section of sheet.sections) {
+    if (!canEdit || !section.lyrics.length) {
+      views.set(section, { element: readView(section, texts), refresh() {} });
+      continue;
+    }
     views.set(
       section,
       sectionView({
         section,
         names,
-        canEdit,
         texts,
         onInput: onChange,
         onEdited: (at) => {
@@ -140,6 +144,8 @@ export function sheetView(options: {
           onChange();
         },
         onPart: () => {
+          const all = section.lyrics.flat().map((_, i) => i);
+          refresh(copyRepeats(sheet.sections, section, all));
           refresh(copyRepeats(sheet.sections));
           showUnused();
           onChange();
@@ -231,26 +237,57 @@ function moveBetweenFields(root: HTMLElement, e: KeyboardEvent) {
 
 type SectionView = { element: HTMLElement; refresh: () => void };
 
+// For people who can't edit songs, and for a section without lyrics. Here long lines wrap.
+function readView({ name, lyrics, lines }: SheetSection, texts: SheetTexts) {
+  const row = (english: HTMLElement, dutch = "") =>
+    el(
+      "div",
+      { className: "read" },
+      english,
+      el("span", { textContent: dutch, lang: "nl" }),
+    );
+  let at = 0;
+  const blocks = lyrics.map((block) =>
+    el(
+      "div",
+      { className: "block" },
+      ...block.map((l) =>
+        row(el("span", { textContent: l, lang: "en" }), lines[at++]),
+      ),
+    ),
+  );
+  const extra = lines.slice(at).filter((l) => l.trim());
+  if (extra.length) {
+    const noEnglish = () =>
+      el("span", { className: "warning", textContent: texts.noEnglish });
+    blocks.push(
+      el(
+        "div",
+        { className: "block" },
+        ...extra.map((l) => row(noEnglish(), l)),
+      ),
+    );
+  }
+  return el(
+    "section",
+    {},
+    el("h3", { textContent: name }),
+    ...(blocks.length ? blocks : [el("p", { textContent: texts.noLyrics })]),
+  );
+}
+
 function sectionView(options: {
   section: SheetSection;
   names: Map<Part, string>;
-  canEdit: boolean;
   texts: SheetTexts;
   onInput: () => void;
   // The lines of the lyrics whose Dutch someone changed, once they leave the field.
   onEdited: (at: number[]) => void;
   onPart: () => void;
 }): SectionView {
-  const { section, names, canEdit, texts, onInput, onEdited, onPart } = options;
+  const { section, names, texts, onInput, onEdited, onPart } = options;
   const heading = el("h3", { textContent: section.name });
   const lyrics = section.lyrics.flat();
-  if (!lyrics.length) {
-    const nothing = el("p", { textContent: texts.noLyrics });
-    return {
-      element: el("section", {}, heading, nothing),
-      refresh: () => {},
-    };
-  }
 
   const english = el("div", { className: "english", lang: "en" });
   const tints = el("div", { className: "tints" });
@@ -259,18 +296,17 @@ function sectionView(options: {
     lang: "nl",
     spellcheck: false,
     wrap: "off",
-    readOnly: !canEdit,
   });
   field.setAttribute("aria-label", `${texts.dutch}: ${section.name}`);
 
-  const noteOf = (at: number, change: Change | undefined) => {
-    if (change && canEdit) {
+  const noteOf = (change: Change | undefined, warning: string) => {
+    if (change) {
       const undo = plainButton(texts.undo, () => {
         undoChange(section, change);
         refresh();
         onEdited([]);
         const caret = section.lines
-          .slice(0, at)
+          .slice(0, change.at)
           .reduce((sum, l) => sum + l.length + 1, 0);
         field.focus();
         field.setSelectionRange(caret, caret);
@@ -286,11 +322,34 @@ function sectionView(options: {
         undo,
       );
     }
+    return line(warning, "warning");
+  };
+  const warningAt = (at: number) => {
     const dutch = section.lines[at]?.trim();
     if (at >= lyrics.length) {
-      return line(dutch ? texts.tooMany : "", "warning");
+      return dutch ? texts.tooMany : "";
     }
-    return line(dutch || !hasDutch() ? "" : texts.noDutch, "warning");
+    return dutch || !hasDutch() ? "" : texts.noDutch;
+  };
+  // Only a note that changed is replaced: leaving a field paints too, and a button replaced between the press and
+  // the release of the mouse gets no click.
+  let shown: (Change | string)[] = [];
+  const showNotes = (wanted: (Change | string)[]) => {
+    const old = [...notes.children];
+    wanted.forEach((note, i) => {
+      if (i < old.length && shown[i] === note) {
+        return;
+      }
+      const change = typeof note === "string" ? undefined : note;
+      const row = noteOf(change, typeof note === "string" ? note : "");
+      if (old[i]) {
+        old[i].replaceWith(row);
+      } else {
+        notes.append(row);
+      }
+    });
+    old.slice(wanted.length).forEach((row) => row.remove());
+    shown = wanted;
   };
   const hasDutch = () => section.lines.some((l) => l.trim());
 
@@ -318,7 +377,7 @@ function sectionView(options: {
         line("", warns(i) ? "warning" : changed.has(i) ? "changed" : ""),
       ),
     );
-    notes.replaceChildren(...rows.map((i) => noteOf(i, changes.get(i))));
+    showNotes(rows.map((i) => changes.get(i) ?? warningAt(i)));
     showCaret();
   };
   // The line of lyrics that belongs to the Dutch line someone is in.
@@ -329,7 +388,7 @@ function sectionView(options: {
     );
   };
 
-  const picker = canEdit ? partPicker(section, names, texts) : null;
+  const picker = partPicker(section, names, texts);
   const refresh = () => {
     const text = section.lines.join("\n");
     // Setting it, even to the same text, drops the browser's undo history.
@@ -360,14 +419,16 @@ function sectionView(options: {
     field.addEventListener(type, showCaret);
   }
   field.addEventListener("input", () => {
-    section.lines = field.value ? field.value.split("\n") : [];
+    editLines(section, field.value ? field.value.split("\n") : []);
     paint();
     onInput();
   });
   // Labels and empty lines would each take the place of a line.
   field.addEventListener("paste", (e) => {
-    const lines = pastedLines(e.clipboardData?.getData("text") ?? "");
-    if (lines.length > 1 && canEdit) {
+    const text = e.clipboardData?.getData("text") ?? "";
+    const lines = pastedLines(text);
+    // Text copied with its line break is still one line.
+    if (lines.length && /[\r\n]/.test(text)) {
       e.preventDefault();
       // Deprecated, but the only way to insert text that the browser's undo knows.
       document.execCommand("insertText", false, lines.join("\n"));
