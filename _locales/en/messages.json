@@ -1166,22 +1166,109 @@
   "translationTitle": {
     "message": "Dutch translation"
   },
-  "translationCount": {
-    "message": "$DONE$ of $TOTAL$ lines translated",
+  "translationEnglish": {
+    "message": "English"
+  },
+  "translationDutch": {
+    "message": "Dutch"
+  },
+  "translationHint": {
+    "message": "Enter splits a line, Backspace joins two"
+  },
+  "translationPasteLabel": {
+    "message": "Dutch lyrics"
+  },
+  "translationPastePlaceholder": {
+    "message": "Paste the whole song here"
+  },
+  "translationPasteHelp": {
+    "message": "The lines are matched as soon as you paste. No Dutch lyrics yet?"
+  },
+  "translationType": {
+    "message": "Type them line by line"
+  },
+  "translationMatch": {
+    "message": "Match lines"
+  },
+  "translationPasteOther": {
+    "message": "Paste other lyrics"
+  },
+  "translationBack": {
+    "message": "Back"
+  },
+  "translationNoLyrics": {
+    "message": "No lyrics"
+  },
+  "translationChoosePart": {
+    "message": "Choose the Dutch part"
+  },
+  "translationPart": {
+    "message": "Part"
+  },
+  "translationAboveLabels": {
+    "message": "Above the first label"
+  },
+  "translationSplit": {
+    "message": "Split"
+  },
+  "translationJoined": {
+    "message": "Joined"
+  },
+  "translationUndo": {
+    "message": "Undo"
+  },
+  "translationNoEnglish": {
+    "message": "No English line"
+  },
+  "translationTooMany": {
+    "message": "Too many"
+  },
+  "translationNoDutch": {
+    "message": "No Dutch"
+  },
+  "translationNotUsed": {
+    "message": "Not used"
+  },
+  "translationNotUsedHelp": {
+    "message": "These lines aren't saved. If they belong in a section, choose them above that section."
+  },
+  "translationComplete": {
+    "message": "Every line has Dutch."
+  },
+  "translationCheckChanges": {
+    "message": "Every line has Dutch. Check the marked lines."
+  },
+  "translationToDo": {
+    "message": "Lines to translate: $COUNT$",
     "placeholders": {
-      "done": {
+      "count": {
         "content": "$1"
-      },
-      "total": {
-        "content": "$2"
       }
     }
   },
-  "translationNothing": {
-    "message": "No lyrics, so there is nothing to translate."
+  "translationMissing": {
+    "message": "Lines without Dutch: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
-  "translationLeftover": {
-    "message": "These lines no longer fit the lyrics. Copy what you still need: they are gone after you save."
+  "translationExtra": {
+    "message": "Lines too many, not saved: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationNotUsedCount": {
+    "message": "Parts not used: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "translationLyricsNotSaved": {
     "message": "The lyrics aren't saved yet. Planning Center saves them shortly after you stop typing."
@@ -1248,14 +1335,6 @@
   },
   "translationSignIn": {
     "message": "You're signed out. Close this, sign in with the button at the top and open it again."
-  },
-  "translationPasteExtra": {
-    "message": "Pasted lines that didn't fit at the end: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "translationCopiedLine": {
     "message": "Same as earlier"

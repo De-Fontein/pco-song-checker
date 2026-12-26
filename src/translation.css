@@ -3,7 +3,9 @@ dialog {
   box-sizing: border-box;
   width: min(960px, calc(100vw - 2 * var(--pcsc-space-lg)));
   max-width: none;
-  max-height: calc(100vh - 2 * var(--pcsc-space-xl));
+  /* Fixed, so it doesn't jump between the paste field and the sheet. */
+  height: min(780px, calc(100vh - 2 * var(--pcsc-space-xl)));
+  max-height: none;
   padding: 0;
   border: 1px solid var(--pcsc-border);
   border-radius: var(--pcsc-radius-lg);
@@ -28,8 +30,7 @@ header {
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--pcsc-space-xs) var(--pcsc-space-md);
-  padding: var(--pcsc-space-lg) var(--pcsc-space-xl);
-  border-bottom: 1px solid var(--pcsc-border);
+  padding: var(--pcsc-space-lg) var(--pcsc-space-xl) var(--pcsc-space-md);
 }
 
 h2 {
@@ -44,105 +45,267 @@ h2 {
   color: var(--pcsc-ink-muted);
 }
 
+.action {
+  margin-left: auto;
+}
+
+/* The lyrics, the Dutch, and what the screen says about a line. */
+dialog {
+  --notes: 184px;
+}
+
+.column-names,
+.heading,
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) var(--notes);
+}
+
+.column-names {
+  padding: 0 var(--pcsc-space-xl) var(--pcsc-space-sm);
+  border-bottom: 1px solid var(--pcsc-border);
+  color: var(--pcsc-ink-muted);
+  font-size: 13px;
+}
+
+.column-names[hidden] {
+  display: none;
+}
+
+.column-names b {
+  margin-right: var(--pcsc-space-xs);
+  color: var(--pcsc-ink-strong);
+  font-weight: 600;
+}
+
+.column-names span {
+  grid-column: 2 / 4;
+  padding-left: var(--pcsc-space-md);
+}
+
 .body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--pcsc-space-lg) var(--pcsc-space-xl);
+  padding: var(--pcsc-space-lg) var(--pcsc-space-xl) var(--pcsc-space-xl);
 }
 
-.body > section + section {
-  margin-top: var(--pcsc-space-xl);
-}
-
-.pcsc-section-title {
-  margin: 0 0 var(--pcsc-space-sm);
-}
-
-/* One line of lyrics and its Dutch. The empty line between two blocks is room above the next one. */
-.row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: var(--pcsc-space-xs) var(--pcsc-space-xl);
-  min-height: var(--pcsc-size-button);
-  margin-top: var(--pcsc-space-xs);
-  overflow-wrap: anywhere;
-}
-
-.block + .block {
-  margin-top: var(--pcsc-space-xl);
-}
-
-input {
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--pcsc-size-button);
-  padding: 0 var(--pcsc-space-sm);
-  border: 1px solid var(--pcsc-border-strong);
-  border-radius: var(--pcsc-radius-md);
-  background: var(--pcsc-surface);
-  color: var(--pcsc-ink-strong);
-  font: inherit;
-}
-
-input:focus-visible {
-  outline: 2px solid var(--pcsc-focus);
-  outline-offset: 1px;
-}
-
-/* On top of the field's end, not under it: nothing may move while someone clicks the next field. */
-.field {
-  position: relative;
-}
-
-.copied {
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  bottom: 1px;
-  display: flex;
-  align-items: center;
-  padding: 0 var(--pcsc-space-sm);
+h3 {
+  margin: 0;
+  color: var(--pcsc-ink-muted);
   font-size: 12px;
-  color: var(--pcsc-ink);
-  pointer-events: none;
-}
-
-.copied[hidden] {
-  display: none;
-}
-
-.field:has(.copied:not([hidden])) input {
-  padding-right: 112px;
-  background: var(--pcsc-tint-info);
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
 }
 
 p {
   margin: 0;
-}
-
-.quiet {
   color: var(--pcsc-ink-muted);
 }
 
-.leftover {
-  margin-top: var(--pcsc-space-sm);
-  padding: var(--pcsc-space-sm) var(--pcsc-space-md);
+textarea {
+  box-sizing: border-box;
+  margin: 0;
+  color: var(--pcsc-ink-strong);
+  font: 15px/24px var(--pcsc-font-sans);
+  resize: none;
+}
+
+/* The sheet */
+.sheet > section + section {
+  margin-top: var(--pcsc-space-xl);
+}
+
+.heading {
+  align-items: center;
+  min-height: 28px;
+  margin-bottom: var(--pcsc-space-xs);
+}
+
+select {
+  justify-self: start;
+  max-width: 100%;
+  height: 26px;
+  margin-left: 6px;
+  padding: 0 var(--pcsc-space-xs);
+  border: 1px solid transparent;
   border-radius: var(--pcsc-radius-md);
+  background: var(--pcsc-surface);
+  color: var(--pcsc-ink);
+  font: 13px/20px var(--pcsc-font-sans);
+  cursor: pointer;
+}
+
+select:hover {
+  border-color: var(--pcsc-border-strong);
+}
+
+select:focus-visible,
+#raw:focus-visible,
+.dutch:focus-within {
+  outline: 2px solid var(--pcsc-focus);
+  outline-offset: 0;
+}
+
+.columns {
+  --line-height: 32px;
+  position: relative;
+}
+
+.columns .line {
+  box-sizing: border-box;
+  height: var(--line-height);
+  overflow: hidden;
+  color: var(--pcsc-ink-strong);
+  font-size: 15px;
+  line-height: var(--line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.english .line {
+  margin-left: calc(-1 * var(--pcsc-space-sm));
+  padding: 0 var(--pcsc-space-md) 0 var(--pcsc-space-sm);
+  border-radius: var(--pcsc-radius-md) 0 0 var(--pcsc-radius-md);
+}
+
+.english .here,
+.tints .changed {
+  background: var(--pcsc-accent-tint);
+}
+
+.tints .warning {
   background: var(--pcsc-tint-warning);
+}
+
+.english .warning {
+  color: var(--pcsc-text-warning);
+  font-size: 13px;
+  text-align: right;
+}
+
+/* The border lies outside the lines, so they stay level with the other columns. */
+.dutch {
+  position: relative;
+  margin: -1px 0;
+  border: 1px solid var(--pcsc-border-strong);
+  border-radius: var(--pcsc-radius-md);
+  overflow: hidden;
+}
+
+.dutch textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 11px;
+  overflow: hidden;
+  border: 0;
+  outline: 0;
+  background: none;
+  line-height: var(--line-height);
+  white-space: pre;
+}
+
+.notes .line {
+  display: flex;
+  align-items: center;
+  gap: var(--pcsc-space-xs);
+  padding-left: var(--pcsc-space-md);
+  color: var(--pcsc-ink-muted);
+  font-size: 13px;
+}
+
+.notes .warning {
+  color: var(--pcsc-text-warning);
+}
+
+.notes .pcsc-btn {
+  font-size: 13px;
+}
+
+.slide-start {
+  position: absolute;
+  top: calc(var(--line) * var(--line-height));
+  right: var(--notes);
+  left: 0;
+  height: 1px;
+  background: var(--pcsc-border-strong);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.unused {
+  margin-top: 28px;
+  padding-top: var(--pcsc-space-lg);
+  border-top: 1px solid var(--pcsc-border);
+}
+
+.unused h3 {
+  color: var(--pcsc-ink-strong);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--pcsc-space-sm) var(--pcsc-space-lg);
+  margin: var(--pcsc-space-sm) 0 0;
+}
+
+dt {
+  color: var(--pcsc-ink-muted);
+}
+
+dd {
+  margin: 0;
   color: var(--pcsc-ink-strong);
 }
 
-.leftover p {
+/* The paste field */
+.paste {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pcsc-space-xl);
+  height: 100%;
+}
+
+.lyrics {
+  overflow: auto;
+  color: var(--pcsc-ink-strong);
+  font-size: 15px;
+  line-height: 26px;
+}
+
+.lyrics h3 + h3 {
+  margin-top: var(--pcsc-space-md);
+}
+
+.lyrics .block {
+  margin-bottom: var(--pcsc-space-md);
+}
+
+.pasted {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: var(--pcsc-space-sm);
 }
 
-.leftover ul {
-  margin: var(--pcsc-space-xs) 0 0;
-  padding-left: var(--pcsc-space-xl);
+.pasted label {
+  color: var(--pcsc-ink-strong);
+  font-weight: 600;
+}
+
+#raw {
+  flex: 1;
+  min-height: 160px;
+  padding: var(--pcsc-space-sm) var(--pcsc-space-md);
+  border: 1px solid var(--pcsc-border-strong);
+  border-radius: var(--pcsc-radius-md);
+  background: var(--pcsc-surface);
 }
 
 footer {
@@ -155,15 +318,25 @@ footer {
 }
 
 .status {
+  display: flex;
   flex: 1 1 200px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pcsc-space-xs) var(--pcsc-space-sm);
 }
 
 .status.error {
   color: var(--pcsc-text-error);
 }
 
-.status.done {
-  color: var(--pcsc-text-passed);
+.status .now {
+  display: flex;
+  gap: var(--pcsc-space-sm);
+}
+
+.status svg {
+  flex: none;
+  margin-top: 2px;
 }
 
 /* The buttons' own display would show it. */
@@ -180,8 +353,34 @@ footer {
 }
 
 @media (max-width: 600px) {
-  .row {
+  dialog {
+    --notes: 80px;
+  }
+
+  .columns .line,
+  .dutch textarea {
+    font-size: 13px;
+  }
+
+  /* The note above its button, both within the height of the line. */
+  .notes .line {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    padding-left: var(--pcsc-space-xs);
+    font-size: 11px;
+    line-height: 14px;
+  }
+
+  .notes .pcsc-btn {
+    height: 16px;
+    padding: 0;
+    font-size: 11px;
+  }
+
+  .paste {
     grid-template-columns: minmax(0, 1fr);
-    margin-top: var(--pcsc-space-sm);
+    height: auto;
   }
 }

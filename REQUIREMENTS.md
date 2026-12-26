@@ -77,15 +77,20 @@ Line endings and encoding are not checked. A lyric change that keeps the number 
 ## Translation screen
 
 - A "Translation" button left of the checker in the lyrics & chords editor of an English song opens it. The findings about the translation have the same button; outside the editor it opens the editor in a new tab with the screen on top.
-- It shows every line of the lyrics with a field for its Dutch, so the number of lines is always right. Pasting several lines fills the fields below too, without labels and empty lines. Enter goes to the next field.
-- When a line of the lyrics comes back, its Dutch is copied to the fields of that line that are still empty, once someone leaves the field they changed. Capitals and punctuation don't count. A copy has a tint and "Same as earlier", since the official translation can differ there. It follows the line it was copied from until someone changes it. Nothing is copied when the screen opens, so an existing translation never changes by itself.
+- The Dutch lyrics usually exist already, so the screen starts with one field to paste the whole song in, beside the English lyrics. Pasting matches the lines at once. Without Dutch lyrics, "Type them line by line" goes on with an empty translation.
+- Each part of the pasted text goes to the section with the same label, whatever way it is written: "Couplet 1", "Refrein (2x)", "[Brug]" or "1.". Labels without a number are counted. Text without labels is divided over the sections in order. Labels, chords, empty lines, repeats like (2x) and a part that comes back are left out.
+- When a part has more or fewer lines than its section, the screen joins or splits lines until they fit, by comparing their lengths with the English. That can be wrong, so every such line has a tint, "Split" or "Joined", and its own "Undo". A part with as many lines as its section is never changed.
+- The lyrics and the Dutch are beside each other, line by line, with a thin line where a new slide starts. The Dutch of a section is one text field: Enter splits a line, Backspace joins two, and the arrows go on in the next section. The line of lyrics that belongs to the cursor has a tint.
+- A Dutch line without a line of lyrics is marked "Too many" and isn't saved. A line of lyrics without Dutch is marked "No Dutch".
+- Above each section someone can choose another part of the Dutch text. Parts that no section uses are listed at the bottom, and the footer says how many there are, so nothing disappears unseen.
+- When a line of the lyrics comes back, its Dutch is copied to the same lines that have none, after pasting and when someone leaves the field they changed. Capitals and punctuation don't count. A copy has a tint, "Same as earlier" and "Undo", since the official translation can differ there. It follows the line that was changed until someone types in it. Nothing is split, joined or copied when a saved translation opens, so it never changes by itself.
 - The lyrics have to be saved first. When what is typed in the editor isn't saved yet, the screen says so.
 - "Save" writes `NL.txt`, also when it isn't finished. It makes no slides: the checker then shows that they are out of date.
-- When the lyrics changed since the translation was made, the Dutch goes back in order under its label. Lines without a place are shown under their section until the next save.
+- When the lyrics changed since the translation was made, the Dutch goes back in order under its label. Lines without a place come after the last line of their section, marked "Too many", until the next save.
 - It opens at once with what the page already loaded, or else loads only the lyrics and the translation. It never waits for the check of the whole song, which can hit PCO's limit of 100 calls per 20 seconds.
 - When someone else changed the file after it was loaded, nothing is saved. When saving fails, for this or any other reason, the text can be copied.
 - Closing with changes asks first. "Keep editing" is the main button.
-- "Download EN-NL.txt" gives the lyrics with the Dutch under each block, as `<song title> (EN-NL).txt`, to import in ProPresenter when the slides can't be used. It shows only when every line is translated and none is left over.
+- "Download EN-NL.txt" gives the lyrics with the Dutch under each block, as `<song title> (EN-NL).txt`, to import in ProPresenter when the slides can't be used. It shows only when every line is translated and none is too many.
 - People who can't edit songs open it from the panel, where they can read and download the translation.
 
 ## Song overview on the plan page

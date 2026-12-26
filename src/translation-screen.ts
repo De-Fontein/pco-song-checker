@@ -6,25 +6,22 @@ import type {
 import { ask } from "./ask.ts";
 import { bilingualFilename } from "./propresenter/slides.ts";
 import {
+  allText,
   bilingualText,
   lyricsSections,
-  pastedLines,
-  repeatsOf,
-  rowsOf,
+  matchedSheet,
+  sheetOf,
   songName,
   translationName,
   translationText,
-  type Field,
-  type Row,
 } from "./rules/translation.ts";
 import {
-  el,
-  msg,
-  reloadText,
-  sectionTitle,
-  statusLabel,
-  themedRoot,
-} from "./ui.ts";
+  pasteView,
+  progressOf,
+  sheetTexts,
+  sheetView,
+} from "./translation-sheet.ts";
+import { el, msg, reloadText, statusIcon, themedRoot } from "./ui.ts";
 
 export const translationTag = "pco-song-checker-translation";
 
@@ -72,9 +69,12 @@ export function openTranslation(options: OpenTranslation): void {
   const song = el("span", { className: "song" });
   const title = el("h2", { textContent: msg("translationTitle") });
   title.id = "title";
+  const headerAction = el("span", { className: "action" });
+  const header = el("header", {}, title, song, headerAction);
+  const columnNames = el("div", { className: "column-names", hidden: true });
   const body = el("div", { className: "body" });
   const footer = el("footer");
-  const dialog = el("dialog", {}, el("header", {}, title, song), body, footer);
+  const dialog = el("dialog", {}, header, columnNames, body, footer);
   dialog.setAttribute("aria-labelledby", title.id);
   root.append(dialog);
 
@@ -157,15 +157,22 @@ export function openTranslation(options: OpenTranslation): void {
   }
 
   function edit({ source, canEdit }: Loaded, before: string | null) {
-    const rows = rowsOf(lyricsSections(source.chordChart), before);
-    const atOpening = translationText(rows);
-    hasChanges = () => canEdit && translationText(rows) !== atOpening;
+    const lyrics = lyricsSections(source.chordChart);
+    let sheet = sheetOf(lyrics, before);
+    // The pasted text, and whether its field is on the screen instead of the sheet.
+    let raw = "";
+    let pasting = false;
+    const content = () => JSON.stringify(sheet.sections.map((s) => s.lines));
+    const atOpening = content();
+    hasChanges = () =>
+      canEdit && (content() !== atOpening || (pasting && raw.trim() !== ""));
 
     // Read now, like reloadText: after an extension update msg throws, and the text must still be saved from here.
     const texts = {
+      ...sheetTexts(),
       save: msg("translationSave"),
       saving: msg("translationSaving"),
-      copied: msg("translationCopied"),
+      copiedText: msg("translationCopied"),
       discardQuestion: msg("translationDiscardQuestion"),
       discard: msg("translationDiscard"),
       keep: msg("translationKeep"),
@@ -174,18 +181,42 @@ export function openTranslation(options: OpenTranslation): void {
     status.setAttribute("role", "status");
     const save = button(texts.save, "primary", () => void saveNow());
     const downloadButton = button(msg("translationDownload"), "text", () =>
-      download(bilingualFilename(source.title), bilingualText(rows)),
+      download(bilingualFilename(source.title), bilingualText(sheet.sections)),
     );
     const cancel = button(
       msg(canEdit ? "translationCancel" : "translationClose"),
       "secondary",
       () => askToClose(),
     );
+    const match = button(msg("translationMatch"), "primary", () => matchNow());
+    const back = button(msg("translationBack"), "secondary", () => {
+      raw = "";
+      showSheet();
+    });
+    const pasteOther = button(msg("translationPasteOther"), "text", () => {
+      raw = "";
+      showPaste();
+    });
+    columnNames.replaceChildren(
+      el("b", { textContent: texts.english }),
+      el(
+        "span",
+        {},
+        el("b", { textContent: texts.dutch }),
+        ...(canEdit ? [` ${texts.hint}`] : []),
+      ),
+    );
     const usual = [status, downloadButton, cancel, ...(canEdit ? [save] : [])];
+    const showFooter = () =>
+      footer.replaceChildren(
+        ...(pasting ? [status, hasSheet() ? back : cancel, match] : usual),
+      );
+    const hasSheet = () =>
+      before !== null || sheet.sections.some((s) => s.lines.length);
 
     const copy = button(msg("translationCopy"), "secondary", () => {
-      navigator.clipboard.writeText(translationText(rows)).then(
-        () => (copy.textContent = texts.copied),
+      navigator.clipboard.writeText(allText(sheet.sections)).then(
+        () => (copy.textContent = texts.copiedText),
         (e) => setStatus(String(e), "error"),
       );
     });
@@ -198,16 +229,92 @@ export function openTranslation(options: OpenTranslation): void {
       if (!chrome.runtime?.id) {
         return notSaved(reloadText);
       }
-      const lines = rows.flatMap((row) => row.dutch.flat());
-      const done = lines.filter((line) => line.trim()).length;
-      const complete = done === lines.length;
-      setStatus(
-        msg("translationCount", [String(done), String(lines.length)]),
-        complete ? "done" : "",
+      const { total, missing, extra, changed, unused } = progressOf(sheet);
+      const complete = !missing && !extra;
+      const count = (name: string, n: number) =>
+        n ? [msg(name, [String(n)])] : [];
+      const text =
+        missing === total && !extra
+          ? msg("translationToDo", [String(total)])
+          : complete
+            ? msg(changed ? "translationCheckChanges" : "translationComplete")
+            : [
+                ...count("translationMissing", missing),
+                ...count("translationExtra", extra),
+              ].join(" · ");
+      setStatus("");
+      status.append(
+        el(
+          "span",
+          { className: "now" },
+          ...(complete ? [statusIcon("pass")] : []),
+          ...(extra ? [statusIcon("warning")] : []),
+          el("span", { textContent: text }),
+        ),
+        ...(unused
+          ? [
+              button(
+                msg("translationNotUsedCount", [String(unused)]),
+                "text",
+                () =>
+                  body
+                    .querySelector(".unused")
+                    ?.scrollIntoView({ block: "nearest" }),
+              ),
+            ]
+          : []),
       );
-      // Leftover lines aren't in the file being written, so dropping them is a change too.
-      save.disabled = !done || translationText(rows) === before;
-      downloadButton.hidden = !complete || rows.some((r) => r.leftover.length);
+      // Lines without a place aren't in the file being written, so dropping them is a change too.
+      save.disabled =
+        missing === total || translationText(sheet.sections) === before;
+      downloadButton.hidden = !complete;
+    };
+
+    function showSheet() {
+      pasting = false;
+      columnNames.hidden = false;
+      headerAction.replaceChildren(...(canEdit ? [pasteOther] : []));
+      body.replaceChildren(
+        sheetView({ sheet, canEdit, texts, onChange: showProgress }),
+      );
+      body.scrollTop = 0;
+      showFooter();
+      showProgress();
+      focusField();
+    }
+    function showPaste() {
+      pasting = true;
+      columnNames.hidden = true;
+      headerAction.replaceChildren();
+      setStatus("");
+      match.disabled = !raw.trim();
+      body.replaceChildren(
+        pasteView({
+          lyrics: sheet.sections,
+          raw,
+          texts,
+          onInput: (text) => {
+            raw = text;
+            match.disabled = !raw.trim();
+          },
+          onMatch: matchNow,
+          onType: () => {
+            raw = "";
+            showSheet();
+          },
+        }),
+      );
+      showFooter();
+      focusField();
+    }
+    function matchNow() {
+      sheet = matchedSheet(lyrics, raw);
+      showSheet();
+    }
+    const focusField = () => {
+      const field = body.querySelector("textarea");
+      (canEdit && field ? field : cancel).focus();
+      field?.setSelectionRange(0, 0);
     };
 
     askToClose = () => {
@@ -215,8 +322,8 @@ export function openTranslation(options: OpenTranslation): void {
         return close();
       }
       const keep = button(texts.keep, "primary", () => {
-        footer.replaceChildren(...usual);
-        body.querySelector("input")?.focus();
+        showFooter();
+        body.querySelector("textarea")?.focus();
       });
       footer.replaceChildren(
         el("span", {
@@ -230,9 +337,9 @@ export function openTranslation(options: OpenTranslation): void {
     };
 
     const setBusy = (busy: boolean) => {
-      for (const field of body.querySelectorAll("input")) {
-        field.readOnly = busy;
-      }
+      // Also the pickers and the Undo buttons.
+      body.inert = busy;
+      headerAction.inert = busy;
       cancel.disabled = busy;
       save.disabled = busy;
       save.classList.toggle("busy", busy);
@@ -243,7 +350,7 @@ export function openTranslation(options: OpenTranslation): void {
     const notSaved = (reason: string) => {
       if (!usual.includes(copy)) {
         usual.splice(usual.indexOf(cancel) + 1, 0, copy);
-        footer.replaceChildren(...usual);
+        showFooter();
       }
       setStatus(reason, "error");
     };
@@ -253,7 +360,7 @@ export function openTranslation(options: OpenTranslation): void {
         return notSaved(reloadText);
       }
       const { songId, arrangementId } = options;
-      const text = translationText(rows);
+      const text = translationText(sheet.sections);
       const leave = askToClose;
       askToClose = () => {};
       setBusy(true);
@@ -279,20 +386,11 @@ export function openTranslation(options: OpenTranslation): void {
       }
     }
 
-    const fields: LineField[] = [];
-    body.replaceChildren(
-      ...rows.map((row) =>
-        sectionOf(row, (english, block, at) =>
-          canEdit
-            ? fieldRow({ english, block, at, fields, showProgress, setStatus })
-            : textRow(english, block[at]!),
-        ),
-      ),
-    );
-    footer.replaceChildren(...usual);
-    showProgress();
-    const inputs = fields.map((f) => f.input);
-    (inputs.find((input) => !input.value) ?? inputs[0] ?? cancel).focus();
+    if (canEdit && before === null) {
+      showPaste();
+    } else {
+      showSheet();
+    }
   }
 
   document.documentElement.append(host);
@@ -325,163 +423,3 @@ const noteFor = (
       return msg("translationSignIn");
   }
 };
-
-function leftoverOf(lines: string[]) {
-  return el(
-    "div",
-    { className: "leftover" },
-    el(
-      "p",
-      {},
-      statusLabel("warning"),
-      el("span", { textContent: msg("translationLeftover") }),
-    ),
-    el(
-      "ul",
-      {},
-      ...lines.map((line) => el("li", { textContent: line, lang: "nl" })),
-    ),
-  );
-}
-
-let labels = 0;
-function labelOf(english: string) {
-  const label = el("span", { textContent: english, lang: "en" });
-  label.id = `line-${labels++}`;
-  return label;
-}
-
-// For people who can't edit songs.
-const textRow = (english: string, dutch: string) =>
-  el(
-    "div",
-    { className: "row" },
-    labelOf(english),
-    el("span", { textContent: dutch, lang: "nl" }),
-  );
-
-interface LineField extends Field<LineField> {
-  input: HTMLInputElement;
-  set: (dutch: string, copyOf: LineField | null) => void;
-}
-
-// A line of the lyrics with the field for its Dutch.
-function fieldRow(line: {
-  english: string;
-  // The Dutch block the line is in, and where: what is typed goes in there.
-  block: string[];
-  at: number;
-  // Every field of the screen, in order; this one is added.
-  fields: LineField[];
-  showProgress: () => void;
-  setStatus: (text: string, look?: string) => void;
-}) {
-  const { english, block, at, fields, showProgress, setStatus } = line;
-  const label = labelOf(english);
-  const input = el("input", {
-    type: "text",
-    value: block[at]!,
-    lang: "nl",
-    spellcheck: true,
-    autocomplete: "off",
-  });
-  input.setAttribute("aria-labelledby", label.id);
-  const hint = el("span", {
-    className: "copied",
-    textContent: msg("translationCopiedLine"),
-    hidden: true,
-  });
-  hint.id = `${label.id}-copied`;
-  const field: LineField = {
-    english,
-    dutch: block[at]!,
-    copyOf: null,
-    input,
-    set: (dutch, copyOf) => {
-      if (input.value !== dutch) {
-        input.value = dutch;
-      }
-      field.dutch = dutch;
-      block[at] = dutch;
-      // Emptied along with the line it was copied from, it is an ordinary empty field again.
-      field.copyOf = dutch.trim() ? copyOf : null;
-      hint.hidden = !field.copyOf;
-      if (field.copyOf) {
-        input.setAttribute("aria-describedby", hint.id);
-      } else {
-        input.removeAttribute("aria-describedby");
-      }
-    },
-  };
-  fields.push(field);
-  const copyToRepeats = (from: LineField) => {
-    for (const repeat of repeatsOf(fields, from)) {
-      repeat.set(from.dutch, from);
-    }
-  };
-  const fieldsFromHere = () => fields.slice(fields.indexOf(field));
-
-  input.addEventListener("input", () => {
-    field.set(input.value, null);
-    showProgress();
-  });
-  // Fires when someone leaves a field they changed, so half a word is never copied.
-  input.addEventListener("change", () => {
-    copyToRepeats(field);
-    showProgress();
-  });
-  input.addEventListener("keydown", (e) => {
-    // Not the Enter that picks a suggestion of an input method.
-    if (e.key === "Enter" && !e.isComposing) {
-      e.preventDefault();
-      fieldsFromHere()[1]?.input.focus();
-    }
-  });
-  // Several lines fill the fields below too, so a whole verse can be pasted at once.
-  input.addEventListener("paste", (e) => {
-    const lines = pastedLines(e.clipboardData?.getData("text") ?? "");
-    if (lines.length < 2 || input.readOnly) {
-      return;
-    }
-    e.preventDefault();
-    const filled = fieldsFromHere().slice(0, lines.length);
-    filled.forEach((f, i) => f.set(lines[i]!, null));
-    filled.forEach(copyToRepeats);
-    filled.at(-1)!.input.focus();
-    showProgress();
-    const extra = lines.length - filled.length;
-    if (extra > 0 && chrome.runtime?.id) {
-      setStatus(msg("translationPasteExtra", [String(extra)]), "error");
-    }
-  });
-  return el(
-    "div",
-    { className: "row" },
-    label,
-    el("div", { className: "field" }, input, hint),
-  );
-}
-
-function sectionOf(
-  row: Row,
-  rowFor: (english: string, block: string[], at: number) => HTMLElement,
-) {
-  const blocks = row.lyrics.map((lines, i) =>
-    el(
-      "div",
-      { className: "block" },
-      ...lines.map((line, k) => rowFor(line, row.dutch[i]!, k)),
-    ),
-  );
-  const nothing = el("p", {
-    className: "quiet",
-    textContent: msg("translationNothing"),
-  });
-  return el(
-    "section",
-    {},
-    ...(row.name ? [sectionTitle(row.name, 0)] : []),
-    ...(blocks.length || row.gone ? blocks : [nothing]),
-    ...(row.leftover.length ? [leftoverOf(row.leftover)] : []),
-  );
-}

@@ -1,6 +1,8 @@
 import {
   blank,
   blocksOf,
+  dutchHeaders,
+  englishOf,
   headerOf,
   isHeaded,
   keyOf,
@@ -88,51 +90,83 @@ export function pairsOf(
   return match ? (pairs as [TextSection, TextSection][]) : null;
 }
 
-// One section on the translation screen: the lyrics, the Dutch for each of their lines, and what no longer fits.
-export type Row = {
-  name: string;
-  lyrics: string[][];
-  dutch: string[][];
-  leftover: string[];
-  // The section is no longer in the lyrics, or is text without a label (name ""): it is only here to show its leftover lines, and isn't saved.
-  gone: boolean;
+// A piece of the Dutch text, as it was pasted or saved. label: null for text without one.
+export type Part = { label: string | null; lines: string[] };
+
+// What the screen did to a line by itself: someone has to check it, and can undo it. at: where it was then.
+export type Change = {
+  kind: "split" | "joined" | "copied";
+  at: number;
+  before: string[];
+  after: string[];
 };
 
-// Gives each line of the lyrics its Dutch. When a section changed since it was translated, its Dutch goes back in
-// order, per block while there are as many blocks, and the lines without a place are left over.
-export function rowsOf(lyrics: TextSection[], text: string | null): Row[] {
-  const unused = text === null ? [] : dutchSections(text);
-  const rows = lyrics.map((s): Row => {
-    const at = unused.findIndex((d) => sectionKey(d) === sectionKey(s));
-    const blocks = at < 0 ? [] : unused.splice(at, 1)[0]!.blocks;
-    return {
-      name: s.name,
-      lyrics: s.blocks,
-      ...placed(s.blocks, blocks),
-      gone: false,
-    };
-  });
-  const unlabelled = text === null ? [] : linesBeforeLabels(text);
-  const gone = [
-    { name: "", leftover: unlabelled },
-    ...unused.map((s) => ({
-      name: s.name,
-      leftover: s.blocks.flat().filter(Boolean),
-    })),
-  ]
-    .filter((s) => s.leftover.length)
-    .map((s): Row => ({ ...s, lyrics: [], dutch: [], gone: true }));
-  return [...rows, ...gone];
+// One section on the translation screen. Its lines are one text, so line n is the Dutch of line n of the lyrics,
+// whatever block that is in. Lines past the last one of the lyrics have no place and aren't saved.
+export type SheetSection = {
+  name: string;
+  lyrics: string[][];
+  lines: string[];
+  changes: Change[];
+  // The part its lines came from.
+  part: Part | null;
+};
+export type Sheet = { sections: SheetSection[]; parts: Part[] };
+
+// The parts no section uses, so nothing disappears unseen.
+export const unusedParts = ({ sections, parts }: Sheet): Part[] =>
+  parts.filter((p) => !sections.some((s) => s.part === p));
+
+// How many lines of the lyrics have no Dutch, and how many Dutch lines have no place.
+export function countsOf({ lyrics, lines }: SheetSection) {
+  const english = lyrics.flat();
+  return {
+    missing: english.filter((_, i) => !lines[i]?.trim()).length,
+    extra: lines.slice(english.length).filter((l) => l.trim()).length,
+  };
 }
 
-function placed(
-  lyrics: string[][],
-  dutch: string[][],
-): Pick<Row, "dutch" | "leftover"> {
+const emptySection = ({ name, blocks }: TextSection): SheetSection => ({
+  name,
+  lyrics: blocks,
+  lines: [],
+  changes: [],
+  part: null,
+});
+
+// The screen for a saved translation. When a section changed since it was translated, its Dutch goes back in order,
+// per block while there are as many blocks. Nothing is split, joined or copied: it was right when it was saved.
+export function sheetOf(lyrics: TextSection[], text: string | null): Sheet {
+  const saved = text === null ? [] : dutchSections(text);
+  const above = text === null ? [] : linesBeforeLabels(text);
+  const parts: Part[] = above.length ? [{ label: null, lines: above }] : [];
+  const partOf = new Map<TextSection, Part>();
+  for (const s of saved) {
+    const lines = s.blocks.flat().filter(Boolean);
+    if (lines.length) {
+      const part = { label: s.name, lines };
+      partOf.set(s, part);
+      parts.push(part);
+    }
+  }
+  const sections = lyrics.map((s) => {
+    const section = emptySection(s);
+    const at = saved.findIndex((d) => sectionKey(d) === sectionKey(s));
+    const dutch = at < 0 ? null : saved.splice(at, 1)[0]!;
+    if (dutch && s.blocks.length) {
+      section.lines = placed(s.blocks, dutch.blocks);
+      section.part = partOf.get(dutch) ?? null;
+    }
+    return section;
+  });
+  return { sections, parts };
+}
+
+function placed(lyrics: string[][], dutch: string[][]): string[] {
   const sameBlocks = lyrics.length === dutch.length;
   const all = dutch.flat();
   let used = 0;
-  const filled = lyrics.map((block, i) => {
+  const filled = lyrics.flatMap((block, i) => {
     const from = sameBlocks ? dutch[i]! : all.slice(used);
     used += block.length;
     return block.map((_, k) => from[k] ?? "");
@@ -140,7 +174,304 @@ function placed(
   const leftover = sameBlocks
     ? dutch.flatMap((block, i) => block.slice(lyrics[i]!.length))
     : all.slice(used);
-  return { dutch: filled, leftover: leftover.filter(Boolean) };
+  return [...filled, ...leftover.filter(Boolean)];
+}
+
+// Labels in Dutch lyrics that PCS lyrics don't use.
+const otherLabels: Record<string, string> = {
+  VERS: "VERSE",
+  STROFE: "VERSE",
+  PREREFREIN: "PRECHORUS",
+};
+const repeatNote = /\s*[([]?\b(?:\d+\s*x|x\s*\d+)\b[)\]]?\s*$/i;
+
+type Label = { kind: string; number: string | null };
+// "Refrein (2x)", "[Couplet 1]", "VERSE 1" and "1." are labels.
+function labelOf(line: string): Label | null {
+  const text = line
+    .replace(repeatNote, "")
+    .trim()
+    .replace(/^[[(](.*)[\])]$/, "$1")
+    .replace(/[:.]$/, "")
+    .trim();
+  if (/^\d{1,2}$/.test(text)) {
+    return { kind: "VERSE", number: text };
+  }
+  const m = text.match(/^([A-Za-z-]+)(?: ?(\d+))?$/);
+  const key = m && keyOf(m[1]!);
+  const english =
+    key && (otherLabels[key] ?? dutchHeaders[key] ?? englishOf(key, defaults));
+  return english ? { kind: keyOf(english), number: m[2] ?? null } : null;
+}
+
+// Labels as they compare: "Couplet" and "VERSE 1" are both the first verse.
+function labelKeys(labels: (Label | null)[]): (string | null)[] {
+  const seen = new Map<string, number>();
+  return labels.map((label) => {
+    if (!label) {
+      return null;
+    }
+    const nth = (seen.get(label.kind) ?? 0) + 1;
+    seen.set(label.kind, nth);
+    return `${label.kind} ${label.number ?? nth}`;
+  });
+}
+
+// The parts of pasted lyrics: per label, or per piece between empty lines when there are none. Chords and notes like
+// (2x) are left out, and so is a part that comes back, since the lyrics have each section once.
+export function partsOf(text: string): Part[] {
+  const lines = linesOf(withoutMark(text));
+  const hasLabels = lines.some((l) => labelOf(l.text));
+  const parts: Part[] = [{ label: null, lines: [] }];
+  for (const line of lines) {
+    if (labelOf(line.text)) {
+      parts.push({ label: line.text.trim(), lines: [] });
+    } else if (blank(line.text)) {
+      if (!hasLabels) {
+        parts.push({ label: null, lines: [] });
+      }
+    } else {
+      const sung = visible(lyricsOf([line])[0]?.text ?? "").replace(
+        repeatNote,
+        "",
+      );
+      parts.at(-1)!.lines.push(...(sung ? [sung] : []));
+    }
+  }
+  const same = (a: Part, b: Part) => a.lines.join("\n") === b.lines.join("\n");
+  return parts.filter(
+    (p, i) => p.lines.length && parts.findIndex((q) => same(p, q)) === i,
+  );
+}
+
+// The screen for pasted lyrics: each part at the section with its label, or in order when there are no labels.
+export function matchedSheet(lyrics: TextSection[], text: string): Sheet {
+  const sections = lyrics.map(emptySection);
+  const sung = sections.filter((s) => s.lyrics.length);
+  let parts = partsOf(text);
+  if (parts.some((p) => p.label)) {
+    const keys = labelKeys(parts.map((p) => labelOf(p.label ?? "")));
+    const wanted = labelKeys(sung.map((s) => labelOf(s.name)));
+    sung.forEach((s, i) => {
+      const at = keys.indexOf(wanted[i]!);
+      usePart(s, wanted[i] ? (parts[at] ?? null) : null);
+    });
+  } else {
+    parts = perSection(parts, sung);
+    sung.forEach((s, i) => usePart(s, parts[i] ?? null));
+  }
+  copyRepeats(sections);
+  return { sections, parts };
+}
+
+// Some lyrics have an empty line after every slide. When the lines add up, they are divided like the lyrics.
+function perSection(parts: Part[], sections: SheetSection[]): Part[] {
+  const lines = parts.flatMap((p) => p.lines);
+  const sizes = sections.map((s) => s.lyrics.flat().length);
+  const total = sizes.reduce((a, b) => a + b, 0);
+  if (parts.length === sections.length || lines.length !== total) {
+    return parts;
+  }
+  return sizes.map((size) => ({ label: null, lines: lines.splice(0, size) }));
+}
+
+// Gives a section the lines of another part.
+export function usePart(section: SheetSection, part: Part | null): void {
+  section.part = part;
+  Object.assign(
+    section,
+    part ? fit(section.lyrics.flat(), part.lines) : { lines: [], changes: [] },
+  );
+}
+
+// What makes one way of fitting worse than another, next to how far the lengths are apart.
+const CHANGE_COST = 0.3;
+const GAP_COST = 1.2;
+// How long Dutch is next to its English. Outside this, lines are missing or extra, which says nothing of the others.
+const SHORTEST = 0.8;
+const LONGEST = 1.4;
+
+// The space where a line splits best: in proportion to the two lines of lyrics, and rather after a comma.
+function splitOf(line: string, first: number, second: number) {
+  const spaces = [...line.matchAll(/ /g)].map(({ index }) => {
+    const off = Math.abs(index / line.length - first / (first + second));
+    const comma = /[,;:.]/.test(line[index - 1] ?? "") ? 0.25 : 0;
+    return { index, cost: off * 3 - comma };
+  });
+  return spaces.sort((a, b) => a.cost - b.cost)[0];
+}
+
+// Splits and joins Dutch lines until there are as many as in the lyrics, choosing where by comparing lengths: a
+// translation is about as long as its original. As many lines as the lyrics already have are never touched.
+export function fit(
+  english: string[],
+  dutch: string[],
+): { lines: string[]; changes: Change[] } {
+  const asIs = { lines: [...dutch], changes: [] };
+  const [rows, columns] = [english.length, dutch.length];
+  if (!rows || !columns || columns === rows || columns > rows * 3) {
+    return asIs;
+  }
+  const lengths = dutch.join("").length / english.join("").length;
+  const ratio = Math.min(Math.max(lengths, SHORTEST), LONGEST);
+  const apart = (e: number, d: number) => Math.abs(Math.log(d / (e * ratio)));
+
+  type Step = {
+    cost: number;
+    from: Step | null;
+    lines: string[];
+    before?: string[];
+  };
+  // best[i][j]: the cheapest way to give the first i lines of lyrics the first j Dutch lines.
+  const best = Array.from({ length: rows + 1 }, () =>
+    Array<Step | undefined>(columns + 1).fill(undefined),
+  );
+  const offer = (i: number, j: number, step: Step) => {
+    if (step.cost < (best[i]![j]?.cost ?? Infinity)) {
+      best[i]![j] = step;
+    }
+  };
+  best[0]![0] = { cost: 0, from: null, lines: [] };
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j <= columns; j++) {
+      const from = best[i]![j];
+      if (!from) {
+        continue;
+      }
+      const length = english[i]!.length;
+      const line = dutch[j];
+      offer(i + 1, j, { cost: from.cost + GAP_COST, from, lines: [""] });
+      if (line === undefined) {
+        continue;
+      }
+      offer(i + 1, j + 1, {
+        cost: from.cost + apart(length, line.length),
+        from,
+        lines: [line],
+      });
+      for (const count of [2, 3]) {
+        const before = dutch.slice(j, j + count);
+        if (before.length === count) {
+          const joined = before.join(" ");
+          // A line that starts with a small letter often belongs to the one before.
+          const goesOn = /^\p{Ll}/u.test(before[1]!) ? 0.15 : 0;
+          offer(i + 1, j + count, {
+            cost:
+              from.cost +
+              apart(length, joined.length) +
+              CHANGE_COST * (count - 1) -
+              goesOn,
+            from,
+            lines: [joined],
+            before,
+          });
+        }
+      }
+      const next = english[i + 1]?.length;
+      const split = next && splitOf(line, length, next);
+      if (split) {
+        offer(i + 2, j + 1, {
+          cost:
+            from.cost +
+            apart(length + next, line.length) +
+            CHANGE_COST +
+            Math.max(0, split.cost),
+          from,
+          lines: [line.slice(0, split.index), line.slice(split.index + 1)],
+          before: [line],
+        });
+      }
+    }
+  }
+  const steps: Step[] = [];
+  for (let s = best[rows]![columns]; s?.from; s = s.from) {
+    steps.unshift(s);
+  }
+  if (!steps.length) {
+    return asIs;
+  }
+  const lines: string[] = [];
+  const changes: Change[] = [];
+  for (const { lines: after, before } of steps) {
+    if (before) {
+      const kind = after.length > 1 ? "split" : "joined";
+      changes.push({ kind, at: lines.length, before, after });
+    }
+    lines.push(...after);
+  }
+  return { lines, changes };
+}
+
+// Where each change is now, since lines move while someone edits. One that was edited isn't the screen's any more.
+export function changesAt({
+  lines,
+  changes,
+}: SheetSection): Map<number, Change> {
+  const found = new Map<number, Change>();
+  for (const change of changes) {
+    const [at] = lines
+      .map((_, i) => i)
+      .filter(
+        (i) =>
+          !found.has(i) && change.after.every((l, k) => lines[i + k] === l),
+      )
+      .sort((a, b) => Math.abs(a - change.at) - Math.abs(b - change.at));
+    if (at !== undefined) {
+      found.set(at, change);
+    }
+  }
+  return found;
+}
+
+export function undoChange(section: SheetSection, change: Change): void {
+  const at = [...changesAt(section)].find(([, c]) => c === change)?.[0];
+  if (at !== undefined) {
+    section.lines.splice(at, change.after.length, ...change.before);
+  }
+  section.changes = section.changes.filter((c) => c !== change);
+}
+
+// Copies the Dutch of these lines, or of every line, to the same lines of lyrics elsewhere that have none or have an
+// earlier copy. The official translation can differ in a repeated line, so what someone typed always stays.
+// Returns the sections it changed.
+export function copyRepeats(
+  sections: SheetSection[],
+  from?: SheetSection,
+  at?: number[],
+): SheetSection[] {
+  const dutchOf = new Map<string, string>();
+  for (const s of from ? [from] : sections) {
+    s.lyrics.flat().forEach((line, i) => {
+      const key = letters(line);
+      const dutch = s.lines[i]?.trim() ?? "";
+      const chosen = at ? at.includes(i) : dutch;
+      if (key && chosen && !dutchOf.has(key)) {
+        dutchOf.set(key, dutch);
+      }
+    });
+  }
+  return sections.filter((s) => {
+    let changed = false;
+    s.lyrics.flat().forEach((line, i) => {
+      const dutch = dutchOf.get(letters(line));
+      const now = s.lines[i]?.trim() ?? "";
+      const copy = changesAt(s).get(i);
+      const isCopy = copy?.kind === "copied";
+      if (dutch === undefined || dutch === now || (now && !isCopy)) {
+        return;
+      }
+      while (s.lines.length <= i) {
+        s.lines.push("");
+      }
+      s.lines[i] = dutch;
+      s.changes = s.changes.filter((c) => c !== copy);
+      if (dutch) {
+        s.changes.push({ kind: "copied", at: i, before: [""], after: [dutch] });
+      }
+      changed = true;
+    });
+    return changed;
+  });
 }
 
 // A line that reads as a label, like "Brug", would start a section, so an invisible character goes before it.
@@ -158,32 +489,49 @@ const textOf = (sections: { name: string; blocks: string[][] }[]) =>
     )
     .join("\n\n") + "\n";
 
+// The Dutch lines in the blocks of the lyrics.
+function blocksLike({ lyrics, lines }: SheetSection): string[][] {
+  let used = 0;
+  return lyrics.map((block) => {
+    const from = lines.slice(used, (used += block.length));
+    return block.map((_, i) => fileLine(from[i] ?? ""));
+  });
+}
+
 // The file as the screen saves it.
-export const translationText = (rows: Row[]): string =>
+export const translationText = (sections: SheetSection[]): string =>
+  textOf(sections.map((s) => ({ name: s.name, blocks: blocksLike(s) })));
+
+// Everything on the screen, to take along when it can't be saved: also the lines without a place.
+export const allText = (sections: SheetSection[]): string =>
   textOf(
-    rows
-      .filter((r) => !r.gone)
-      .map((r) => ({
-        name: r.name,
-        blocks: r.dutch.map((block) => block.map(fileLine)),
-      })),
+    sections.map((s) => {
+      const extra = s.lines
+        .slice(s.lyrics.flat().length)
+        .filter((l) => l.trim());
+      return {
+        name: s.name,
+        blocks: [...blocksLike(s), ...(extra.length ? [extra] : [])],
+      };
+    }),
   );
 
 // The lyrics with each Dutch block under its English one, to import in ProPresenter when the slides can't be used.
 // ProPresenter drops an empty slide unless it holds an invisible character.
-export const bilingualText = (rows: Row[]): string =>
+export const bilingualText = (sections: SheetSection[]): string =>
   textOf(
-    rows
-      .filter((r) => !r.gone)
-      .map((r) => ({
-        name: r.name,
-        blocks: r.lyrics.length
-          ? r.lyrics.flatMap((block, i) => [block, r.dutch[i]!.map(fileLine)])
+    sections.map((s) => {
+      const dutch = blocksLike(s);
+      return {
+        name: s.name,
+        blocks: s.lyrics.length
+          ? s.lyrics.flatMap((block, i) => [block, dutch[i]!])
           : [[NOT_TRANSLATED], [NOT_TRANSLATED]],
-      })),
+      };
+    }),
   );
 
-// The lyrics of pasted text: without empty lines and labels, since every field is one line of lyrics.
+// The lyrics of pasted text: without empty lines and labels, since every line is one line of lyrics.
 export const pastedLines = (text: string): string[] =>
   linesOf(text)
     .map((l) => l.text.trim())
@@ -211,22 +559,6 @@ export function untranslatedLines(
   return same.length > different.size * MOST_SAME
     ? same.map(([, line]) => line)
     : [];
-}
-
-// A field on the translation screen. copyOf: the field its Dutch was copied from, until someone changes it.
-export type Field<F> = { english: string; dutch: string; copyOf: F | null };
-
-// The fields that get the same Dutch as this one: the same line of lyrics, still empty or copied from this one.
-// A repeated line can have other Dutch in the official translation, so what someone typed always stays.
-export function repeatsOf<F extends Field<F>>(fields: F[], from: F): F[] {
-  const line = letters(from.english);
-  return fields.filter(
-    (f) =>
-      f !== from &&
-      line !== "" &&
-      letters(f.english) === line &&
-      (f.copyOf === from || (!f.dutch.trim() && !!from.dutch.trim())),
-  );
 }
 
 // Many arrangements are named after the artist, whom some titles name too.
