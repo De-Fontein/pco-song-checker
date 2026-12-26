@@ -126,3 +126,33 @@ test("pasted text gives its lines, without labels and empty lines", () => {
     "Twee",
   ]);
 });
+
+test("labels in another order, or an extra one, don't pair", () => {
+  const two = lyricsSections("VERSE\nOne\n\nCHORUS\nTwo");
+  assert.ok(pairsOf(two, "VERSE\nEen\n\nCHORUS\nTwee"));
+  assert.equal(pairsOf(two, "CHORUS\nTwee\n\nVERSE\nEen"), null);
+  assert.equal(pairsOf(two, "VERSE\nEen\n\nCHORUS\nTwee\n\nTAG\nDrie"), null);
+});
+
+test("each section gets the Dutch under its own label, in any order", () => {
+  const two = lyricsSections("VERSE\nOne\n\nCHORUS\nTwo");
+  const rows = rowsOf(two, "CHORUS\nTwee\n\nVERSE\nEen");
+  assert.deepEqual(
+    rows.map((r) => r.dutch),
+    [[["Een"]], [["Twee"]]],
+  );
+});
+
+test("a removed section or a longer block without any Dutch leaves nothing over", () => {
+  const one = lyricsSections("VERSE\nOne");
+  const rows = rowsOf(one, "VERSE\nEen\n\u200E\n\nTAG\n\u200E\n");
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0]!.leftover, []);
+});
+
+test("extra spaces are neither read nor saved", () => {
+  const rows = rowsOf(lyrics, dutch.replace("Halleluja", " \u200E Halleluja "));
+  assert.deepEqual(rows[2]!.dutch, [["Halleluja"]]);
+  rows[2]!.dutch[0]![0] = "  Halle   luja ";
+  assert.match(translationText(rows), /\nHalle luja\n$/);
+});

@@ -1253,7 +1253,7 @@
     "message": "You're signed out. Close this, sign in with the button at the top and open it again."
   },
   "translationPasteExtra": {
-    "message": "The last $COUNT$ pasted lines didn't fit",
+    "message": "Pasted lines that didn't fit at the end: $COUNT$",
     "placeholders": {
       "count": {
         "content": "$1"

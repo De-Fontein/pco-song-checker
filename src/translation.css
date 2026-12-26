@@ -139,6 +139,11 @@ footer {
   color: var(--pcsc-text-passed);
 }
 
+/* The buttons' own display would show it. */
+.pcsc-btn[hidden] {
+  display: none;
+}
+
 .pcsc-btn-primary:disabled {
   cursor: not-allowed;
 }

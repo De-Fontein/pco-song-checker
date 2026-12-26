@@ -783,7 +783,7 @@
     "message": "Je bent uitgelogd. Sluit dit, log in met de knop bovenaan en open het opnieuw."
   },
   "translationPasteExtra": {
-    "message": "De laatste $COUNT$ geplakte regels pasten niet",
+    "message": "Geplakte regels die aan het eind niet pasten: $COUNT$",
     "placeholders": {
       "count": {
         "content": "$1"
