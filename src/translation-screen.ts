@@ -161,13 +161,18 @@ export function openTranslation(options: OpenTranslation): void {
     const atOpening = translationText(rows);
     hasChanges = () => canEdit && translationText(rows) !== atOpening;
 
+    // Read now, like reloadText: after an extension update msg throws, and the text must still be saved from here.
+    const texts = {
+      save: msg("translationSave"),
+      saving: msg("translationSaving"),
+      copied: msg("translationCopied"),
+      discardQuestion: msg("translationDiscardQuestion"),
+      discard: msg("translationDiscard"),
+      keep: msg("translationKeep"),
+    };
     const status = el("span", { className: "status" });
     status.setAttribute("role", "status");
-    const save = button(
-      msg("translationSave"),
-      "primary",
-      () => void saveNow(),
-    );
+    const save = button(texts.save, "primary", () => void saveNow());
     const downloadButton = button(msg("translationDownload"), "text", () =>
       download(bilingualFilename(source.title), bilingualText(rows)),
     );
@@ -180,7 +185,7 @@ export function openTranslation(options: OpenTranslation): void {
 
     const copy = button(msg("translationCopy"), "secondary", () => {
       navigator.clipboard.writeText(translationText(rows)).then(
-        () => (copy.textContent = msg("translationCopied")),
+        () => (copy.textContent = texts.copied),
         (e) => setStatus(String(e), "error"),
       );
     });
@@ -190,6 +195,9 @@ export function openTranslation(options: OpenTranslation): void {
       status.textContent = text;
     };
     const showProgress = () => {
+      if (!chrome.runtime?.id) {
+        return notSaved(reloadText);
+      }
       const lines = rows.flatMap((row) => row.dutch.flat());
       const done = lines.filter((line) => line.trim()).length;
       const complete = done === lines.length;
@@ -206,16 +214,16 @@ export function openTranslation(options: OpenTranslation): void {
       if (!hasChanges()) {
         return close();
       }
-      const keep = button(msg("translationKeep"), "primary", () => {
+      const keep = button(texts.keep, "primary", () => {
         footer.replaceChildren(...usual);
         body.querySelector("input")?.focus();
       });
       footer.replaceChildren(
         el("span", {
           className: "status",
-          textContent: msg("translationDiscardQuestion"),
+          textContent: texts.discardQuestion,
         }),
-        button(msg("translationDiscard"), "secondary", close),
+        button(texts.discard, "secondary", close),
         keep,
       );
       keep.focus();
@@ -228,10 +236,22 @@ export function openTranslation(options: OpenTranslation): void {
       cancel.disabled = busy;
       save.disabled = busy;
       save.classList.toggle("busy", busy);
-      save.textContent = msg(busy ? "translationSaving" : "translationSave");
+      save.textContent = busy ? texts.saving : texts.save;
+    };
+
+    // Whatever went wrong, the text can be taken along before closing.
+    const notSaved = (reason: string) => {
+      if (!usual.includes(copy)) {
+        usual.splice(usual.indexOf(cancel) + 1, 0, copy);
+        footer.replaceChildren(...usual);
+      }
+      setStatus(reason, "error");
     };
 
     async function saveNow() {
+      if (!chrome.runtime?.id) {
+        return notSaved(reloadText);
+      }
       const { songId, arrangementId } = options;
       const text = translationText(rows);
       const leave = askToClose;
@@ -250,17 +270,13 @@ export function openTranslation(options: OpenTranslation): void {
         return options.onSaved(text);
       }
       setBusy(false);
-      setStatus(noteFor(reply), "error");
-      // Whatever went wrong, the text can be taken along before closing.
-      if (!usual.includes(copy)) {
-        usual.splice(usual.indexOf(save), 0, copy);
-      }
+      notSaved(noteFor(reply));
       if (reply.kind === "changed") {
         options.onChanged();
         // Saving again would be refused again.
         usual.splice(usual.indexOf(save), 1);
+        save.remove();
       }
-      footer.replaceChildren(...usual);
     }
 
     const fields: LineField[] = [];
@@ -434,7 +450,7 @@ function fieldRow(line: {
     filled.at(-1)!.input.focus();
     showProgress();
     const extra = lines.length - filled.length;
-    if (extra > 0) {
+    if (extra > 0 && chrome.runtime?.id) {
       setStatus(msg("translationPasteExtra", [String(extra)]), "error");
     }
   });
