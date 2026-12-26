@@ -229,6 +229,18 @@
       }
     }
   },
+  "ruleTitleBundel": {
+    "message": "Gebruik de eigen titel van het lied in plaats van de Bundel met het nummer, zoals \"Opwekking 825\"."
+  },
+  "ruleTitleBundelTitle": {
+    "message": "Bundel in de titel"
+  },
+  "ruleTitleAuthor": {
+    "message": "Haal de auteur of artiest uit de titel van het lied. Het arrangement mag wel zo heten."
+  },
+  "ruleTitleAuthorTitle": {
+    "message": "Auteur of artiest in de titel"
+  },
   "ruleCcliNumber": {
     "message": "Vul het CCLI-nummer van het lied in."
   },

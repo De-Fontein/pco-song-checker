@@ -14,6 +14,8 @@ test("Amazing Grace as it is in PCS", () => {
     ruleCopyrightAuthor: "pass",
     ruleCopyrightClean: "warning",
     ruleCopyrightSplit: "warning",
+    ruleTitleBundel: "pass",
+    ruleTitleAuthor: "pass",
   });
   assert.deepEqual(byRule(report.arrangements[0]!.findings), {
     ruleArrangementName: "pass",

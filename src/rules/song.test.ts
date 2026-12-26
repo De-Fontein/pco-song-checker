@@ -129,3 +129,91 @@ test("a Bundel tag in other capitals still needs the exact name", () => {
     "warning",
   );
 });
+
+const inTitle = (song: Partial<Song>) =>
+  songRules({
+    ...amazingGrace,
+    author: "Adolphe Adam, Keith Getty and Grace Smith",
+    arrangementNames: ["Keith & Kristyn Getty"],
+    ...song,
+  }).find((f) => f.rule === "ruleTitleAuthor");
+
+test("an author or artist in the title is a warning that names them", () => {
+  const cases = {
+    "O Holy Night (Keith & Kristyn Getty)": "Keith & Kristyn Getty",
+    "O Holy Night [keith and kristyn getty]": "keith and kristyn getty",
+    "O Holy Night - Adolphe Adam": "Adolphe Adam",
+    "O Holy Night (Adam)": "Adam",
+    "O Holy Night (Live) – Keith Getty": "Keith Getty",
+    "O Holy Night Keith & Kristyn Getty": "Keith & Kristyn Getty",
+    "Adolphe Adam: O Holy Night": "Adolphe Adam",
+    "O Holy Night by Grace Smith (Live)": "Grace Smith",
+  };
+  for (const [title, name] of Object.entries(cases)) {
+    assert.deepEqual(
+      inTitle({ title }),
+      { rule: "ruleTitleAuthor", status: "warning", details: [name] },
+      title,
+    );
+  }
+});
+
+test("other titles pass, with a subtitle, a Bundel or a name that belongs to it", () => {
+  for (const title of [
+    "O Holy Night",
+    "O Holy Night (Christ Is The Lord)",
+    "O Holy Night (Grace)",
+    "Adam's Song Of Praise",
+    "Praise (885)",
+    "Alpha-Omega Getty",
+    "O Holy Night ()",
+    "O Holy Night (&)",
+  ]) {
+    assert.equal(inTitle({ title })?.status, "pass", title);
+  }
+  const named = { arrangementNames: ["O Holy Night"] };
+  for (const title of ["O Holy Night", "O Holy Night (Christ Is The Lord)"]) {
+    assert.equal(inTitle({ title, ...named })?.status, "pass", title);
+  }
+  assert.equal(
+    inTitle({ title: "Vader (Heer)", author: null })?.status,
+    "pass",
+  );
+});
+
+const bundelInTitle = (title: string, bundel = "Overig") =>
+  songRules({ ...amazingGrace, title, bundel }).find(
+    (f) => f.rule === "ruleTitleBundel",
+  );
+
+test("a Bundel with a number is not a title", () => {
+  const cases = {
+    "Opwekking 825": "Opwekking 825",
+    "opwekking nr. 825": "opwekking nr. 825",
+    "Opw. 825": "Opw. 825",
+    "Opwekking Kids 12": "Opwekking Kids 12",
+    "Vrede van God (Opwekking 602)": "Opwekking 602",
+    "Opwekking 602 - Vrede van God": "Opwekking 602",
+    "Vrede van God (Opwekking)": "Opwekking",
+  };
+  for (const [title, name] of Object.entries(cases)) {
+    assert.deepEqual(
+      bundelInTitle(title),
+      { rule: "ruleTitleBundel", status: "warning", details: [name] },
+      title,
+    );
+  }
+  assert.equal(bundelInTitle("Hemelhoog 12", "Hemelhoog")?.status, "warning");
+});
+
+test("a title with a number or the word itself is fine", () => {
+  for (const title of [
+    "Praise (885)",
+    "Psalm 42",
+    "10,000 Reasons",
+    "Heer, geef opwekking",
+    "Verkopw 12",
+  ]) {
+    assert.equal(bundelInTitle(title)?.status, "pass", title);
+  }
+});
