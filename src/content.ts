@@ -605,10 +605,13 @@ function update() {
     lastUrl = location.href;
   }
   // Song and arrangement pages of one song share the loaded data; each load costs 4 + 4 per arrangement API calls.
-  // After the editor the lyrics have changed, so then it loads again.
-  if (page.songId === songId && state.kind === "loaded" && !leftEditor) {
+  const sameSong = page.songId === songId && state.kind === "loaded";
+  // Also before a load, which draws nothing when the song didn't change.
+  if (sameSong) {
     render();
-  } else {
+  }
+  // After the editor the lyrics have changed, so then it loads again.
+  if (!sameSong || leftEditor) {
     void load();
   }
 }
