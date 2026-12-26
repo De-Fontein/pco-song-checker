@@ -83,3 +83,9 @@ summary::-webkit-details-marker {
   line-height: 16px;
   color: var(--pcsc-ink-muted);
 }
+
+/* Lines up with the text beside the icons above it. */
+.view-translation {
+  margin: var(--pcsc-space-2xs) 0 0
+    calc(var(--pcsc-space-lg) + var(--pcsc-size-icon) + var(--pcsc-space-xs));
+}

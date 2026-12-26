@@ -5,6 +5,7 @@ import {
   fingerprintIn,
   fingerprintOf,
   madeByUs,
+  bilingualFilename,
   slidesFilename,
   slidesOf,
   type SlidesArrangement,
@@ -40,7 +41,7 @@ Café, reünie
 VERSE 2
 Tweede couplet
 `,
-  bilingual: null,
+  translation: null,
 };
 
 type DecodedCue = Message & { uuid: { string: string } };
@@ -256,21 +257,13 @@ test("repeated blank lines don't make empty slides", () => {
 });
 
 const english: SlidesSong = { ...song, title: "O Holy Night", taal: "Engels" };
-// As the files are made: Windows line ends, a byte order mark, and an invisible character on empty slides.
-const enNl = [
-  "\uFEFFINTRO",
-  "\u200E",
-  "",
-  "\u200E",
+// Windows line ends, as an editor on Windows can save it.
+const dutchText = [
+  "INTRO",
   "",
   "VERSE 1",
-  "O holy night",
-  "the stars are brightly shining.",
-  "",
   "Licht in de nacht:",
   "Een ster schijnt door de wolken,",
-  "",
-  "It is the night",
   "",
   "dit is de nacht",
   "",
@@ -280,10 +273,10 @@ const holyNight: SlidesArrangement = {
   sequence: ["Intro", "Verse 1", "Verse 1"],
   lyrics:
     "INTRO\n\nVERSE 1\nO holy night\nthe stars are brightly shining.\n\nIt is the night\n",
-  bilingual: { filename: "EN-NL.txt", text: enNl },
+  translation: { text: dutchText },
 };
 
-test("an English song with an EN-NL file shows the Dutch under the English on each slide", () => {
+test("a translated English song shows the Dutch under the English on each slide", () => {
   const p = decoded(english, holyNight);
   assert.deepEqual(
     p.cue_groups.map((g) => [g.group.name, g.cue_identifiers.length]),
@@ -368,9 +361,9 @@ test("each line of a text box names the box's own font as its original font", ()
   ]);
 });
 
-test("a Dutch song, or an English one without an EN-NL file, keeps one box and its fingerprint", () => {
+test("a Dutch song, or an English one without a translation, keeps one box and its fingerprint", () => {
   const dutch = { ...english, taal: "Nederlands" };
-  const withoutFile = { ...holyNight, bilingual: null };
+  const withoutFile = { ...holyNight, translation: null };
   for (const [s, a] of [
     [dutch, holyNight],
     [english, withoutFile],
@@ -387,10 +380,7 @@ test("a Dutch song, or an English one without an EN-NL file, keeps one box and i
 test("the fingerprint of bilingual slides changes with the Dutch", () => {
   const changed = {
     ...holyNight,
-    bilingual: {
-      filename: "EN-NL.txt",
-      text: enNl.replace("nacht:", "nacht!"),
-    },
+    translation: { text: dutchText.replace("nacht:", "nacht!") },
   };
   assert.notEqual(
     fingerprintOf(english, changed),
@@ -398,20 +388,29 @@ test("the fingerprint of bilingual slides changes with the Dutch", () => {
   );
 });
 
-test("an English song gives no slides when its EN-NL file can't be read or a block lacks its Dutch", () => {
-  const unread = {
-    ...holyNight,
-    bilingual: { filename: "EN-NL.txt", text: null },
+test("an English song gives no slides when its translation can't be read, doesn't match or isn't finished", () => {
+  const texts = {
+    unread: null,
+    "a block too few": dutchText.replace("\r\ndit is de nacht\r\n", ""),
+    "a line too few": dutchText.replace(
+      "Een ster schijnt door de wolken,\r\n",
+      "",
+    ),
+    "a label too few": dutchText.replace("INTRO", ""),
+    "text above the labels": dutchText.replace(
+      "INTRO",
+      "Stille nacht\r\nINTRO",
+    ),
+    "not finished": dutchText.replace("dit is de nacht", "\u200E"),
   };
-  assert.equal(slidesOf(english, unread), null);
-  const unpaired = {
-    ...holyNight,
-    bilingual: {
-      filename: "EN-NL.txt",
-      text: enNl.replace("\r\ndit is de nacht\r\n", ""),
-    },
-  };
-  assert.equal(slidesOf(english, unpaired), null);
+  for (const [why, text] of Object.entries(texts)) {
+    const broken = { ...holyNight, translation: { text } };
+    assert.equal(slidesOf(english, broken), null, why);
+  }
+});
+
+test("the bilingual text file is named after the song", () => {
+  assert.equal(bilingualFilename("Who? "), "Who- (EN-NL).txt");
 });
 
 test("a section the sequence leaves out keeps a readable group name", () => {

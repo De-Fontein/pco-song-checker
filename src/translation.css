@@ -1,0 +1,97 @@
+/* Beside PCS's lyrics field; translation-box.ts sets left, top and width. */
+:host {
+  position: fixed;
+  z-index: 1000;
+  bottom: var(--pcsc-space-lg);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pcsc-space-sm);
+  padding: var(--pcsc-space-md) var(--pcsc-space-lg);
+  border: 1px solid var(--pcsc-border);
+  border-radius: var(--pcsc-radius-lg);
+  background: var(--pcsc-surface);
+  box-shadow: var(--pcsc-shadow-popover);
+  color: var(--pcsc-ink);
+  font: 14px/20px var(--pcsc-font-sans);
+  text-align: left;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+label {
+  color: var(--pcsc-ink-strong);
+  font-weight: 600;
+}
+
+/* Lines never wrap, so one line here is one line on the slide. */
+textarea {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: var(--pcsc-space-sm) var(--pcsc-space-md);
+  border: 1px solid var(--pcsc-border-strong);
+  border-radius: var(--pcsc-radius-md);
+  background: var(--pcsc-surface);
+  color: var(--pcsc-ink-strong);
+  font: 14px/20px var(--pcsc-font-mono);
+  white-space: pre;
+  overflow: auto;
+  resize: none;
+}
+
+textarea::placeholder {
+  color: var(--pcsc-ink-muted);
+  opacity: 1;
+}
+
+textarea:focus-visible {
+  outline: 2px solid var(--pcsc-focus);
+  outline-offset: -1px;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pcsc-space-sm);
+  min-height: var(--pcsc-size-button);
+}
+
+.status {
+  flex: 1 1 160px;
+  display: flex;
+  align-items: center;
+  gap: var(--pcsc-space-xs);
+}
+
+.status svg {
+  flex: none;
+}
+
+.status.error {
+  color: var(--pcsc-text-error);
+}
+
+.status .pcsc-btn {
+  height: auto;
+  min-height: var(--pcsc-size-target);
+  color: var(--pcsc-text-warning);
+  text-align: left;
+  white-space: normal;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Nothing to save isn't the same as busy. */
+.pcsc-btn:disabled {
+  cursor: default;
+}

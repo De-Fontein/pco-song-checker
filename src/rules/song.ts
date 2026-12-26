@@ -1,5 +1,11 @@
 import { defaults, type Settings } from "./settings.ts";
-import { check, found, type Check, type Song } from "./types.ts";
+import {
+  check,
+  found,
+  type Arrangement,
+  type Check,
+  type Song,
+} from "./types.ts";
 
 const exemptBundels = ["Eigen", "Publiek domein"];
 const opwekkingBundels = ["Opwekking", "Opwekking Kids", "Opwekking Tieners"];
@@ -16,6 +22,12 @@ export const inList = (bundel: string | null, list: string[]) =>
   !!bundel && list.some((b) => b.toLowerCase() === bundel.toLowerCase());
 export const taalOf = (song: Pick<Song, "taal">) =>
   talen.get(song.taal?.toLowerCase() ?? "") ?? null;
+
+// Only an English song's slides show the translation.
+export const translationOf = (
+  song: Pick<Song, "taal">,
+  arrangement: Pick<Arrangement, "translation">,
+) => (taalOf(song) === "en" ? arrangement.translation : null);
 
 const wordsOf = (text: string) =>
   (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter(
