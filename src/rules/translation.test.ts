@@ -156,3 +156,15 @@ test("extra spaces are neither read nor saved", () => {
   rows[2]!.dutch[0]![0] = "  Halle   luja ";
   assert.match(translationText(rows), /\nHalle luja\n$/);
 });
+
+test("text without a label is shown as left over, so saving never drops it unseen", () => {
+  const rows = rowsOf(lyrics, "Een\n\nTwee\n\n" + dutch);
+  assert.deepEqual(rows[3], {
+    name: "",
+    lyrics: [],
+    dutch: [],
+    leftover: ["Een", "Twee"],
+    gone: true,
+  });
+  assert.equal(translationText(rows), dutch);
+});

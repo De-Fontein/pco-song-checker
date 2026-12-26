@@ -44,11 +44,15 @@ export const dutchSections = (text: string): TextSection[] =>
     blocks: s.blocks.map((block) => block.map(visible)),
   }));
 
-// Text above the first label belongs to no section, so it would be lost.
-export const hasTextBeforeLabels = (text: string): boolean => {
+// Text above the first label belongs to no section.
+function linesBeforeLabels(text: string): string[] {
   const first = sectionsOf(linesOf(withoutMark(text)), defaults)[0];
-  return !!first && !isHeaded(first);
-};
+  return first && !isHeaded(first)
+    ? first.lines.map((l) => visible(l.text)).filter(Boolean)
+    : [];
+}
+export const hasTextBeforeLabels = (text: string): boolean =>
+  linesBeforeLabels(text).length > 0;
 
 export const sectionKey = (s: TextSection) => keyOf(s.name);
 
@@ -90,7 +94,7 @@ export type Row = {
   lyrics: string[][];
   dutch: string[][];
   leftover: string[];
-  // The section is no longer in the lyrics: it is only here to show its leftover lines, and isn't saved.
+  // The section is no longer in the lyrics, or is text without a label (name ""): it is only here to show its leftover lines, and isn't saved.
   gone: boolean;
 };
 
@@ -108,8 +112,14 @@ export function rowsOf(lyrics: TextSection[], text: string | null): Row[] {
       gone: false,
     };
   });
-  const gone = unused
-    .map((s) => ({ name: s.name, leftover: s.blocks.flat().filter(Boolean) }))
+  const unlabelled = text === null ? [] : linesBeforeLabels(text);
+  const gone = [
+    { name: "", leftover: unlabelled },
+    ...unused.map((s) => ({
+      name: s.name,
+      leftover: s.blocks.flat().filter(Boolean),
+    })),
+  ]
     .filter((s) => s.leftover.length)
     .map((s): Row => ({ ...s, lyrics: [], dutch: [], gone: true }));
   return [...rows, ...gone];

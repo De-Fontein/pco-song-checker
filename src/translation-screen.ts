@@ -382,7 +382,7 @@ function sectionOf(
   return el(
     "section",
     {},
-    sectionTitle(row.name, 0),
+    ...(row.name ? [sectionTitle(row.name, 0)] : []),
     ...(blocks.length || row.gone ? blocks : [nothing]),
     ...(row.leftover.length ? [leftoverOf(row.leftover)] : []),
   );
