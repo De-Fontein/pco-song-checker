@@ -80,8 +80,15 @@ const editor = () =>
       )
     : null;
 
+// Arrangements whose translation someone else changed after this page loaded it.
+const changedElsewhere = new Set<string>();
+
 function knownTranslation(songId: string, arrangementId: string) {
-  if (state.kind !== "loaded" || state.song.id !== songId) {
+  if (
+    state.kind !== "loaded" ||
+    state.song.id !== songId ||
+    changedElsewhere.has(arrangementId)
+  ) {
     return null;
   }
   const a = state.song.arrangements.find((x) => x.id === arrangementId);
@@ -121,7 +128,9 @@ function showTranslation(arrangementId: string) {
     arrangementId,
     typedLyrics: () => editor()?.value ?? null,
     known: knownTranslation(songId, arrangementId),
+    onChanged: () => changedElsewhere.add(arrangementId),
     onSaved: (text) => {
+      changedElsewhere.delete(arrangementId);
       savedWhileChecking.set(arrangementId, text);
       if (state.kind === "loaded" && state.song.id === songId) {
         state = {

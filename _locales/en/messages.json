@@ -1189,9 +1189,6 @@
   "translationNoLabels": {
     "message": "Add the lyrics first, with a label above each section, like VERSE 1 or CHORUS."
   },
-  "translationNoArrangement": {
-    "message": "This arrangement couldn't be found. Refresh the page."
-  },
   "translationNone": {
     "message": "This arrangement has no translation yet."
   },

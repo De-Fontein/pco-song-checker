@@ -33,6 +33,8 @@ export type OpenTranslation = {
   // What the page already loaded, so the screen opens at once; null when it has nothing yet.
   known: Loaded | null;
   onSaved: (text: string) => void;
+  // The file is no longer what known says, so the next time it has to be loaded.
+  onChanged: () => void;
 };
 
 type Loaded = Extract<LoadTranslationReply, { kind: "translation" }>;
@@ -240,8 +242,9 @@ export function openTranslation(options: OpenTranslation): void {
       setBusy(false);
       setStatus(noteFor(reply), "error");
       if (reply.kind === "changed") {
+        options.onChanged();
         const copy = button(msg("translationCopy"), "secondary", () => {
-          navigator.clipboard.writeText(text).then(
+          navigator.clipboard.writeText(translationText(rows)).then(
             () => (copy.textContent = msg("translationCopied")),
             (e) => setStatus(String(e), "error"),
           );

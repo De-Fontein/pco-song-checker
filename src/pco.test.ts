@@ -143,6 +143,20 @@ test("the translation of an arrangement is read by its attachment id", async () 
     text: "VERSE 1\r\nAmazing grace",
   });
   assert.deepEqual(read, ["8"], "only the file named NL.txt is read");
+  const marked = await loadSong(
+    async (path) => docs[path]!,
+    async () => null,
+    async () => ({
+      text: () => "\uFEFFVERSE 1\nGenade",
+      bytes: () => new Uint8Array(),
+    }),
+    amazingGrace.id,
+  );
+  assert.deepEqual(
+    marked.arrangements[0]!.translation,
+    { text: "VERSE 1\nGenade" },
+    "the mailer's reader can keep the byte order mark",
+  );
   const failed = await load(null);
   assert.deepEqual(failed.arrangements[0]!.translation, {
     text: null,

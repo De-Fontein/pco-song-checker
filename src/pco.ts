@@ -133,7 +133,8 @@ async function loadTranslation(
     return { text: recent };
   }
   const content = await read(file.id);
-  return { text: content && content.text() };
+  // Apps Script can keep a byte order mark that browsers drop, and then the two would see different files.
+  return { text: content && content.text().replace(/^\uFEFF/, "") };
 }
 
 const isSlidesFile = (f: Resource<AttachmentAttributes>) =>
