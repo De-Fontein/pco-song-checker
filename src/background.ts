@@ -2,15 +2,18 @@ import {
   getAll,
   groupIdOf,
   loadSong,
+  loadTranslationSource,
   plannedSongs,
   type PlannedSong,
   rememberFingerprint,
   rememberTranslation,
   slidesFilesIn,
   tagsWithControle,
+  translationIn,
   type Detect,
   type Doc,
   type Read,
+  type TranslationSource,
 } from "./pco.ts";
 import {
   apiFixes,
@@ -49,11 +52,21 @@ export type Request =
       arrangementId: string;
       oldChart: string;
     }
+  | LoadTranslationRequest
   | SaveTranslationRequest
   | PlanRequest
   | PlanSongsRequest
   | PlanSongRequest
   | SettingsRequest;
+type LoadTranslationRequest = {
+  type: "loadTranslation";
+  songId: string;
+  arrangementId: string;
+};
+export type LoadTranslationReply =
+  | { kind: "translation"; source: TranslationSource; canEdit: boolean }
+  | { kind: "signedOut" }
+  | { kind: "failed"; error: string };
 // before: the file's text when the translation screen opened, null when there was none, so a change someone else
 // made meanwhile is noticed.
 export type SaveTranslationRequest = {
@@ -65,7 +78,11 @@ export type SaveTranslationRequest = {
 };
 // changed: the file isn't what it was before, so nothing was saved.
 export type SaveTranslationReply =
-  Reply | { kind: "changed" } | { kind: "notEditor" };
+  | { kind: "translationSaved" }
+  | { kind: "changed" }
+  | { kind: "notEditor" }
+  | { kind: "signedOut" }
+  | { kind: "failed"; error: string };
 // Only the background can open the settings page.
 export type SettingsRequest = { type: "openSettings" };
 export type SettingsReply =
@@ -129,6 +146,7 @@ type Replies = {
   loadSong: Reply;
   fix: Reply;
   renameSequence: Reply;
+  loadTranslation: LoadTranslationReply;
   saveTranslation: SaveTranslationReply;
   planSlides: PlanReply;
   planSongs: PlanSongsReply;
@@ -714,6 +732,20 @@ async function songToCheck(req: PlanSongRequest): Promise<PlanSongReply> {
   return { kind: "planSong", song };
 }
 
+async function openTranslation(
+  req: LoadTranslationRequest,
+): Promise<LoadTranslationReply> {
+  const { songId, arrangementId } = req;
+  if (!isId(songId) || !isId(arrangementId)) {
+    throw new Error(`translation refused: song ${songId}/${arrangementId}`);
+  }
+  const [source, mayEdit] = await Promise.all([
+    loadTranslationSource(get, read, songId, arrangementId),
+    canEdit(),
+  ]);
+  return { kind: "translation", source, canEdit: mayEdit };
+}
+
 // PCO overwrites an attachment with the same name, so what the file holds is checked right before.
 async function saveTranslation(
   req: SaveTranslationRequest,
@@ -723,12 +755,14 @@ async function saveTranslation(
     throw new Error(`translation refused: song ${songId}/${arrangementId}`);
   }
   const label = `translation of arrangement ${arrangementId}`;
-  if (!(await canEdit())) {
+  const [mayEdit, now] = await Promise.all([
+    canEdit(),
+    translationIn(get, read, `/songs/${songId}/arrangements/${arrangementId}`),
+  ]);
+  if (!mayEdit) {
     console.info(`${label}: refused, the user can't edit songs`);
     return { kind: "notEditor" };
   }
-  const { arrangement } = await loadPlanned(songId, arrangementId);
-  const now = arrangement.translation;
   if (now?.text === null) {
     throw new Error(
       chrome.i18n.getMessage("translationUnread", [translationName]),
@@ -745,7 +779,7 @@ async function saveTranslation(
   );
   rememberTranslation(id, text);
   console.info(`${label}: saved as attachment ${id}`);
-  return loaded(await loadSong(get, detect, read, songId), true);
+  return { kind: "translationSaved" };
 }
 
 // One write at a time: two quick clicks would both read the same chart, and the second save would undo the first fix.
@@ -773,6 +807,9 @@ async function handle(req: Request): Promise<ReplyTo<Request>> {
     }
     if (req.type === "renameSequence") {
       return await oneAtATime(() => renameSequence(req));
+    }
+    if (req.type === "loadTranslation") {
+      return await openTranslation(req);
     }
     if (req.type === "saveTranslation") {
       return await oneAtATime(() => saveTranslation(req));

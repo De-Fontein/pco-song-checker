@@ -79,7 +79,8 @@ Line endings and encoding are not checked. A lyric change that keeps the number 
 - The lyrics have to be saved first. When what is typed in the editor isn't saved yet, the screen says so.
 - "Save" writes `NL.txt`, also when it isn't finished. It makes no slides: the checker then shows that they are out of date.
 - When the lyrics changed since the translation was made, the Dutch goes back in order under its label. Lines without a place are shown under their section until the next save.
-- When someone else changed the file after the screen was opened, nothing is saved, and the text can be copied.
+- It opens at once with what the page already loaded, or else loads only the lyrics and the translation. It never waits for the check of the whole song, which can hit PCO's limit of 100 calls per 20 seconds.
+- When someone else changed the file after it was loaded, nothing is saved, and the text can be copied.
 - Closing with changes asks first. "Keep editing" is the main button.
 - "Download EN-NL.txt" gives the lyrics with the Dutch under each block, as `<song title> (EN-NL).txt`, to import in ProPresenter when the slides can't be used. It shows only when every line is translated and none is left over.
 - People who can't edit songs open it from the panel, where they can read and download the translation.

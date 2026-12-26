@@ -80,6 +80,36 @@ const editor = () =>
       )
     : null;
 
+function knownTranslation(songId: string, arrangementId: string) {
+  if (state.kind !== "loaded" || state.song.id !== songId) {
+    return null;
+  }
+  const a = state.song.arrangements.find((x) => x.id === arrangementId);
+  return a
+    ? {
+        kind: "translation" as const,
+        source: {
+          title: state.song.title,
+          arrangementName: a.name,
+          chordChart: a.chordChart,
+          translation: a.translation,
+        },
+        canEdit: state.canEdit,
+      }
+    : null;
+}
+
+// The song as it is after a save: loading it all again takes dozens of calls.
+const withTranslation = (song: Song, arrangementId: string, text: string) => ({
+  ...song,
+  arrangements: song.arrangements.map((a) =>
+    a.id === arrangementId ? { ...a, translation: { text } } : a,
+  ),
+});
+
+// Translations saved since the running check started, whose answer can still have the old ones.
+const savedWhileChecking = new Map<string, string>();
+
 function showTranslation(arrangementId: string) {
   const songId = page?.songId;
   if (!songId) {
@@ -90,9 +120,14 @@ function showTranslation(arrangementId: string) {
     songId,
     arrangementId,
     typedLyrics: () => editor()?.value ?? null,
-    onSaved: (reply) => {
-      if (songId === page?.songId) {
-        state = reply;
+    known: knownTranslation(songId, arrangementId),
+    onSaved: (text) => {
+      savedWhileChecking.set(arrangementId, text);
+      if (state.kind === "loaded" && state.song.id === songId) {
+        state = {
+          ...state,
+          song: withTranslation(state.song, arrangementId, text),
+        };
         render();
       }
     },
@@ -595,7 +630,13 @@ async function load() {
     state = { kind: "loading" };
     render();
   }
+  savedWhileChecking.clear();
   const res = await ask({ type: "loadSong", songId });
+  if (res.kind === "loaded") {
+    for (const [arrangementId, text] of savedWhileChecking) {
+      res.song = withTranslation(res.song, arrangementId, text);
+    }
+  }
   await settingsLoaded;
   if (checking === songId) {
     checking = null;
@@ -610,19 +651,16 @@ async function load() {
   }
   state = res;
   render();
-  openFromLink();
 }
 
 // Once per link: the address loses its hash, so a refresh doesn't open the screen again.
 function openFromLink() {
-  if (state.kind !== "loaded" || !asksForTranslation(location.href)) {
+  if (!page?.arrangementId || !asksForTranslation(location.href)) {
     return;
   }
   history.replaceState(history.state, "", location.pathname + location.search);
   lastUrl = location.href;
-  if (taalOf(state.song) === "en" && page?.arrangementId) {
-    showTranslation(page.arrangementId);
-  }
+  showTranslation(page.arrangementId);
 }
 
 function toggle(open = menu.hidden) {
@@ -710,6 +748,8 @@ function update() {
   // Turbo swaps the body, so place it again on every page.
   place();
   toggle(false);
+  // Before the check of the whole song, which takes many more calls.
+  openFromLink();
   // Song and arrangement pages of one song share the loaded data; each load costs 4 + 4 per arrangement API calls.
   // After the editor the lyrics have changed, so then it loads again.
   if (page.songId === songId && state.kind === "loaded" && !leftEditor) {

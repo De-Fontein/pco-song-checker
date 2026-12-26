@@ -35,6 +35,20 @@ export const contentOf = (bytes: Uint8Array): Content => ({
   bytes: () => bytes,
 });
 
+const arrangement = (a: Song["arrangements"][number]) => ({
+  id: a.id,
+  type: "Arrangement",
+  attributes: {
+    name: a.name,
+    bpm: a.bpm,
+    meter: a.meter,
+    sequence: a.sequence,
+    chord_chart: a.chordChart,
+    chord_chart_key: a.chordChartKey,
+    lyrics: a.lyrics,
+  },
+});
+
 // The API documents PCO returns for a song (Amazing Grace unless given one), rebuilt from the fixture in PCO's snake_case.
 // Like the real API, the tags endpoints give no tag groups in "included"; their names come from /tag_groups.
 export function fakeApi(s: Song = amazingGrace): Record<string, Doc> {
@@ -58,23 +72,12 @@ export function fakeApi(s: Song = amazingGrace): Record<string, Doc> {
       data: [tag(s.bundel!, "1"), tag("Genade", "3"), tag(s.taal!, "2")],
     },
     [`${base}/arrangements?per_page=100`]: {
-      data: s.arrangements.map((a) => ({
-        id: a.id,
-        type: "Arrangement",
-        attributes: {
-          name: a.name,
-          bpm: a.bpm,
-          meter: a.meter,
-          sequence: a.sequence,
-          chord_chart: a.chordChart,
-          chord_chart_key: a.chordChartKey,
-          lyrics: a.lyrics,
-        },
-      })),
+      data: s.arrangements.map(arrangement),
     },
   };
   for (const a of s.arrangements) {
     const p = `${base}/arrangements/${a.id}`;
+    docs[p] = { data: arrangement(a) };
     docs[`${p}/tags?per_page=100`] = {
       data: a.controle ? [tag(a.controle, "4")] : [],
     };

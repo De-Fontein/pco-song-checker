@@ -312,6 +312,45 @@ export async function loadSong(
   };
 }
 
+// What the translation screen needs: few calls, where a whole song takes dozens and soon hits PCO's rate limit.
+export type TranslationSource = {
+  title: string;
+  arrangementName: string;
+  chordChart: string;
+  translation: Arrangement["translation"];
+};
+export const translationIn = async (
+  get: Get,
+  read: Read,
+  arrangementPath: string,
+): Promise<Arrangement["translation"]> =>
+  loadTranslation(
+    read,
+    list<AttachmentAttributes>(
+      await getAll(get, `${arrangementPath}/attachments?per_page=100`),
+    ),
+  );
+export async function loadTranslationSource(
+  get: Get,
+  read: Read,
+  songId: string,
+  arrangementId: string,
+): Promise<TranslationSource> {
+  const path = `/songs/${songId}/arrangements/${arrangementId}`;
+  const [song, arrangement, translation] = await Promise.all([
+    get(`/songs/${songId}`),
+    get(path),
+    translationIn(get, read, path),
+  ]);
+  const at = list<ArrangementAttributes>(arrangement)[0]!.attributes;
+  return {
+    title: list<SongAttributes>(song)[0]!.attributes.title,
+    arrangementName: at.name,
+    chordChart: at.chord_chart ?? "",
+    translation,
+  };
+}
+
 // arrangementId is null when the plan has no arrangement chosen for the song; title is the plan item's.
 export type PlannedSong = {
   songId: string;

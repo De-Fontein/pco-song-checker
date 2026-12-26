@@ -45,8 +45,8 @@ test("loads a song with its tags, arrangements, keys and attachments", async () 
   );
   assert.equal(
     asked.length,
-    Object.keys(docs).length,
-    "every document is fetched once",
+    Object.keys(docs).length - 1,
+    "every document is fetched once, except the arrangement on its own",
   );
 });
 

@@ -1,5 +1,8 @@
 import css from "./translation.css";
-import type { Reply, SaveTranslationReply } from "./background.ts";
+import type {
+  LoadTranslationReply,
+  SaveTranslationReply,
+} from "./background.ts";
 import { ask } from "./ask.ts";
 import { bilingualFilename } from "./propresenter/slides.ts";
 import {
@@ -11,7 +14,6 @@ import {
   translationText,
   type Row,
 } from "./rules/translation.ts";
-import type { Arrangement } from "./rules/types.ts";
 import {
   el,
   msg,
@@ -28,10 +30,12 @@ export type OpenTranslation = {
   arrangementId: string;
   // The lyrics in PCS's editor, or null outside it: they must be saved before they are translated.
   typedLyrics: () => string | null;
-  onSaved: (reply: Reply) => void;
+  // What the page already loaded, so the screen opens at once; null when it has nothing yet.
+  known: Loaded | null;
+  onSaved: (text: string) => void;
 };
 
-type Loaded = Extract<Reply, { kind: "loaded" }>;
+type Loaded = Extract<LoadTranslationReply, { kind: "translation" }>;
 type ButtonLook = "primary" | "secondary" | "text";
 
 const button = (label: string, look: ButtonLook, onclick: () => void) =>
@@ -108,47 +112,47 @@ export function openTranslation(options: OpenTranslation): void {
     footer.querySelector("button")?.focus();
   };
 
+  const isSaved = ({ source }: Loaded) => {
+    const typed = options.typedLyrics();
+    return typed === null || sameText(typed, source.chordChart);
+  };
+
   async function load() {
+    const { songId, arrangementId } = options;
     showNote(msg("checkLoading"));
-    const reply = await ask({ type: "loadSong", songId: options.songId });
+    const reply = await ask({ type: "loadTranslation", songId, arrangementId });
     if (!host.isConnected) {
       return;
     }
-    if (reply.kind !== "loaded") {
+    if (reply.kind !== "translation") {
       return showNote(noteFor(reply));
     }
-    const arrangement = reply.song.arrangements.find(
-      (a) => a.id === options.arrangementId,
-    );
-    if (!arrangement) {
-      return showNote(msg("translationNoArrangement"));
-    }
-    song.textContent = `${reply.song.title} (${arrangement.name})`;
-    const typed = options.typedLyrics();
-    if (typed !== null && !sameText(typed, arrangement.chordChart)) {
+    show(reply);
+  }
+
+  function show(loaded: Loaded) {
+    const { source, canEdit } = loaded;
+    song.textContent = `${source.title} (${source.arrangementName})`;
+    if (!isSaved(loaded)) {
       return showNote(
         msg("translationLyricsNotSaved"),
         button(msg("checkAgain"), "primary", () => void load()),
       );
     }
-    if (arrangement.translation?.text === null) {
+    if (source.translation?.text === null) {
       return showNote(msg("translationUnread", [translationName]));
     }
-    if (!lyricsSections(arrangement.chordChart).length) {
+    if (!lyricsSections(source.chordChart).length) {
       return showNote(msg("translationNoLabels"));
     }
-    if (!reply.canEdit && !arrangement.translation) {
+    if (!canEdit && !source.translation) {
       return showNote(msg("translationNone"));
     }
-    edit(reply, arrangement, arrangement.translation?.text ?? null);
+    edit(loaded, source.translation?.text ?? null);
   }
 
-  function edit(
-    { song: loadedSong, canEdit }: Loaded,
-    arrangement: Arrangement,
-    before: string | null,
-  ) {
-    const rows = rowsOf(lyricsSections(arrangement.chordChart), before);
+  function edit({ source, canEdit }: Loaded, before: string | null) {
+    const rows = rowsOf(lyricsSections(source.chordChart), before);
     const atOpening = translationText(rows);
     hasChanges = () => canEdit && translationText(rows) !== atOpening;
 
@@ -160,7 +164,7 @@ export function openTranslation(options: OpenTranslation): void {
       () => void saveNow(),
     );
     const downloadButton = button(msg("translationDownload"), "text", () =>
-      download(bilingualFilename(loadedSong.title), bilingualText(rows)),
+      download(bilingualFilename(source.title), bilingualText(rows)),
     );
     const cancel = button(
       msg(canEdit ? "translationCancel" : "translationClose"),
@@ -229,9 +233,9 @@ export function openTranslation(options: OpenTranslation): void {
         before,
       });
       askToClose = leave;
-      if (reply.kind === "loaded") {
+      if (reply.kind === "translationSaved") {
         close();
-        return options.onSaved(reply);
+        return options.onSaved(text);
       }
       setBusy(false);
       setStatus(noteFor(reply), "error");
@@ -259,10 +263,21 @@ export function openTranslation(options: OpenTranslation): void {
 
   document.documentElement.append(host);
   dialog.showModal();
-  void load();
+  // A change someone else made since the page loaded is noticed when saving.
+  const { known } = options;
+  if (known && isSaved(known) && known.source.translation?.text !== null) {
+    show(known);
+  } else {
+    void load();
+  }
 }
 
-const noteFor = (reply: Exclude<SaveTranslationReply, Loaded>): string => {
+const noteFor = (
+  reply: Exclude<
+    LoadTranslationReply | SaveTranslationReply,
+    { kind: "translation" | "translationSaved" }
+  >,
+): string => {
   switch (reply.kind) {
     case "changed":
       return msg("translationChanged", [translationName]);
@@ -273,7 +288,6 @@ const noteFor = (reply: Exclude<SaveTranslationReply, Loaded>): string => {
         ? msg("translationFailed", [reply.error])
         : reloadText;
     case "signedOut":
-    case "signedIn":
       return msg("translationSignIn");
   }
 };

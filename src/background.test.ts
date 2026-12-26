@@ -22,6 +22,8 @@ const used = new Set<string>();
 const API = "https://api.planningcenteronline.com/services/v2";
 let docs: Record<string, Doc> = {};
 let writes: { method: string; path: string; body: unknown }[] = [];
+// How many calls the API got, writes and opening files included.
+let apiCalls = 0;
 // How many API calls PCO answers with 429 before it lets them through again.
 let rateLimited = 0;
 // The bytes behind each attachment id, served from the short-lived S3 link PCO's open call answers with.
@@ -174,6 +176,7 @@ Object.assign(globalThis, {
       return Response.json({ data: [stored] });
     }
     if (url.startsWith(API)) {
+      apiCalls++;
       if (rateLimited > 0) {
         rateLimited--;
         return new Response("", {
@@ -270,6 +273,7 @@ beforeEach(() => {
   docs = fakeApi();
   writes = [];
   rateLimited = 0;
+  apiCalls = 0;
   // Amazing Grace's translation: its arrangement's third attachment, which fake-pco gives id 2.
   files = { "2": amazingGrace.arrangements[0]!.translation!.text! };
   uploads = {};
@@ -653,18 +657,40 @@ const saveTranslation = (before: string | null, text = "VERSE 1\nNieuw\n") =>
     text,
     before,
   });
+const loadTranslation = (songId = amazingGrace.id) =>
+  send({ type: "loadTranslation", songId, arrangementId });
 const removeTranslation = () => {
   const path = `${arrangementPath}/attachments?per_page=100`;
   const list = docs[path]!.data as Entry[];
   docs[path] = { data: list.filter((a) => a.id !== "2") };
 };
 
-test("a first translation is attached as NL.txt and comes back with the song", async () => {
+test("the translation screen loads only the lyrics and the translation", async () => {
+  permission("Editor");
+  assert.deepEqual(await loadTranslation(), {
+    kind: "translation",
+    source: {
+      title: "Amazing Grace",
+      arrangementName: "Alan Jackson",
+      chordChart: amazingGrace.arrangements[0]!.chordChart,
+      translation: { text: oldTranslation },
+    },
+    canEdit: true,
+  });
+  // The song, the arrangement, its attachments, the permission and opening the file.
+  assert.equal(apiCalls, 5);
+  assert.equal((await loadTranslation("../people/1")).kind, "failed");
+});
+
+test("a first translation is attached as NL.txt, and reads back at once", async () => {
   permission("Editor");
   removeTranslation();
-  const reply = await saveTranslation(null);
+  assert.deepEqual(await saveTranslation(null), { kind: "translationSaved" });
+  // The permission, the attachments and attaching: loading the song takes dozens, which hits PCO's rate limit.
+  assert.equal(apiCalls, 3);
+  const reply = await loadTranslation();
   assert.deepEqual(
-    reply.kind === "loaded" && reply.song.arrangements[0]!.translation,
+    reply.kind === "translation" && reply.source.translation,
     { text: "VERSE 1\nNieuw\n" },
     "also while PCO can't serve the new file yet",
   );
@@ -1326,6 +1352,6 @@ test("signed out, a plan check says so", async () => {
 test("saving again overwrites the file it was opened with", async () => {
   permission("Editor");
   const reply = await saveTranslation(oldTranslation);
-  assert.equal(reply.kind, "loaded");
+  assert.equal(reply.kind, "translationSaved");
   assert.ok(!writes.some((w) => w.method === "DELETE"));
 });
