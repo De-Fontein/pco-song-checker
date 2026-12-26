@@ -665,7 +665,7 @@ const removeTranslation = () => {
   docs[path] = { data: list.filter((a) => a.id !== "2") };
 };
 
-test("the translation screen loads only the lyrics and the translation", async () => {
+test("the Dutch box loads only the lyrics and the translation", async () => {
   permission("Editor");
   assert.deepEqual(await loadTranslation(), {
     kind: "translation",

@@ -13,7 +13,7 @@ import { taalOf } from "./rules/song.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
 import { watchPlanPage } from "./plan-page.ts";
 import { signInFrom } from "./sign-in.ts";
-import { openTranslation } from "./translation-screen.ts";
+import { leaveTranslation, openTranslation } from "./translation-box.ts";
 import {
   loadSettings,
   onSettingsChange,
@@ -33,8 +33,9 @@ import {
 
 // The button uses PCS's own button classes, so it lives in the page (slotted); the menu lives in the shadow root.
 // After an update Firefox runs the new script in open tabs next to the old, dead copy, whose elements would stay.
+// Only a translation that isn't saved does stay, so its text can still be copied.
 for (const old of document.querySelectorAll(
-  "pco-song-checker, pco-song-checker-marks, pco-song-checker-card, pco-song-checker-translation",
+  "pco-song-checker, pco-song-checker-marks, pco-song-checker-card, pco-song-checker-translation:not([data-changed])",
 )) {
   old.remove();
 }
@@ -126,7 +127,7 @@ function showTranslation(arrangementId: string) {
   openTranslation({
     songId,
     arrangementId,
-    typedLyrics: () => editor()?.value ?? null,
+    lyricsField: editor,
     known: knownTranslation(songId, arrangementId),
     onChanged: () => changedElsewhere.add(arrangementId),
     onSaved: (text) => {
@@ -143,7 +144,7 @@ function showTranslation(arrangementId: string) {
   });
 }
 
-// What the translation screen solves. The editor opens it here; other pages open the editor in a new tab.
+// What the Dutch box solves. The editor opens it here; other pages open the editor in a new tab.
 const translationRules = new Set<RuleId>([
   "ruleBilingualFile",
   "ruleBilingualHeaders",
@@ -662,7 +663,7 @@ async function load() {
   render();
 }
 
-// Once per link: the address loses its hash, so a refresh doesn't open the screen again.
+// Once per link: the address loses its hash, so a refresh doesn't open the box again.
 function openFromLink() {
   if (!page?.arrangementId || !asksForTranslation(location.href)) {
     return;
@@ -740,6 +741,8 @@ function update() {
   if (location.href === lastUrl && host.isConnected) {
     return;
   } // turbo:load also fires for the first page
+  // The browser's Back button can't be stopped; then a box with unsaved text stays and asks.
+  leaveTranslation();
   lastUrl = location.href;
   const songId = page?.songId;
   const leftEditor = page?.editor;
@@ -794,6 +797,11 @@ onSettingsChange((saved) => {
   }
 });
 document.addEventListener("turbo:load", update);
+document.addEventListener("turbo:before-visit", (e) => {
+  if (!leaveTranslation()) {
+    e.preventDefault();
+  }
+});
 watchPlanPage();
 // PCS drops the button without a turbo:load: a turbo-stream swaps the header after Song Information is saved,
 // and React may re-render the lyrics editor's header. A header that comes back after a gap

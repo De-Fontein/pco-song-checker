@@ -12,7 +12,7 @@ It reads the address of the Planning Center page you're on, to know which song o
 
 ## What the extension changes
 
-Only when you click a fix button, the extension saves that one fix to Planning Center with your own account: the song's copyright, the arrangement's name, lyrics and chords or sequence, or its Controle tag. When you click "Save" on the translation screen, it saves the translation as a file (NL.txt) on that arrangement. It changes nothing on its own.
+Only when you click a fix button, the extension saves that one fix to Planning Center with your own account: the song's copyright, the arrangement's name, lyrics and chords or sequence, or its Controle tag. When you click "Save" under the Dutch lyrics, it saves them as a file (NL.txt) on that arrangement. It changes nothing on its own.
 
 ## What the extension stores
 

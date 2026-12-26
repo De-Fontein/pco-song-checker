@@ -14,7 +14,7 @@ export function pageFromUrl(url: string): Page | null {
     : null;
 }
 
-// Opens the translation screen in the lyrics & chords editor, for a link from another page.
+// Opens the Dutch box in the lyrics & chords editor, for a link from another page.
 const translationHash = "#pcsc-translation";
 export const translationUrl = (songId: string, arrangementId: string) =>
   `/songs/${songId}/arrangements/${arrangementId}/chord_chart/edit${translationHash}`;

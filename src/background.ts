@@ -67,7 +67,7 @@ export type LoadTranslationReply =
   | { kind: "translation"; source: TranslationSource; canEdit: boolean }
   | { kind: "signedOut" }
   | { kind: "failed"; error: string };
-// before: the file's text when the translation screen opened, null when there was none, so a change someone else
+// before: the file's text when the Dutch box opened, null when there was none, so a change someone else
 // made meanwhile is noticed.
 export type SaveTranslationRequest = {
   type: "saveTranslation";

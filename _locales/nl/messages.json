@@ -368,7 +368,7 @@
     "message": "Vertaling loopt niet gelijk met de liedtekst"
   },
   "ruleBilingualUnfinished": {
-    "message": "Vertaal de lege regels in deze gedeeltes. Tot die tijd kunnen er geen slides worden gemaakt."
+    "message": "Vul de ontbrekende Nederlandse regels in deze gedeeltes aan. Tot die tijd kunnen er geen slides worden gemaakt."
   },
   "ruleBilingualUnfinishedTitle": {
     "message": "Vertaling is niet af"
@@ -693,116 +693,6 @@
   "translation": {
     "message": "Vertaling"
   },
-  "translationTitle": {
-    "message": "Nederlandse vertaling"
-  },
-  "translationEnglish": {
-    "message": "Engels"
-  },
-  "translationDutch": {
-    "message": "Nederlands"
-  },
-  "translationHint": {
-    "message": "Enter splitst een regel, Backspace voegt er twee samen"
-  },
-  "translationPasteLabel": {
-    "message": "Nederlandse liedtekst"
-  },
-  "translationPastePlaceholder": {
-    "message": "Plak hier het hele lied"
-  },
-  "translationPasteHelp": {
-    "message": "De regels worden gekoppeld zodra je plakt. Nog geen Nederlandse liedtekst?"
-  },
-  "translationType": {
-    "message": "Typ ze regel voor regel"
-  },
-  "translationMatch": {
-    "message": "Regels koppelen"
-  },
-  "translationPasteOther": {
-    "message": "Andere liedtekst plakken"
-  },
-  "translationBack": {
-    "message": "Terug"
-  },
-  "translationNoLyrics": {
-    "message": "Geen liedtekst"
-  },
-  "translationChoosePart": {
-    "message": "Kies het Nederlandse deel"
-  },
-  "translationPart": {
-    "message": "Deel"
-  },
-  "translationAboveLabels": {
-    "message": "Boven het eerste label"
-  },
-  "translationSplit": {
-    "message": "Gesplitst"
-  },
-  "translationJoined": {
-    "message": "Samengevoegd"
-  },
-  "translationUndo": {
-    "message": "Herstel"
-  },
-  "translationNoEnglish": {
-    "message": "Geen Engelse regel"
-  },
-  "translationTooMany": {
-    "message": "Te veel"
-  },
-  "translationNoDutch": {
-    "message": "Geen Nederlands"
-  },
-  "translationNotUsed": {
-    "message": "Niet gebruikt"
-  },
-  "translationNotUsedHelp": {
-    "message": "Deze regels worden niet opgeslagen. Horen ze bij een gedeelte, kies ze dan boven dat gedeelte."
-  },
-  "translationComplete": {
-    "message": "Elke regel heeft Nederlands."
-  },
-  "translationCheckChanges": {
-    "message": "Elke regel heeft Nederlands. Controleer de gemarkeerde regels."
-  },
-  "translationToDo": {
-    "message": "Te vertalen regels: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "translationMissing": {
-    "message": "Regels zonder Nederlands: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "translationExtra": {
-    "message": "Regels te veel, niet opgeslagen: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "translationNotUsedCount": {
-    "message": "Niet gebruikte delen: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "translationLyricsNotSaved": {
-    "message": "De liedtekst is nog niet opgeslagen. Planning Center slaat die op kort nadat je stopt met typen."
-  },
   "translationNoLabels": {
     "message": "Voeg eerst de liedtekst toe, met een label boven elk gedeelte, zoals VERSE 1 of CHORUS."
   },
@@ -822,9 +712,6 @@
   },
   "translationSaving": {
     "message": "Opslaan…"
-  },
-  "translationCancel": {
-    "message": "Annuleren"
   },
   "translationClose": {
     "message": "Sluiten"
@@ -846,12 +733,6 @@
       }
     }
   },
-  "translationCopy": {
-    "message": "Mijn tekst kopiëren"
-  },
-  "translationCopied": {
-    "message": "Gekopieerd"
-  },
   "translationFailed": {
     "message": "Er ging iets mis: $ERROR$",
     "placeholders": {
@@ -866,13 +747,101 @@
   "translationSignIn": {
     "message": "Je bent uitgelogd. Sluit dit, log in met de knop bovenaan en open het opnieuw."
   },
-  "translationCopiedLine": {
-    "message": "Zelfde als eerder"
-  },
   "translationDownload": {
     "message": "EN-NL.txt downloaden"
   },
   "translationStillFits": {
     "message": "Controleer ook of de vertaling nog past."
+  },
+  "translationDutch": {
+    "message": "Nederlands"
+  },
+  "translationPlaceholder": {
+    "message": "Plak hier de Nederlandse liedtekst"
+  },
+  "translationEmpty": {
+    "message": "Nog geen Nederlands"
+  },
+  "translationFits": {
+    "message": "Alles past"
+  },
+  "translationSaved": {
+    "message": "Opgeslagen"
+  },
+  "translationAbove": {
+    "message": "Tekst boven het eerste label"
+  },
+  "translationMissing": {
+    "message": "$NAME$ ontbreekt",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationShortOne": {
+    "message": "$NAME$: 1 regel te weinig",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationShortMany": {
+    "message": "$NAME$: $COUNT$ regels te weinig",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "translationTooManyOne": {
+    "message": "$NAME$: 1 regel te veel",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationTooManyMany": {
+    "message": "$NAME$: $COUNT$ regels te veel",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "translationNotInLyrics": {
+    "message": "$NAME$ staat niet in het Engels",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationTwice": {
+    "message": "$NAME$ staat er vaker dan in het Engels",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationMore": {
+    "message": "$PROBLEM$ (en nog $COUNT$)",
+    "placeholders": {
+      "problem": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

@@ -313,7 +313,7 @@ export async function loadSong(
   };
 }
 
-// What the translation screen needs: few calls, where a whole song takes dozens and soon hits PCO's rate limit.
+// What the Dutch box needs: few calls, where a whole song takes dozens and soon hits PCO's rate limit.
 export type TranslationSource = {
   title: string;
   arrangementName: string;
