@@ -129,3 +129,52 @@ test("a Bundel tag in other capitals still needs the exact name", () => {
     "warning",
   );
 });
+
+const inTitle = (song: Partial<Song>) =>
+  songRules({
+    ...amazingGrace,
+    author: "Adolphe Adam, Keith Getty and Grace Smith",
+    arrangementNames: ["Keith & Kristyn Getty"],
+    ...song,
+  }).find((f) => f.rule === "ruleTitleAuthor");
+
+test("an author or artist in the title is a warning that names them", () => {
+  const cases = {
+    "O Holy Night (Keith & Kristyn Getty)": "Keith & Kristyn Getty",
+    "O Holy Night [keith and kristyn getty]": "keith and kristyn getty",
+    "O Holy Night - Adolphe Adam": "Adolphe Adam",
+    "O Holy Night (Adam)": "Adam",
+    "O Holy Night (Live) – Keith Getty": "Keith Getty",
+  };
+  for (const [title, name] of Object.entries(cases)) {
+    assert.deepEqual(
+      inTitle({ title }),
+      { rule: "ruleTitleAuthor", status: "warning", details: [name] },
+      title,
+    );
+  }
+});
+
+test("other titles pass, with a subtitle, a Bundel or a name that belongs to it", () => {
+  for (const title of [
+    "O Holy Night",
+    "O Holy Night (Christ Is The Lord)",
+    "O Holy Night (Grace)",
+    "Adam's Song Of Praise",
+    "Praise (885)",
+    "Alpha-Omega Getty",
+    "O Holy Night ()",
+    "O Holy Night (&)",
+  ]) {
+    assert.equal(inTitle({ title })?.status, "pass", title);
+  }
+  const title = "Vader (Opwekking)";
+  assert.equal(
+    inTitle({ title, arrangementNames: ["Opwekking"] })?.status,
+    "pass",
+  );
+  assert.equal(
+    inTitle({ title: "Vader (Heer)", author: null })?.status,
+    "pass",
+  );
+});

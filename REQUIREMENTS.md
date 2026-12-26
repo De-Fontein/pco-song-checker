@@ -33,6 +33,7 @@ Every text in the extension and the emails uses the same word for the same thing
 
 ## Song rules
 
+- The title doesn't name the author or artist, like "O Holy Night (Keith & Kristyn Getty)". _(should)_ The arrangement can have that name. Only what is in brackets or after a dash is checked: it names the author, or is the same as the name of one of the song's arrangements, other than a Bundel. A person changes the title, since brackets can also hold a real subtitle.
 - The CCLI number is filled in. _(must)_ Songs with Bundel "Eigen" or "Publiek domein" don't need one (some public domain songs do have one), but then the author must be named.
 - The panel links to the song on SongSelect (`songselect.ccli.com/songs/<number>`), so you can check that the title matches CCLI. Commas and capitals may differ.
 - Copyright and author are filled in. _(must)_

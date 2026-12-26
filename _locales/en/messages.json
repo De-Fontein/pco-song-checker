@@ -229,6 +229,12 @@
       }
     }
   },
+  "ruleTitleAuthor": {
+    "message": "Take the author or artist out of the song's title. The arrangement can have that name."
+  },
+  "ruleTitleAuthorTitle": {
+    "message": "Author or artist in the title"
+  },
   "ruleCcliNumber": {
     "message": "Fill in the CCLI number of the song."
   },

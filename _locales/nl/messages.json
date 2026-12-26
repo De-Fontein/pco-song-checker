@@ -229,6 +229,12 @@
       }
     }
   },
+  "ruleTitleAuthor": {
+    "message": "Haal de auteur of artiest uit de titel van het lied. Het arrangement mag wel zo heten."
+  },
+  "ruleTitleAuthorTitle": {
+    "message": "Auteur of artiest in de titel"
+  },
   "ruleCcliNumber": {
     "message": "Vul het CCLI-nummer van het lied in."
   },
