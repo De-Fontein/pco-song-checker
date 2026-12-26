@@ -8,6 +8,7 @@ import {
   problemsOf,
   translationText,
   withEnglishLabels,
+  withLabelsByCount,
 } from "./translation.ts";
 
 const chart = [
@@ -75,7 +76,7 @@ test("a missing section is a problem only when it has lyrics", () => {
 });
 
 test("Dutch under a section without lyrics is too many", () => {
-  const text = `INTRO\nOeh\n${boxText(dutch).slice("INTRO\n".length)}`;
+  const text = `INTRO\nOeh\n${boxText(dutch)}`;
   assert.deepEqual(problemsOf(lyrics, text), [
     { kind: "tooMany", name: "INTRO", count: 1, at: 0 },
   ]);
@@ -182,4 +183,53 @@ test("labels in another order, an extra one or text above them don't pair", () =
   ]) {
     assert.equal(pairsOf(lyrics, text), null, text);
   }
+});
+
+const unlabelled =
+  "Genade, wat een geluid\ndat mij redde\nIk was verdwaald\nHalleluja";
+
+test("Dutch without labels gets those of the lyrics when the number of lines is right", () => {
+  const caret = unlabelled.indexOf("was");
+  const done = withLabelsByCount(lyrics, unlabelled, caret)!;
+  assert.equal(done.text, boxText(dutch));
+  assert.equal(done.caret, done.text.indexOf("was"));
+  assert.equal(translationText(lyrics, done.text), dutch);
+  assert.equal(withLabelsByCount(lyrics, done.text, 0), null);
+});
+
+test("the caret stays at the end of the line someone types", () => {
+  const done = withLabelsByCount(lyrics, unlabelled, unlabelled.length)!;
+  assert.equal(done.text.slice(0, done.caret).endsWith("Halleluja"), true);
+});
+
+test("Dutch with a label the lyrics don't have is divided by its lines too", () => {
+  const text = unlabelled.replace("Ik was", "\nBRIDGE\nIk was");
+  const done = withLabelsByCount(lyrics, `VERSE 1\n${text}`, 0)!;
+  assert.equal(done.text, boxText(dutch));
+});
+
+test("with another number of lines nothing moves, and the total is the problem", () => {
+  const short = unlabelled.replace("\nHalleluja", "");
+  const long = `${unlabelled}\n\nAmen\nAmen`;
+  assert.equal(withLabelsByCount(lyrics, short, 0), null);
+  assert.equal(withLabelsByCount(lyrics, long, 0), null);
+  assert.deepEqual(problemsOf(lyrics, short), [
+    { kind: "shortInAll", count: 1, at: short.length },
+  ]);
+  assert.deepEqual(problemsOf(lyrics, long), [
+    { kind: "tooManyInAll", count: 2, at: long.length },
+  ]);
+});
+
+test("labels that are right decide, whatever the total", () => {
+  const text =
+    "VERSE 1\nGenade, wat een geluid\ndat mij redde\nCHORUS\nIk was verdwaald\nHalleluja";
+  assert.equal(withLabelsByCount(lyrics, text, 0), null);
+  assert.equal(problemsOf(lyrics, text).length, 2);
+});
+
+test("unfinished Dutch without labels comes back without labels", () => {
+  const file = translationText(lyrics, "Genade\ndat mij redde");
+  assert.equal(boxText(file), "Genade\ndat mij redde\n");
+  assert.equal(pairsOf(lyrics, file), null);
 });

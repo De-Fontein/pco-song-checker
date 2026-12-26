@@ -13,6 +13,7 @@ import {
   translationName,
   translationText,
   withEnglishLabels,
+  withLabelsByCount,
   type Problem,
 } from "./rules/translation.ts";
 import { el, msg, reloadText, statusIcon, themedRoot } from "./ui.ts";
@@ -252,7 +253,42 @@ export function openTranslation(options: OpenTranslation): void {
       askToClose();
     }
   });
-  box.addEventListener("input", check);
+  // Off after an undo, or the labels someone just undid would come straight back.
+  let mayAddLabels = true;
+  let caretBefore = 0;
+  function addLabels() {
+    if (!mayAddLabels || !loaded?.canEdit || !host.isConnected) {
+      return;
+    }
+    const labelled = withLabelsByCount(lyrics(), box.value, box.selectionStart);
+    if (labelled) {
+      caretBefore = box.selectionStart;
+      box.setSelectionRange(0, box.value.length);
+      insert(labelled.text);
+      box.setSelectionRange(labelled.caret, labelled.caret);
+    }
+  }
+  // Like typing, so Ctrl+Z undoes it.
+  function insert(text: string) {
+    if (!document.execCommand("insertText", false, text)) {
+      box.setRangeText(text, box.selectionStart, box.selectionEnd, "end");
+      check();
+    }
+  }
+  box.addEventListener("input", (e) => {
+    check();
+    const { inputType, isComposing } = e as InputEvent;
+    if (inputType === "historyUndo") {
+      mayAddLabels = false;
+      // Undoing the labels leaves all text selected, and the next key would replace it.
+      if (box.selectionEnd - box.selectionStart === box.value.length) {
+        box.setSelectionRange(caretBefore, caretBefore);
+      }
+    } else if (inputType !== "historyRedo" && !isComposing) {
+      // Later: browsers refuse an edit from inside the event of another one.
+      setTimeout(addLabels);
+    }
+  });
   // One line can be pasted inside another, so only more lines can have labels.
   box.addEventListener("paste", (e) => {
     const pasted = e.clipboardData?.getData("text/plain") ?? "";
@@ -260,12 +296,8 @@ export function openTranslation(options: OpenTranslation): void {
       return;
     }
     e.preventDefault();
-    const text = withEnglishLabels(pasted);
-    // Like typing, so Ctrl+Z undoes it.
-    if (!document.execCommand("insertText", false, text)) {
-      box.setRangeText(text, box.selectionStart, box.selectionEnd, "end");
-      check();
-    }
+    mayAddLabels = true;
+    insert(withEnglishLabels(pasted));
   });
 
   const place = () => {
@@ -368,6 +400,14 @@ function problemText(p: Problem): string {
       return msg("translationNotInLyrics", [p.name]);
     case "twice":
       return msg("translationTwice", [p.name]);
+    case "shortInAll":
+      return p.count === 1
+        ? msg("translationShortInAllOne")
+        : msg("translationShortInAllMany", [String(p.count)]);
+    case "tooManyInAll":
+      return p.count === 1
+        ? msg("translationTooManyInAllOne")
+        : msg("translationTooManyInAllMany", [String(p.count)]);
     case "short":
       return p.count === 1
         ? msg("translationShortOne", [p.name])

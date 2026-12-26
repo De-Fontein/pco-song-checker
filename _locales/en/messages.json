@@ -1313,5 +1313,27 @@
         "content": "$2"
       }
     }
+  },
+  "translationShortInAllOne": {
+    "message": "1 line short"
+  },
+  "translationShortInAllMany": {
+    "message": "$COUNT$ lines short",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationTooManyInAllOne": {
+    "message": "1 line too many"
+  },
+  "translationTooManyInAllMany": {
+    "message": "$COUNT$ lines too many",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

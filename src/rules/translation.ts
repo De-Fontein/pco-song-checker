@@ -129,13 +129,16 @@ function labelKeys(labels: (Label | null)[]): (string | null)[] {
 // One section of the Dutch box. at: where it starts in the text. label: null for text above the first label.
 type BoxSection = { label: Label | null; at: number; lines: string[] };
 
+// Without chords, like the lyrics; "" for a line of only chords.
+const sungIn = (line: string) =>
+  visible(lyricsOf([{ text: line, n: 0 }])[0]?.text ?? "");
+
 function boxSections(text: string): BoxSection[] {
   const sections: BoxSection[] = [];
   let at = 0;
   for (const line of text.split("\n")) {
     const label = labelOf(line);
-    // Chords are left out, like in the lyrics.
-    const sung = visible(lyricsOf([{ text: line, n: 0 }])[0]?.text ?? "");
+    const sung = sungIn(line);
     if (label) {
       sections.push({ label, at, lines: [] });
     } else if (sung) {
@@ -183,16 +186,79 @@ function matched(lyrics: TextSection[], text: string) {
   return { above, pairs, left };
 }
 
+const linesIn = (lyrics: TextSection[]) =>
+  lyrics.flatMap((s) => s.blocks.flat()).length;
+
+// Dutch without labels, or with a label the lyrics don't have, gets the labels and empty lines of the lyrics, by
+// counting lines. null when its own labels are right, or when the number of lines differs: one missing line would
+// shift everything after it. caret: the same place in the new text.
+export function withLabelsByCount(
+  lyrics: TextSection[],
+  text: string,
+  caret: number,
+): { text: string; caret: number } | null {
+  const { above, left } = matched(lyrics, text);
+  const names = lyrics.map(sectionKey);
+  const unknown = left.some(
+    (s) => !names.includes(keyOf(englishName(s.label!))),
+  );
+  const unlabelled = boxSections(text).every((s) => !s.label);
+  if (!unknown && !(above && unlabelled)) {
+    return null;
+  }
+  const dutch: string[] = [];
+  let at = 0;
+  let caretLine = 0;
+  let column = 0;
+  for (const line of text.split("\n")) {
+    if (!labelOf(line) && sungIn(line)) {
+      if (at <= caret) {
+        caretLine = dutch.length;
+        column = Math.min(caret - at, line.length);
+      }
+      dutch.push(line);
+    }
+    at += line.length + 1;
+  }
+  if (dutch.length !== linesIn(lyrics)) {
+    return null;
+  }
+  let used = 0;
+  let newText = "";
+  let newCaret = 0;
+  for (const { name, blocks } of lyrics.filter((s) => s.blocks.length)) {
+    newText += `${newText && "\n"}${name}\n`;
+    blocks.forEach((block, i) => {
+      newText += i ? "\n" : "";
+      for (const line of dutch.slice(used, used + block.length)) {
+        if (used === caretLine) {
+          newCaret = newText.length + column;
+        }
+        newText += `${line}\n`;
+        used++;
+      }
+    });
+  }
+  return { text: newText, caret: newCaret };
+}
+
 // at: where in the Dutch text to go to solve it.
 export type Problem = { at: number } & (
   | { kind: "above" }
   | { kind: "missing" | "notInLyrics" | "twice"; name: string }
   | { kind: "short" | "tooMany"; name: string; count: number }
+  // Without labels nobody can say in which section.
+  | { kind: "shortInAll" | "tooManyInAll"; count: number }
 );
 
 // Why the Dutch doesn't fit the lyrics. Empty lines don't count: saving takes them from the lyrics.
 export function problemsOf(lyrics: TextSection[], text: string): Problem[] {
   const { above, pairs, left } = matched(lyrics, text);
+  const count = (above?.lines.length ?? 0) - linesIn(lyrics);
+  if (above && count && boxSections(text).length === 1) {
+    const kind = count < 0 ? "shortInAll" : "tooManyInAll";
+    return [{ kind, count: Math.abs(count), at: text.length }];
+  }
   const problems: Problem[] = above ? [{ kind: "above", at: above.at }] : [];
   for (const { section, dutch } of pairs) {
     const { name } = section;
@@ -257,18 +323,21 @@ export function translationText(lyrics: TextSection[], text: string): string {
   ]);
 }
 
-// The file as the box shows it: without the marks of lines that aren't translated.
+// The file as the box shows it: without the marks of lines that aren't translated, and without the labels that have no
+// Dutch, which saving adds again.
 export function boxText(file: string): string {
   // A line that reads as a label keeps its invisible character, or it would start a section here.
   const shown = (line: string) =>
     labelOf(line) ? NOT_TRANSLATED + line : line;
   const above = linesBeforeLabels(file);
-  const sections = dutchSections(file).map(({ name, blocks }) => ({
-    name,
-    blocks: blocks
-      .map((block) => block.filter(Boolean).map(shown))
-      .filter((block) => block.length),
-  }));
+  const sections = dutchSections(file)
+    .map(({ name, blocks }) => ({
+      name,
+      blocks: blocks
+        .map((block) => block.filter(Boolean).map(shown))
+        .filter((block) => block.length),
+    }))
+    .filter((s) => s.blocks.length);
   return textOf([
     ...(above.length ? [{ name: "", blocks: [above.map(shown)] }] : []),
     ...sections,

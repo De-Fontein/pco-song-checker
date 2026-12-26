@@ -843,5 +843,27 @@
         "content": "$2"
       }
     }
+  },
+  "translationShortInAllOne": {
+    "message": "1 regel te weinig"
+  },
+  "translationShortInAllMany": {
+    "message": "$COUNT$ regels te weinig",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationTooManyInAllOne": {
+    "message": "1 regel te veel"
+  },
+  "translationTooManyInAllMany": {
+    "message": "$COUNT$ regels te veel",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }
