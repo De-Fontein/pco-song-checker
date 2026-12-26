@@ -2,14 +2,17 @@ import {
   getAll,
   groupIdOf,
   loadSong,
+  loadTranslationSource,
   plannedSongs,
   type PlannedSong,
-  rememberFingerprint,
+  rememberFile,
   slidesFilesIn,
   tagsWithControle,
+  translationIn,
   type Detect,
   type Doc,
   type Read,
+  type TranslationSource,
 } from "./pco.ts";
 import {
   apiFixes,
@@ -17,10 +20,11 @@ import {
   sequenceAfterHeaderFix,
   type Change,
 } from "./rules/changes.ts";
-import { slidesOf, type Slides } from "./propresenter/slides.ts";
+import { slidesOf } from "./propresenter/slides.ts";
 import { checkSong, summarize } from "./rules/check.ts";
 import { defaults, type Settings } from "./rules/settings.ts";
 import type { RuleId, Severities } from "./rules/severity.ts";
+import { translationName } from "./rules/translation.ts";
 import { slidesState } from "./rules/slides.ts";
 import type { Arrangement, Song } from "./rules/types.ts";
 import { challengeFor, randomString } from "./pkce.ts";
@@ -47,10 +51,37 @@ export type Request =
       arrangementId: string;
       oldChart: string;
     }
+  | LoadTranslationRequest
+  | SaveTranslationRequest
   | PlanRequest
   | PlanSongsRequest
   | PlanSongRequest
   | SettingsRequest;
+type LoadTranslationRequest = {
+  type: "loadTranslation";
+  songId: string;
+  arrangementId: string;
+};
+export type LoadTranslationReply =
+  | { kind: "translation"; source: TranslationSource; canEdit: boolean }
+  | { kind: "signedOut" }
+  | { kind: "failed"; error: string };
+// before: the file's text when the Dutch box opened, null when there was none, so a change someone else
+// made meanwhile is noticed.
+export type SaveTranslationRequest = {
+  type: "saveTranslation";
+  songId: string;
+  arrangementId: string;
+  text: string;
+  before: string | null;
+};
+// changed: the file isn't what it was before, so nothing was saved. text: what it holds now, null when it is gone.
+export type SaveTranslationReply =
+  | { kind: "translationSaved" }
+  | { kind: "changed"; text: string | null }
+  | { kind: "notEditor" }
+  | { kind: "signedOut" }
+  | { kind: "failed"; error: string };
 // Only the background can open the settings page.
 export type SettingsRequest = { type: "openSettings" };
 export type SettingsReply =
@@ -114,6 +145,8 @@ type Replies = {
   loadSong: Reply;
   fix: Reply;
   renameSequence: Reply;
+  loadTranslation: LoadTranslationReply;
+  saveTranslation: SaveTranslationReply;
   planSlides: PlanReply;
   planSongs: PlanSongsReply;
   planSong: PlanSongReply;
@@ -368,11 +401,11 @@ async function write(song: Song, change: Change): Promise<void> {
 
 // The upload host answers the browser's CORS preflight for extension origins and allows the Authorization header,
 // so, like the API host's S3 links, it needs no host permission.
-async function upload(slides: Slides): Promise<string> {
+async function upload(filename: string, content: Uint8Array): Promise<string> {
   const form = new FormData();
   // The copy makes the bytes a plain ArrayBuffer view, which is what Blob accepts.
-  const bytes = new Uint8Array(slides.bytes);
-  form.append("file", new Blob([bytes]), slides.filename);
+  const bytes = new Uint8Array(content);
+  form.append("file", new Blob([bytes]), filename);
   const r = await patiently("upload", (token) =>
     fetch(PCO_UPLOAD, {
       method: "POST",
@@ -391,6 +424,26 @@ async function upload(slides: Slides): Promise<string> {
   return file.id;
 }
 
+const attachmentsOf = (songId: string, arrangementId: string) =>
+  `/songs/${songId}/arrangements/${arrangementId}/attachments`;
+
+// Uploads a file and attaches it; the answer is the attachment's id.
+async function attach(
+  attachments: string,
+  filename: string,
+  content: Uint8Array,
+): Promise<string> {
+  const fileId = await upload(filename, content);
+  const answer = await call("POST", attachments, {
+    data: {
+      type: "Attachment",
+      attributes: { file_upload_identifier: fileId, filename },
+    },
+  });
+  const attached = (await answer.json()) as { data: { id: string } };
+  return attached.data.id;
+}
+
 // The old files go only after the new one is attached, so the arrangement is never without slides.
 // PCO overwrites an attachment with the same name and keeps its id: that one is the new file, not an old one.
 async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
@@ -404,7 +457,7 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
   if (!slides) {
     throw new Error(`arrangement ${arrangementId} has no slides to make`);
   }
-  const attachments = `/songs/${song.id}/arrangements/${arrangementId}/attachments`;
+  const attachments = attachmentsOf(song.id, arrangementId);
   const files = await slidesFilesIn(
     read,
     await getAll(get, `${attachments}?per_page=100`),
@@ -420,19 +473,8 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
       chrome.i18n.getMessage("slidesNameUnread", [slides.filename]),
     );
   }
-  const fileId = await upload(slides);
-  const answer = await call("POST", attachments, {
-    data: {
-      type: "Attachment",
-      attributes: {
-        file_upload_identifier: fileId,
-        filename: slides.filename,
-      },
-    },
-  });
-  const attached = (await answer.json()) as { data: { id: string } };
-  const newId = attached.data.id;
-  rememberFingerprint(newId, slides.id);
+  const newId = await attach(attachments, slides.filename, slides.bytes);
+  rememberFile(newId, slides.id);
   const old = files
     .filter((f) => f.madeBy === "extension" && f.id !== newId)
     .map((f) => f.id);
@@ -689,6 +731,57 @@ async function songToCheck(req: PlanSongRequest): Promise<PlanSongReply> {
   return { kind: "planSong", song };
 }
 
+async function openTranslation(
+  req: LoadTranslationRequest,
+): Promise<LoadTranslationReply> {
+  const { songId, arrangementId } = req;
+  if (!isId(songId) || !isId(arrangementId)) {
+    throw new Error(`translation refused: song ${songId}/${arrangementId}`);
+  }
+  const [source, mayEdit] = await Promise.all([
+    loadTranslationSource(get, read, songId, arrangementId),
+    canEdit(),
+  ]);
+  return { kind: "translation", source, canEdit: mayEdit };
+}
+
+// PCO overwrites an attachment with the same name, so what the file holds is checked right before.
+async function saveTranslation(
+  req: SaveTranslationRequest,
+): Promise<SaveTranslationReply> {
+  const { songId, arrangementId, text, before } = req;
+  if (!isId(songId) || !isId(arrangementId)) {
+    throw new Error(`translation refused: song ${songId}/${arrangementId}`);
+  }
+  const label = `translation of arrangement ${arrangementId}`;
+  const [mayEdit, now] = await Promise.all([
+    canEdit(),
+    translationIn(get, read, `/songs/${songId}/arrangements/${arrangementId}`),
+  ]);
+  if (!mayEdit) {
+    console.info(`${label}: refused, the user can't edit songs`);
+    return { kind: "notEditor" };
+  }
+  if (now?.text === null) {
+    throw new Error(
+      chrome.i18n.getMessage("translationUnread", [translationName]),
+    );
+  }
+  const current = now?.text ?? null;
+  if (current !== before) {
+    console.info(`${label}: not saved, the file changed meanwhile`);
+    return { kind: "changed", text: current };
+  }
+  const id = await attach(
+    attachmentsOf(songId, arrangementId),
+    translationName,
+    new TextEncoder().encode(text),
+  );
+  rememberFile(id, text);
+  console.info(`${label}: saved as attachment ${id}`);
+  return { kind: "translationSaved" };
+}
+
 // One write at a time: two quick clicks would both read the same chart, and the second save would undo the first fix.
 let writing: Promise<unknown> = Promise.resolve();
 function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
@@ -714,6 +807,12 @@ async function handle(req: Request): Promise<ReplyTo<Request>> {
     }
     if (req.type === "renameSequence") {
       return await oneAtATime(() => renameSequence(req));
+    }
+    if (req.type === "loadTranslation") {
+      return await openTranslation(req);
+    }
+    if (req.type === "saveTranslation") {
+      return await oneAtATime(() => saveTranslation(req));
     }
     if (req.type === "planSlides") {
       return await planSlides(req);

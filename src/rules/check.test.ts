@@ -48,12 +48,11 @@ test("Amazing Grace as it is in PCS", () => {
     ruleMidSentenceCapital: "info",
     ruleRepeatMarkers: "pass",
     ruleDirections: "pass",
-    // The fixture's file is named "Amazing Grace EN-NL.txt".
     ruleBilingualFile: "pass",
-    ruleBilingualName: "warning",
-    ruleBilingualPairs: "pass",
-    ruleBilingualEnglish: "pass",
     ruleBilingualHeaders: "pass",
+    ruleBilingualPairs: "pass",
+    ruleBilingualUnfinished: "pass",
+    ruleBilingualUntranslated: "pass",
     ruleBilingualBlankLines: "pass",
     ruleSlidesMissing: "warning",
     ruleControleDone: "pass",
@@ -99,12 +98,12 @@ test("summary counts the song plus the arrangement on screen", () => {
   const all = summarize(report);
   assert.deepEqual(
     [all.errors, all.warnings, all.arrangements.length],
-    [2, 6, 1],
+    [2, 5, 1],
   );
   const one = summarize(report, amazingGrace.arrangements[0]!.id);
   assert.deepEqual(
     [one.errors, one.warnings, one.arrangements.length],
-    [2, 6, 1],
+    [2, 5, 1],
   );
   const other = summarize(report, "archived-or-unknown");
   assert.deepEqual(

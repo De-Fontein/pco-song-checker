@@ -12,6 +12,8 @@ import type { RuleId } from "./rules/severity.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
 import { watchPlanPage } from "./plan-page.ts";
 import { signInFrom } from "./sign-in.ts";
+import { leaveTranslation } from "./translation-box.ts";
+import { translations } from "./translations.ts";
 import {
   loadSettings,
   onSettingsChange,
@@ -31,8 +33,9 @@ import {
 
 // The button uses PCS's own button classes, so it lives in the page (slotted); the menu lives in the shadow root.
 // After an update Firefox runs the new script in open tabs next to the old, dead copy, whose elements would stay.
+// Only a translation that isn't saved does stay, so its text can still be copied.
 for (const old of document.querySelectorAll(
-  "pco-song-checker, pco-song-checker-marks, pco-song-checker-card",
+  "pco-song-checker, pco-song-checker-marks, pco-song-checker-card, pco-song-checker-translation:not([data-changed])",
 )) {
   old.remove();
 }
@@ -65,6 +68,19 @@ const editor = () =>
         "textarea#arrangement_chord_chart",
       )
     : null;
+
+const dutch = translations({
+  page: () => page,
+  shown: () => (state.kind === "loaded" ? state : null),
+  lyricsField: editor,
+  closeMenu: () => toggle(false),
+  showSong: (song) => {
+    if (state.kind === "loaded") {
+      state = { ...state, song };
+      render();
+    }
+  },
+});
 
 function setButton(status: Status | null, label: string) {
   // PCS's own caret from the Actions button, so both buttons match.
@@ -107,7 +123,11 @@ function findingRow(
 ) {
   const count =
     f.details && f.details.length > 1 ? ` (${f.details.length})` : "";
-  const more = el("div", { className: "more" }, msg(f.rule));
+  const more = el(
+    "div",
+    { className: "more" },
+    dutch.explanationOf(f, arrangementId),
+  );
   if (f.details?.length) {
     more.append(
       el("ul", {}, ...f.details.map((d) => el("li", { textContent: d }))),
@@ -144,6 +164,7 @@ function findingRow(
     });
     summary.append(fixButton);
   }
+  summary.append(...dutch.linkFor(f, arrangementId));
   const marks = editor() ? (f.marks ?? []) : [];
   if (marks.length) {
     summary.addEventListener("click", () => {
@@ -269,6 +290,7 @@ function apiFixOf(
 }
 
 function render() {
+  dutch.placeButton(button);
   if (!chrome.runtime?.id) {
     return showOnly(reloadText);
   }
@@ -436,6 +458,7 @@ function showReport(saved: Song, canEdit: boolean) {
         }),
         ...notPassed(g.findings).map((f) => findingRow(f, g.id, fixable)),
         ...passedLine(g.findings),
+        ...(canEdit || text ? [] : dutch.viewButton(saved, g.id)),
       ),
     ),
     footer(saved.ccliNumber),
@@ -469,7 +492,11 @@ async function load() {
     state = { kind: "loading" };
     render();
   }
+  dutch.songLoading();
   const res = await ask({ type: "loadSong", songId });
+  if (res.kind === "loaded") {
+    res.song = dutch.withNewest(res.song);
+  }
   await settingsLoaded;
   if (checking === songId) {
     checking = null;
@@ -554,6 +581,8 @@ function update() {
   if (location.href === lastUrl && host.isConnected) {
     return;
   } // turbo:load also fires for the first page
+  // The browser's Back button can't be stopped; then a box with unsaved text stays and asks.
+  leaveTranslation();
   lastUrl = location.href;
   const songId = page?.songId;
   const leftEditor = page?.editor;
@@ -571,6 +600,10 @@ function update() {
   // Turbo swaps the body, so place it again on every page.
   place();
   toggle(false);
+  // Before the check of the whole song, which takes many more calls.
+  if (dutch.openFromLink()) {
+    lastUrl = location.href;
+  }
   // Song and arrangement pages of one song share the loaded data; each load costs 4 + 4 per arrangement API calls.
   // After the editor the lyrics have changed, so then it loads again.
   if (page.songId === songId && state.kind === "loaded" && !leftEditor) {
@@ -606,6 +639,11 @@ onSettingsChange((saved) => {
   }
 });
 document.addEventListener("turbo:load", update);
+document.addEventListener("turbo:before-visit", (e) => {
+  if (!leaveTranslation()) {
+    e.preventDefault();
+  }
+});
 watchPlanPage();
 // PCS drops the button without a turbo:load: a turbo-stream swaps the header after Song Information is saved,
 // and React may re-render the lyrics editor's header. A header that comes back after a gap

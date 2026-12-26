@@ -11,6 +11,7 @@
     "src/pieces.ts",
     "src/pkce.ts",
     "src/saved-settings.ts",
+    "src/translation-state.ts",
     "src/mail/{load,pace,render,schedule,text}.ts",
     "src/propresenter/{proto,slides}.ts",
     "src/rules/*.ts",
