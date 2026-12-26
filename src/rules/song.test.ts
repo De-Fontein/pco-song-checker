@@ -145,6 +145,9 @@ test("an author or artist in the title is a warning that names them", () => {
     "O Holy Night - Adolphe Adam": "Adolphe Adam",
     "O Holy Night (Adam)": "Adam",
     "O Holy Night (Live) – Keith Getty": "Keith Getty",
+    "O Holy Night Keith & Kristyn Getty": "Keith & Kristyn Getty",
+    "Adolphe Adam: O Holy Night": "Adolphe Adam",
+    "O Holy Night by Grace Smith (Live)": "Grace Smith",
   };
   for (const [title, name] of Object.entries(cases)) {
     assert.deepEqual(
@@ -168,13 +171,49 @@ test("other titles pass, with a subtitle, a Bundel or a name that belongs to it"
   ]) {
     assert.equal(inTitle({ title })?.status, "pass", title);
   }
-  const title = "Vader (Opwekking)";
-  assert.equal(
-    inTitle({ title, arrangementNames: ["Opwekking"] })?.status,
-    "pass",
-  );
+  const named = { arrangementNames: ["O Holy Night"] };
+  for (const title of ["O Holy Night", "O Holy Night (Christ Is The Lord)"]) {
+    assert.equal(inTitle({ title, ...named })?.status, "pass", title);
+  }
   assert.equal(
     inTitle({ title: "Vader (Heer)", author: null })?.status,
     "pass",
   );
+});
+
+const bundelInTitle = (title: string, bundel = "Overig") =>
+  songRules({ ...amazingGrace, title, bundel }).find(
+    (f) => f.rule === "ruleTitleBundel",
+  );
+
+test("a Bundel with a number is not a title", () => {
+  const cases = {
+    "Opwekking 825": "Opwekking 825",
+    "opwekking nr. 825": "opwekking nr. 825",
+    "Opw. 825": "Opw. 825",
+    "Opwekking Kids 12": "Opwekking Kids 12",
+    "Vrede van God (Opwekking 602)": "Opwekking 602",
+    "Opwekking 602 - Vrede van God": "Opwekking 602",
+    "Vrede van God (Opwekking)": "Opwekking",
+  };
+  for (const [title, name] of Object.entries(cases)) {
+    assert.deepEqual(
+      bundelInTitle(title),
+      { rule: "ruleTitleBundel", status: "warning", details: [name] },
+      title,
+    );
+  }
+  assert.equal(bundelInTitle("Hemelhoog 12", "Hemelhoog")?.status, "warning");
+});
+
+test("a title with a number or the word itself is fine", () => {
+  for (const title of [
+    "Praise (885)",
+    "Psalm 42",
+    "10,000 Reasons",
+    "Heer, geef opwekking",
+    "Verkopw 12",
+  ]) {
+    assert.equal(bundelInTitle(title)?.status, "pass", title);
+  }
 });

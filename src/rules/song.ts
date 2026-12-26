@@ -27,31 +27,73 @@ const additionsIn = (title: string) =>
     (m[1] ?? m[2])!.trim(),
   );
 
-// The additions that name the author, or that are the name of an arrangement: PCO's author is who wrote the song, so
-// the artist is often only there. A surname alone counts, a first name alone doesn't: "(Grace)" can be a subtitle.
-function authorsInTitle(song: Song, settings: Settings): string[] {
+const holds = (words: string[], part: string[]) =>
+  part.length > 0 && ` ${words.join(" ")} `.includes(` ${part.join(" ")} `);
+
+// Who the title names: the author, or an arrangement's name, since PCO's author is who wrote the song and the artist
+// is often only there. A full name counts anywhere; an arrangement's name only at the end, because an arrangement can
+// be named after the song. In brackets or after a dash one word is enough, but not a first name: "(Grace)" can be a
+// subtitle.
+function authorsInTitle(song: Song, bundels: string[]): string[] {
   const authors = (song.author ?? "")
     .split(/,|&|\band\b|\ben\b/i)
-    .map(wordsOf)
-    .filter((words) => words.length);
-  const authorWords = new Set(authors.flat());
-  const surnames = new Set(authors.map((words) => words.at(-1)!));
+    .map((name) => ({ name: name.trim(), words: wordsOf(name) }))
+    .filter(({ words }) => words.length);
   const artists = song.arrangementNames
-    .filter((name) => !inList(name, settings.arrangementNameBundels))
-    .map((name) => wordsOf(name).join(" "));
-  return additionsIn(song.title).filter((addition) => {
+    .filter((name) => !inList(name, bundels))
+    .map((name) => ({ name, words: wordsOf(name) }));
+  const authorWords = new Set(authors.flatMap(({ words }) => words));
+  const surnames = new Set(authors.map(({ words }) => words.at(-1)!));
+
+  const additions = additionsIn(song.title).filter((addition) => {
     const words = wordsOf(addition);
     return (
-      (words.length > 0 && artists.includes(words.join(" "))) ||
+      artists.some((artist) => artist.words.join() === words.join()) ||
       (words.every((w) => authorWords.has(w)) &&
         words.some((w) => surnames.has(w)))
     );
   });
+
+  const title = wordsOf(song.title);
+  const isFullName = ({ words }: { words: string[] }) => words.length > 1;
+  const named = [
+    ...authors.filter(isFullName).filter(({ words }) => holds(title, words)),
+    ...artists
+      .filter(isFullName)
+      .filter(
+        ({ words }) =>
+          title.length > words.length &&
+          title.slice(-words.length).join() === words.join(),
+      ),
+  ]
+    .filter(({ words }) => !additions.some((a) => holds(wordsOf(a), words)))
+    .map(({ name }) => name);
+  return [...new Set([...additions, ...named])];
+}
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// "Opwekking 825" says where the song is from, not what it is called. Without a number a Bundel's name counts only in
+// brackets or after a dash, since "opwekking" is also a word.
+function bundelInTitle(song: Song, bundels: string[]): string[] {
+  // The longest first, so "Opwekking Kids 12" isn't cut short.
+  const names = [...bundels, "Opw", ...(song.bundel ? [song.bundel] : [])]
+    .sort((a, b) => b.length - a.length)
+    .map(escaped)
+    .join("|");
+  const numbered = song.title.match(
+    new RegExp(`(?<!\\p{L})(${names})\\.?\\s*(nr\\.?|no\\.?|#)?\\s*\\d+`, "iu"),
+  );
+  return numbered
+    ? [numbered[0]]
+    : additionsIn(song.title).filter((addition) => inList(addition, bundels));
 }
 
 export function songRules(song: Song, settings: Settings = defaults): Check[] {
+  const bundels = settings.arrangementNameBundels;
   const findings: Check[] = [
-    found("ruleTitleAuthor", authorsInTitle(song, settings)),
+    found("ruleTitleBundel", bundelInTitle(song, bundels)),
+    found("ruleTitleAuthor", authorsInTitle(song, bundels)),
   ];
   if (inList(song.bundel, exemptBundels)) {
     findings.push(check("ruleAuthorWithoutCcli", filled(song.author)));
