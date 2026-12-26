@@ -8,6 +8,8 @@ export type Severity = (typeof severityOptions)[number];
 // The rules themselves only say whether they pass.
 export const groups = {
   settingsSong: {
+    ruleTitleBundel: "warning",
+    ruleTitleAuthor: "warning",
     ruleCcliNumber: "error",
     ruleAuthorWithoutCcli: "error",
     ruleCopyrightAuthor: "error",

@@ -33,6 +33,8 @@ Every text in the extension and the emails uses the same word for the same thing
 
 ## Song rules
 
+- The title is the song's own title, not a Bundel with a number, like "Opwekking 825". _(should)_ This counts anywhere in the title, also as "Opw. 825". A Bundel's name without a number counts only in brackets or after a dash. A number alone, like "Praise (885)", is fine.
+- The title doesn't name the author or artist, like "O Holy Night (Keith & Kristyn Getty)". _(should)_ The arrangement can have that name. The author's full name counts anywhere in the title. The artist is often only in the name of an arrangement, so that name counts too, at the end of the title. In brackets or after a dash, a surname or an arrangement's name of one word is enough. A person changes the title, since such a name can also be a real subtitle.
 - The CCLI number is filled in. _(must)_ Songs with Bundel "Eigen" or "Publiek domein" don't need one (some public domain songs do have one), but then the author must be named.
 - The panel links to the song on SongSelect (`songselect.ccli.com/songs/<number>`), so you can check that the title matches CCLI. Commas and capitals may differ.
 - Copyright and author are filled in. _(must)_
