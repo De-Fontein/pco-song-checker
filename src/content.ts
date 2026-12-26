@@ -3,17 +3,17 @@ import type { Reply } from "./background.ts";
 import { accountButtons } from "./account.ts";
 import { ask } from "./ask.ts";
 import { clearMarks, replaceText, selectMark, showMarks } from "./marks.ts";
-import { asksForTranslation, pageFromUrl, translationUrl } from "./page.ts";
+import { pageFromUrl } from "./page.ts";
 import { fixableFindings, type Fixable } from "./rules/changes.ts";
 import { checkSong, statusOf, summarize } from "./rules/check.ts";
 import { fixes, fixHeaders } from "./rules/fixes.ts";
 import { defaults } from "./rules/settings.ts";
 import type { RuleId } from "./rules/severity.ts";
-import { taalOf } from "./rules/song.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
 import { watchPlanPage } from "./plan-page.ts";
 import { signInFrom } from "./sign-in.ts";
-import { leaveTranslation, openTranslation } from "./translation-box.ts";
+import { leaveTranslation } from "./translation-box.ts";
+import { translations } from "./translations.ts";
 import {
   loadSettings,
   onSettingsChange,
@@ -50,18 +50,6 @@ button.style.whiteSpace = "nowrap";
 button.setAttribute("aria-haspopup", "true");
 button.setAttribute("aria-expanded", "false");
 host.append(button);
-// Only in the editor of an English song. Named after what it opens, like PCS's own buttons there.
-const translationButton = el("button", {
-  type: "button",
-  className: "tds-btn tds-btn--secondary-page-header",
-  textContent: msg("translation"),
-  onclick: () => {
-    if (page?.arrangementId) {
-      showTranslation(page.arrangementId);
-    }
-  },
-});
-translationButton.style.marginInlineEnd = "12px";
 const menu = el("div", { className: "menu pcsc-popover", hidden: true });
 root.append(el("slot"), menu);
 
@@ -81,114 +69,18 @@ const editor = () =>
       )
     : null;
 
-// Arrangements whose translation someone else changed after this page loaded it.
-const changedElsewhere = new Set<string>();
-
-function knownTranslation(songId: string, arrangementId: string) {
-  if (
-    state.kind !== "loaded" ||
-    state.song.id !== songId ||
-    changedElsewhere.has(arrangementId)
-  ) {
-    return null;
-  }
-  const a = state.song.arrangements.find((x) => x.id === arrangementId);
-  return a
-    ? {
-        kind: "translation" as const,
-        source: {
-          title: state.song.title,
-          arrangementName: a.name,
-          chordChart: a.chordChart,
-          translation: a.translation,
-        },
-        canEdit: state.canEdit,
-      }
-    : null;
-}
-
-// The song as it is after a save: loading it all again takes dozens of calls.
-const withTranslation = (song: Song, arrangementId: string, text: string) => ({
-  ...song,
-  arrangements: song.arrangements.map((a) =>
-    a.id === arrangementId ? { ...a, translation: { text } } : a,
-  ),
+const dutch = translations({
+  page: () => page,
+  shown: () => (state.kind === "loaded" ? state : null),
+  lyricsField: editor,
+  closeMenu: () => toggle(false),
+  showSong: (song) => {
+    if (state.kind === "loaded") {
+      state = { ...state, song };
+      render();
+    }
+  },
 });
-
-// Translations saved since the running check started, whose answer can still have the old ones.
-const savedWhileChecking = new Map<string, string>();
-
-function showTranslation(arrangementId: string) {
-  const songId = page?.songId;
-  if (!songId) {
-    return;
-  }
-  toggle(false);
-  openTranslation({
-    songId,
-    arrangementId,
-    lyricsField: editor,
-    known: knownTranslation(songId, arrangementId),
-    onChanged: () => changedElsewhere.add(arrangementId),
-    onSaved: (text) => {
-      changedElsewhere.delete(arrangementId);
-      savedWhileChecking.set(arrangementId, text);
-      if (state.kind === "loaded" && state.song.id === songId) {
-        state = {
-          ...state,
-          song: withTranslation(state.song, arrangementId, text),
-        };
-        render();
-      }
-    },
-  });
-}
-
-// What the Dutch box solves. The editor opens it here; other pages open the editor in a new tab.
-const translationRules = new Set<RuleId>([
-  "ruleBilingualFile",
-  "ruleBilingualHeaders",
-  "ruleBilingualPairs",
-  "ruleBilingualUnfinished",
-  "ruleBilingualUntranslated",
-  "ruleBilingualBlankLines",
-]);
-function translationLink(f: Finding, arrangementId: string | null) {
-  const songId = page?.songId;
-  if (
-    !songId ||
-    !arrangementId ||
-    !translationRules.has(f.rule) ||
-    state.kind !== "loaded" ||
-    !state.canEdit
-  ) {
-    return [];
-  }
-  if (editor()) {
-    const open = el("button", {
-      type: "button",
-      className: "pcsc-btn pcsc-btn-soft",
-      textContent: msg("translation"),
-      onclick: (e) => {
-        e.preventDefault(); // not the summary's own click, which opens the row
-        showTranslation(arrangementId);
-      },
-    });
-    return [open];
-  }
-  const link = el(
-    "a",
-    {
-      className: "pcsc-btn pcsc-btn-soft",
-      href: translationUrl(songId, arrangementId),
-      target: "_blank",
-      rel: "noopener",
-    },
-    msg("translation"),
-    actionIcon("externalLink"),
-  );
-  return [link];
-}
 
 function setButton(status: Status | null, label: string) {
   // PCS's own caret from the Actions button, so both buttons match.
@@ -223,36 +115,6 @@ let sequenceError: string | null = null;
 // Which mark of each rule a click in the menu selected last, so the next click moves on to the next one.
 const picked = new Map<string, number>();
 
-// New lyrics can need another translation too, which only a person can tell.
-function explanationOf(f: Finding, arrangementId: string | null): string {
-  const translated =
-    state.kind === "loaded" &&
-    taalOf(state.song) === "en" &&
-    state.song.arrangements.some(
-      (a) => a.id === arrangementId && a.translation,
-    );
-  return f.rule === "ruleSlidesOutdated" && translated
-    ? `${msg(f.rule)} ${msg("translationStillFits")}`
-    : msg(f.rule);
-}
-
-// People who can't edit songs don't get PCS's editor, so they view the translation from the panel.
-function viewTranslation(song: Song, arrangementId: string | null) {
-  const translated = song.arrangements.some(
-    (a) => a.id === arrangementId && a.translation,
-  );
-  if (!arrangementId || !translated || taalOf(song) !== "en") {
-    return [];
-  }
-  const view = el("button", {
-    type: "button",
-    className: "pcsc-btn pcsc-btn-text view-translation",
-    textContent: msg("translation"),
-    onclick: () => showTranslation(arrangementId),
-  });
-  return [view];
-}
-
 // arrangementId: the arrangement the finding belongs to, or null for a finding on the song.
 function findingRow(
   f: Finding,
@@ -264,7 +126,7 @@ function findingRow(
   const more = el(
     "div",
     { className: "more" },
-    explanationOf(f, arrangementId),
+    dutch.explanationOf(f, arrangementId),
   );
   if (f.details?.length) {
     more.append(
@@ -302,7 +164,7 @@ function findingRow(
     });
     summary.append(fixButton);
   }
-  summary.append(...translationLink(f, arrangementId));
+  summary.append(...dutch.linkFor(f, arrangementId));
   const marks = editor() ? (f.marks ?? []) : [];
   if (marks.length) {
     summary.addEventListener("click", () => {
@@ -427,18 +289,8 @@ function apiFixOf(
   };
 }
 
-function placeTranslationButton() {
-  const shown =
-    !!page?.editor && state.kind === "loaded" && taalOf(state.song) === "en";
-  if (shown) {
-    button.before(translationButton);
-  } else {
-    translationButton.remove();
-  }
-}
-
 function render() {
-  placeTranslationButton();
+  dutch.placeButton(button);
   if (!chrome.runtime?.id) {
     return showOnly(reloadText);
   }
@@ -606,7 +458,7 @@ function showReport(saved: Song, canEdit: boolean) {
         }),
         ...notPassed(g.findings).map((f) => findingRow(f, g.id, fixable)),
         ...passedLine(g.findings),
-        ...(canEdit || text ? [] : viewTranslation(saved, g.id)),
+        ...(canEdit || text ? [] : dutch.viewButton(saved, g.id)),
       ),
     ),
     footer(saved.ccliNumber),
@@ -640,12 +492,10 @@ async function load() {
     state = { kind: "loading" };
     render();
   }
-  savedWhileChecking.clear();
+  dutch.songLoading();
   const res = await ask({ type: "loadSong", songId });
   if (res.kind === "loaded") {
-    for (const [arrangementId, text] of savedWhileChecking) {
-      res.song = withTranslation(res.song, arrangementId, text);
-    }
+    res.song = dutch.withNewest(res.song);
   }
   await settingsLoaded;
   if (checking === songId) {
@@ -661,16 +511,6 @@ async function load() {
   }
   state = res;
   render();
-}
-
-// Once per link: the address loses its hash, so a refresh doesn't open the box again.
-function openFromLink() {
-  if (!page?.arrangementId || !asksForTranslation(location.href)) {
-    return;
-  }
-  history.replaceState(history.state, "", location.pathname + location.search);
-  lastUrl = location.href;
-  showTranslation(page.arrangementId);
 }
 
 function toggle(open = menu.hidden) {
@@ -761,7 +601,9 @@ function update() {
   place();
   toggle(false);
   // Before the check of the whole song, which takes many more calls.
-  openFromLink();
+  if (dutch.openFromLink()) {
+    lastUrl = location.href;
+  }
   // Song and arrangement pages of one song share the loaded data; each load costs 4 + 4 per arrangement API calls.
   // After the editor the lyrics have changed, so then it loads again.
   if (page.songId === songId && state.kind === "loaded" && !leftEditor) {

@@ -5,8 +5,7 @@ import {
   loadTranslationSource,
   plannedSongs,
   type PlannedSong,
-  rememberFingerprint,
-  rememberTranslation,
+  rememberFile,
   slidesFilesIn,
   tagsWithControle,
   translationIn,
@@ -76,10 +75,10 @@ export type SaveTranslationRequest = {
   text: string;
   before: string | null;
 };
-// changed: the file isn't what it was before, so nothing was saved.
+// changed: the file isn't what it was before, so nothing was saved. text: what it holds now, null when it is gone.
 export type SaveTranslationReply =
   | { kind: "translationSaved" }
-  | { kind: "changed" }
+  | { kind: "changed"; text: string | null }
   | { kind: "notEditor" }
   | { kind: "signedOut" }
   | { kind: "failed"; error: string };
@@ -475,7 +474,7 @@ async function replaceSlides(song: Song, arrangementId: string): Promise<void> {
     );
   }
   const newId = await attach(attachments, slides.filename, slides.bytes);
-  rememberFingerprint(newId, slides.id);
+  rememberFile(newId, slides.id);
   const old = files
     .filter((f) => f.madeBy === "extension" && f.id !== newId)
     .map((f) => f.id);
@@ -768,16 +767,17 @@ async function saveTranslation(
       chrome.i18n.getMessage("translationUnread", [translationName]),
     );
   }
-  if ((now?.text ?? null) !== before) {
+  const current = now?.text ?? null;
+  if (current !== before) {
     console.info(`${label}: not saved, the file changed meanwhile`);
-    return { kind: "changed" };
+    return { kind: "changed", text: current };
   }
   const id = await attach(
     attachmentsOf(songId, arrangementId),
     translationName,
     new TextEncoder().encode(text),
   );
-  rememberTranslation(id, text);
+  rememberFile(id, text);
   console.info(`${label}: saved as attachment ${id}`);
   return { kind: "translationSaved" };
 }

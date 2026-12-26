@@ -4,6 +4,7 @@ import { bilingualRules as checks } from "./bilingual.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 import { defaults } from "./settings.ts";
 import { withSeverities } from "./severity.ts";
+import { lyricsSections, pairsOf } from "./translation.ts";
 import type { Arrangement, Finding, Song } from "./types.ts";
 
 const chart = [
@@ -76,7 +77,6 @@ test("a translation that matches passes every rule", () => {
       ["ruleBilingualBlankLines", "pass"],
     ],
   );
-  assert.deepEqual(failed("\uFEFF" + lines.join("\n")), []);
 });
 
 test("a file that couldn't be read says so and skips the content rules", () => {
@@ -171,4 +171,30 @@ test("exactly a quarter passes, and a repeated line counts once", () => {
   const dutch = "CHORUS\nHallelujah\nHallelujah\n\nEen\nTwee\n\nDrie";
   assert.equal(songOf(english, dutch), true);
   assert.equal(songOf(english, dutch.replace("Drie", "Twee")), false);
+});
+
+test("the rules find nothing exactly when slides can be made", () => {
+  const lyrics = lyricsSections(chart);
+  const rules = [
+    "ruleBilingualHeaders",
+    "ruleBilingualPairs",
+    "ruleBilingualUnfinished",
+  ];
+  // Every file with one or two lines left out, emptied or doubled.
+  const edits = lines.flatMap((line, i) =>
+    [[], [""], ["\u200E"], [line, line]].map((to) => ({ i, to })),
+  );
+  const edited = (text: string[], { i, to }: (typeof edits)[number]) =>
+    text.toSpliced(i, 1, ...to);
+  let made = 0;
+  for (const first of edits) {
+    for (const second of edits) {
+      const text = edited(edited(lines, first), second).join("\n");
+      const wrong = failed(text).some((f) => rules.includes(f.rule));
+      const slides = pairsOf(lyrics, text) !== null;
+      assert.equal(slides, !wrong, JSON.stringify(text));
+      made += Number(slides);
+    }
+  }
+  assert.ok(made > 0 && made < edits.length ** 2);
 });

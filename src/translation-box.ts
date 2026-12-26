@@ -1,24 +1,26 @@
 import css from "./translation.css";
-import type {
-  LoadTranslationReply,
-  SaveTranslationReply,
-} from "./background.ts";
 import { ask } from "./ask.ts";
+import { dutchField } from "./dutch-field.ts";
 import { bilingualFilename } from "./propresenter/slides.ts";
 import {
   bilingualText,
-  boxText,
-  lyricsSections,
-  pastedDutch,
-  problemsOf,
-  translationName,
+  readDutch,
   translationText,
-  withLabelsByCount,
-  type Problem,
-} from "./rules/translation.ts";
+} from "./rules/dutch-text.ts";
+import { keepBeside } from "./translation-place.ts";
+import {
+  afterTyping,
+  hasChanges,
+  lyricsFor,
+  openedWith,
+  viewOf,
+  type Loaded,
+  type State,
+} from "./translation-state.ts";
+import { statusText, type StatusText } from "./translation-status.ts";
 import { el, msg, reloadText, statusIcon, themedRoot } from "./ui.ts";
 
-export const translationTag = "pco-song-checker-translation";
+const translationTag = "pco-song-checker-translation";
 
 export type OpenTranslation = {
   songId: string;
@@ -27,12 +29,10 @@ export type OpenTranslation = {
   lyricsField: () => HTMLTextAreaElement | null;
   // What the page already loaded, so the box opens at once; null when it has nothing yet.
   known: Loaded | null;
-  onSaved: (text: string) => void;
-  // The file is no longer what known says, so the next time it has to be loaded.
-  onChanged: () => void;
+  // What the file holds now, after a save or because someone else changed it; null when it is gone.
+  onTranslation: (text: string | null) => void;
 };
 
-type Loaded = Extract<LoadTranslationReply, { kind: "translation" }>;
 type ButtonLook = "primary" | "secondary" | "text";
 
 const button = (label: string, look: ButtonLook, onclick: () => void) =>
@@ -43,42 +43,11 @@ const button = (label: string, look: ButtonLook, onclick: () => void) =>
     onclick,
   });
 
-const sameText = (a: string, b: string) => {
-  const plain = (text: string) => text.replace(/\r\n?/g, "\n").trimEnd();
-  return plain(a) === plain(b);
-};
-
 function download(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
   el("a", { href: url, download: filename }).click();
   // Not at once: Firefox starts the download after the click has been handled.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-const EDGE = 16;
-const NARROWEST = 320;
-const LOWEST = 320;
-// Between PCS's two columns.
-const COLUMN_GAP = 24;
-
-// In the place of PCS's PDF preview, a column as wide as the lyrics field beside it, without touching PCS's own page.
-// Where that leaves too little room, or there is no field, at the right of the window.
-function placeBeside(host: HTMLElement, field: HTMLTextAreaElement | null) {
-  const r = field?.getBoundingClientRect();
-  const beside = r ? r.right + COLUMN_GAP : Infinity;
-  const fits = beside + NARROWEST + EDGE <= innerWidth;
-  const left = fits ? beside : Math.max(EDGE, innerWidth - 2 * NARROWEST);
-  const width = Math.min(
-    fits ? Math.max(r!.width, NARROWEST) : Infinity,
-    innerWidth - left - EDGE,
-  );
-  const lowestTop = Math.max(innerHeight - LOWEST, EDGE);
-  const top = Math.min(Math.max(r?.top ?? 72, EDGE), lowestTop);
-  Object.assign(host.style, {
-    left: `${left}px`,
-    top: `${top}px`,
-    width: `${width}px`,
-  });
 }
 
 // ask: closes the box, or asks first when that loses text.
@@ -95,153 +64,122 @@ export function leaveTranslation(): boolean {
   return mayLeave;
 }
 
+// After an extension update msg throws, so then only texts that were read before.
+const isCutOff = () => !chrome.runtime?.id;
+
 export function openTranslation(options: OpenTranslation): void {
   const existing = document.querySelector(translationTag);
   if (existing) {
     existing.shadowRoot?.querySelector("textarea")?.focus();
     return;
   }
-  const { songId, arrangementId, lyricsField } = options;
-  // Read now, like reloadText: after an extension update msg throws, and what was typed must stay usable.
-  const texts = {
-    save: msg("translationSave"),
-    saving: msg("translationSaving"),
-    saved: msg("translationSaved"),
-    question: msg("translationDiscardQuestion"),
-  };
+  const { songId, arrangementId, lyricsField, known, onTranslation } = options;
+  let state: State = { kind: "loading" };
   const host = document.createElement(translationTag);
   const root = themedRoot(host, css);
-  const label = el("label", {
-    htmlFor: "dutch",
-    textContent: msg("translationDutch"),
-  });
-  const box = el("textarea", {
-    id: "dutch",
-    lang: "nl",
-    spellcheck: false,
-    readOnly: true,
+  const { field, goTo } = dutchField({
     placeholder: msg("translationPlaceholder"),
+    lyrics: () =>
+      "loaded" in state && state.loaded.canEdit ? lyrics(state.loaded) : null,
+    onInput: () => become(afterTyping(state)),
   });
-  const status = el("div", { className: "status" });
-  status.setAttribute("role", "status");
-  const close = button(msg("translationClose"), "text", () => askToClose());
-  const save = button(texts.save, "primary", () => void saveNow());
-  const downloadButton = button(msg("translationDownload"), "text", () =>
-    download(
-      bilingualFilename(loaded!.source.title),
-      bilingualText(lyrics(), box.value),
-    ),
-  );
-  const discard = button(msg("translationDiscard"), "secondary", () =>
-    remove(),
-  );
-  const keep = button(msg("translationKeep"), "primary", () => {
-    showUsual();
-    box.focus();
+  const parts = boxParts(field, {
+    onClose: () => askToClose(),
+    onSave: () => void saveNow(),
+    onDownload: () => downloadNow(),
+    onDiscard: () => remove(),
+    onKeep: () => {
+      parts.showQuestion(false);
+      field.focus();
+    },
+    onStatus: goTo,
   });
-  const footer = el("footer");
-  root.append(el("header", {}, label, close), box, footer);
+  root.append(...parts.elements);
 
-  let loaded: Loaded | null = null;
-  // The file as it was loaded or last saved, and the text in the box then.
-  let before: string | null = null;
-  let boxBefore = "";
-  let saving = false;
-  // Someone else changed the file, so saving would be refused every time.
-  let outdated = false;
+  const typedLyrics = () => lyricsField()?.value ?? null;
+  const lyrics = (loaded: Loaded) => lyricsFor(loaded, typedLyrics());
+  const isChanged = () => hasChanges(state, field.value);
 
-  // What is in PCS's editor now: PCS saves that by itself.
-  const lyrics = () =>
-    lyricsSections(lyricsField()?.value ?? loaded!.source.chordChart);
-  const hasChanges = () => box.value !== boxBefore;
-
-  const showUsual = () => {
-    const buttons = loaded?.canEdit ? [downloadButton, save] : [downloadButton];
-    footer.replaceChildren(status, ...buttons);
-  };
-  const say = (text: string, look = "", icon?: "pass" | "warning") => {
-    status.className = `status ${look}`.trim();
-    status.replaceChildren(...(icon ? [statusIcon(icon)] : []), text);
-  };
-
-  function goTo(at: number) {
-    box.focus();
-    box.setSelectionRange(at, at);
-    const line = box.value.slice(0, at).split("\n").length - 1;
-    const lineHeight = parseFloat(getComputedStyle(box).lineHeight);
-    box.scrollTop = (line - 2) * lineHeight;
+  // The only place where the state changes, so the box always shows the state it is in.
+  function become(next: State) {
+    state = next;
+    const view = viewOf(state, field.value, typedLyrics());
+    host.toggleAttribute("data-changed", isChanged());
+    field.readOnly = !view.canEdit;
+    parts.show({
+      status: isCutOff()
+        ? { text: reloadText, isError: true }
+        : statusText(view.status),
+      isSaving: state.kind === "saving",
+      canEdit: view.canEdit,
+      canSave: view.canSave && !isCutOff(),
+      canDownload: view.canDownload && !isCutOff(),
+    });
   }
 
-  function check() {
-    host.toggleAttribute("data-changed", hasChanges());
-    downloadButton.hidden = true;
-    save.disabled = true;
-    if (!chrome.runtime?.id) {
-      return say(reloadText, "error");
+  function show(loaded: Loaded) {
+    const opened = openedWith(loaded);
+    if ("boxText" in opened) {
+      field.value = opened.boxText;
     }
-    if (!loaded || saving || outdated) {
+    become(opened);
+    field.setSelectionRange(0, 0);
+    field.focus();
+  }
+
+  async function load() {
+    const reply = await ask({ type: "loadTranslation", songId, arrangementId });
+    if (!host.isConnected) {
       return;
     }
-    const english = lyrics();
-    if (!english.length) {
-      return say(msg("translationNoLabels"));
+    if (reply.kind === "translation") {
+      show(reply);
+    } else {
+      become({ kind: "notLoaded", reply });
     }
-    if (!box.value.trim()) {
-      return say(msg(loaded.canEdit ? "translationEmpty" : "translationNone"));
-    }
-    const file = translationText(english, box.value);
-    save.disabled = before !== null && sameText(file, before);
-    const problems = problemsOf(english, box.value);
-    downloadButton.hidden = problems.length > 0;
-    const [first] = problems;
-    if (!first) {
-      return say(msg("translationFits"), "", "pass");
-    }
-    const more = problems.length - 1;
-    const text = problemText(first);
-    const problem = button(
-      more ? msg("translationMore", [text, String(more)]) : text,
-      "text",
-      () => goTo(first.at),
-    );
-    say("", "", "warning");
-    status.append(problem);
   }
 
   async function saveNow() {
-    if (!chrome.runtime?.id) {
-      return say(reloadText, "error");
+    if (state.kind !== "ready" || isCutOff()) {
+      return become(state);
     }
-    const text = translationText(lyrics(), box.value);
-    const typed = box.value;
-    saving = true;
-    save.disabled = true;
-    save.textContent = texts.saving;
+    const opened = state;
+    const typed = field.value;
+    const text = translationText(readDutch(lyrics(opened.loaded), typed));
+    become({ ...opened, kind: "saving" });
     const reply = await ask({
       type: "saveTranslation",
       songId,
       arrangementId,
       text,
-      before,
+      before: opened.file,
     });
-    saving = false;
-    save.textContent = texts.save;
     if (reply.kind === "translationSaved") {
-      before = text;
-      boxBefore = typed;
-      check();
-      if (!hasChanges() && status.querySelector("button") === null) {
-        say(texts.saved, "", "pass");
-      }
-      return options.onSaved(text);
+      become({ ...opened, file: text, boxText: typed, last: "saved" });
+      onTranslation(text);
+    } else if (reply.kind === "changed") {
+      become({ ...opened, kind: "outdated" });
+      onTranslation(reply.text);
+    } else {
+      // The text stays in the box, to save again or to copy.
+      become({ ...opened, last: reply });
     }
-    if (reply.kind === "changed") {
-      outdated = true;
-      options.onChanged();
+  }
+
+  function downloadNow() {
+    if ("loaded" in state) {
+      const { loaded } = state;
+      const text = bilingualText(readDutch(lyrics(loaded), field.value));
+      download(bilingualFilename(loaded.source.title), text);
     }
-    check();
-    // The text stays in the box, to save again or to copy.
-    say(noteFor(reply), "error");
+  }
+
+  function askToClose() {
+    if (isChanged()) {
+      parts.showQuestion(true);
+    } else {
+      remove();
+    }
   }
 
   // PCS sees typing here as typing on its page, outside any field, and would take it for its own shortcuts.
@@ -253,136 +191,30 @@ export function openTranslation(options: OpenTranslation): void {
       askToClose();
     }
   });
-  // Off after an undo, or the labels someone just undid would come straight back.
-  let mayAddLabels = true;
-  let caretBefore = 0;
-  function addLabels() {
-    if (!mayAddLabels || !loaded?.canEdit || !host.isConnected) {
-      return;
-    }
-    const labelled = withLabelsByCount(lyrics(), box.value, box.selectionStart);
-    if (labelled) {
-      caretBefore = box.selectionStart;
-      box.setSelectionRange(0, box.value.length);
-      insert(labelled.text);
-      box.setSelectionRange(labelled.caret, labelled.caret);
-    }
-  }
-  // Like typing, so Ctrl+Z undoes it.
-  function insert(text: string) {
-    if (!document.execCommand("insertText", false, text)) {
-      box.setRangeText(text, box.selectionStart, box.selectionEnd, "end");
-      check();
-    }
-  }
-  box.addEventListener("input", (e) => {
-    check();
-    const { inputType, isComposing } = e as InputEvent;
-    if (inputType === "historyUndo") {
-      mayAddLabels = false;
-      // Undoing the labels leaves all text selected, and the next key would replace it.
-      if (box.selectionEnd - box.selectionStart === box.value.length) {
-        box.setSelectionRange(caretBefore, caretBefore);
-      }
-    } else if (inputType !== "historyRedo" && !isComposing) {
-      // Later: browsers refuse an edit from inside the event of another one.
-      setTimeout(addLabels);
-    }
-  });
-  // One line can be pasted inside another, so only more lines can have labels or a footer.
-  box.addEventListener("paste", (e) => {
-    const pasted = e.clipboardData?.getData("text/plain") ?? "";
-    if (box.readOnly || !/[\r\n]/.test(pasted)) {
-      return;
-    }
-    e.preventDefault();
-    mayAddLabels = true;
-    insert(pastedDutch(pasted));
-  });
-
-  const place = () => {
-    const field = lyricsField();
-    placeBeside(host, field);
-    if (field) {
-      // The same text beside the same text. PCS sets its font after the page shows.
-      const { fontFamily, fontSize, lineHeight } = getComputedStyle(field);
-      Object.assign(box.style, { fontFamily, fontSize, lineHeight });
-    }
-  };
   const onPageInput = (e: Event) => {
     if (e.target === lyricsField()) {
-      check();
+      become(afterTyping(state));
     }
   };
   const warnBeforeLeaving = (e: BeforeUnloadEvent) => {
-    if (hasChanges()) {
+    if (isChanged()) {
       e.preventDefault();
     }
   };
-  const resized = new ResizeObserver(place);
+  document.addEventListener("input", onPageInput);
+  window.addEventListener("beforeunload", warnBeforeLeaving);
+  document.documentElement.append(host);
+  const stopPlacing = keepBeside(host, field, lyricsField);
   const remove = () => {
-    resized.disconnect();
-    window.removeEventListener("resize", place);
-    window.removeEventListener("scroll", place, true);
+    stopPlacing();
     window.removeEventListener("beforeunload", warnBeforeLeaving);
     document.removeEventListener("input", onPageInput);
     host.remove();
   };
-  function askToClose() {
-    if (!hasChanges()) {
-      return remove();
-    }
-    footer.replaceChildren(
-      el("span", { className: "status", textContent: texts.question }),
-      discard,
-      keep,
-    );
-    keep.focus();
-  }
+  open = { host, hasChanges: isChanged, ask: askToClose };
 
-  function show(reply: Loaded) {
-    loaded = reply;
-    const { translation } = reply.source;
-    if (translation?.text === null) {
-      return say(msg("translationUnread", [translationName]), "error");
-    }
-    before = translation?.text ?? null;
-    box.value = before === null ? "" : boxText(before);
-    boxBefore = box.value;
-    box.readOnly = !reply.canEdit;
-    showUsual();
-    check();
-    box.setSelectionRange(0, 0);
-    box.focus();
-  }
-
-  async function load() {
-    say(msg("checkLoading"));
-    const reply = await ask({ type: "loadTranslation", songId, arrangementId });
-    if (!host.isConnected) {
-      return;
-    }
-    if (reply.kind === "translation") {
-      show(reply);
-    } else {
-      say(noteFor(reply), "error");
-    }
-  }
-
-  open = { host, hasChanges, ask: askToClose };
-  footer.append(status);
-  document.documentElement.append(host);
-  place();
-  const field = lyricsField();
-  if (field) {
-    resized.observe(field);
-  }
-  window.addEventListener("resize", place);
-  window.addEventListener("scroll", place, true);
-  window.addEventListener("beforeunload", warnBeforeLeaving);
-  document.addEventListener("input", onPageInput);
+  become(state);
   // A change someone else made since the page loaded is noticed when saving.
-  const { known } = options;
   if (known && known.source.translation?.text !== null) {
     show(known);
   } else {
@@ -390,52 +222,76 @@ export function openTranslation(options: OpenTranslation): void {
   }
 }
 
-function problemText(p: Problem): string {
-  switch (p.kind) {
-    case "above":
-      return msg("translationAbove");
-    case "missing":
-      return msg("translationMissing", [p.name]);
-    case "notInLyrics":
-      return msg("translationNotInLyrics", [p.name]);
-    case "twice":
-      return msg("translationTwice", [p.name]);
-    case "shortInAll":
-      return p.count === 1
-        ? msg("translationShortInAllOne")
-        : msg("translationShortInAllMany", [String(p.count)]);
-    case "tooManyInAll":
-      return p.count === 1
-        ? msg("translationTooManyInAllOne")
-        : msg("translationTooManyInAllMany", [String(p.count)]);
-    case "short":
-      return p.count === 1
-        ? msg("translationShortOne", [p.name])
-        : msg("translationShortMany", [p.name, String(p.count)]);
-    case "tooMany":
-      return p.count === 1
-        ? msg("translationTooManyOne", [p.name])
-        : msg("translationTooManyMany", [p.name, String(p.count)]);
-  }
-}
-
-const noteFor = (
-  reply: Exclude<
-    LoadTranslationReply | SaveTranslationReply,
-    { kind: "translation" | "translationSaved" }
-  >,
-): string => {
-  if (!chrome.runtime?.id) {
-    return reloadText;
-  }
-  switch (reply.kind) {
-    case "changed":
-      return msg("translationChanged", [translationName]);
-    case "notEditor":
-      return msg("translationNotEditor");
-    case "failed":
-      return msg("translationFailed", [reply.error]);
-    case "signedOut":
-      return msg("translationSignIn");
-  }
+type Actions = {
+  onClose: () => void;
+  onSave: () => void;
+  onDownload: () => void;
+  onDiscard: () => void;
+  onKeep: () => void;
+  onStatus: (at: number) => void;
 };
+type Shown = {
+  status: StatusText;
+  isSaving: boolean;
+  canEdit: boolean;
+  canSave: boolean;
+  canDownload: boolean;
+};
+
+// The elements around the text field. Buttons stay the same elements, so they keep the focus and never miss a click.
+function boxParts(field: HTMLTextAreaElement, actions: Actions) {
+  const saveText = msg("translationSave");
+  const savingText = msg("translationSaving");
+  const label = el("label", {
+    htmlFor: field.id,
+    textContent: msg("translationDutch"),
+  });
+  const status = el("div", { className: "status" });
+  status.setAttribute("role", "status");
+  const close = button(msg("translationClose"), "text", actions.onClose);
+  const save = button(saveText, "primary", actions.onSave);
+  const downloadButton = button(
+    msg("translationDownload"),
+    "text",
+    actions.onDownload,
+  );
+  const keep = button(msg("translationKeep"), "primary", actions.onKeep);
+  const usual = el("footer", {}, status, downloadButton, save);
+  const question = el(
+    "footer",
+    { hidden: true },
+    el("span", {
+      className: "status",
+      textContent: msg("translationDiscardQuestion"),
+    }),
+    button(msg("translationDiscard"), "secondary", actions.onDiscard),
+    keep,
+  );
+
+  function show(shown: Shown) {
+    const { text, icon, isError, at } = shown.status;
+    status.classList.toggle("error", isError === true);
+    status.replaceChildren(
+      ...(icon ? [statusIcon(icon)] : []),
+      at === undefined
+        ? text
+        : button(text, "text", () => actions.onStatus(at)),
+    );
+    save.hidden = !shown.canEdit;
+    save.disabled = !shown.canSave;
+    save.textContent = shown.isSaving ? savingText : saveText;
+    downloadButton.hidden = !shown.canDownload;
+  }
+  function showQuestion(on: boolean) {
+    usual.hidden = on;
+    question.hidden = !on;
+    if (on) {
+      keep.focus();
+    }
+  }
+  return {
+    elements: [el("header", {}, label, close), field, usual, question],
+    show,
+    showQuestion,
+  };
+}

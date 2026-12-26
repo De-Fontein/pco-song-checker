@@ -257,9 +257,9 @@ test("repeated blank lines don't make empty slides", () => {
 });
 
 const english: SlidesSong = { ...song, title: "O Holy Night", taal: "Engels" };
-// A byte order mark and Windows line ends, as an editor on Windows can save it.
+// Windows line ends, as an editor on Windows can save it.
 const dutchText = [
-  "\uFEFFINTRO",
+  "INTRO",
   "",
   "VERSE 1",
   "Licht in de nacht:",

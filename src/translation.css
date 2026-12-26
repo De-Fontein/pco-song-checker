@@ -87,8 +87,8 @@ footer {
   white-space: normal;
 }
 
-.pcsc-btn[hidden] {
-  display: none;
+[hidden] {
+  display: none !important;
 }
 
 /* Nothing to save isn't the same as busy. */

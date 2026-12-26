@@ -713,8 +713,16 @@ test("a first translation is attached as NL.txt, and reads back at once", async 
 test("a translation someone else changed or added meanwhile isn't overwritten", async () => {
   permission("Editor");
   for (const before of ["VERSE 1\nOud\n", null]) {
-    assert.deepEqual(await saveTranslation(before), { kind: "changed" });
+    assert.deepEqual(await saveTranslation(before), {
+      kind: "changed",
+      text: oldTranslation,
+    });
   }
+  removeTranslation();
+  assert.deepEqual(await saveTranslation(oldTranslation), {
+    kind: "changed",
+    text: null,
+  });
   assert.deepEqual(writes, []);
 });
 

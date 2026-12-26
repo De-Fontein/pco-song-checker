@@ -106,17 +106,16 @@ const attachment = (a: Resource<AttachmentAttributes>): Attachment => ({
 // Files the extension just attached: PCO only lets a file be downloaded a few seconds later, and the song is loaded
 // again right away. Not kept for longer, since PCO gives a new file with the same name the same id.
 const JUST_ATTACHED_MS = 60_000;
-type Recent = { value: string; until: number };
-const recentFingerprints = new Map<string, Recent>();
-const recentTranslations = new Map<string, Recent>();
-const rememberIn =
-  (recent: Map<string, Recent>) => (attachmentId: string, value: string) =>
-    recent.set(attachmentId, { value, until: Date.now() + JUST_ATTACHED_MS });
-export const rememberFingerprint = rememberIn(recentFingerprints);
-export const rememberTranslation = rememberIn(recentTranslations);
+// By attachment id: the text of a translation, or the fingerprint of slides.
+const recentFiles = new Map<string, { value: string; until: number }>();
+export const rememberFile = (attachmentId: string, value: string) =>
+  recentFiles.set(attachmentId, {
+    value,
+    until: Date.now() + JUST_ATTACHED_MS,
+  });
 
-function recentValue(recent: Map<string, Recent>, id: string) {
-  const known = recent.get(id);
+function recentValue(id: string) {
+  const known = recentFiles.get(id);
   return known && Date.now() < known.until ? known.value : undefined;
 }
 
@@ -128,7 +127,7 @@ async function loadTranslation(
   if (!file) {
     return null;
   }
-  const recent = recentValue(recentTranslations, file.id);
+  const recent = recentValue(file.id);
   if (recent !== undefined) {
     return { text: recent };
   }
@@ -145,7 +144,7 @@ async function fingerprintOfFile(
   read: Read,
   id: string,
 ): Promise<string | null | undefined> {
-  const recent = recentValue(recentFingerprints, id);
+  const recent = recentValue(id);
   if (recent !== undefined) {
     return recent;
   }

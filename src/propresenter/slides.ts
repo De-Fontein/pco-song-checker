@@ -7,7 +7,7 @@ import {
   sectionsOf,
 } from "../rules/chart.ts";
 import { defaults } from "../rules/settings.ts";
-import { taalOf } from "../rules/song.ts";
+import { translationOf } from "../rules/song.ts";
 import { pairsOf } from "../rules/translation.ts";
 import type { Arrangement, Song } from "../rules/types.ts";
 import { encode, fieldIn, type Message } from "./proto.ts";
@@ -62,10 +62,6 @@ const uuidOf = (text: string) => {
   const x = hash128(text);
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
 };
-
-// Only an English song's slides show the translation.
-const translationOf = (song: SlidesSong, arrangement: SlidesArrangement) =>
-  taalOf(song) === "en" ? arrangement.translation : null;
 
 // The presentation's UUID is a fingerprint of everything the slides are made from, so the checker can tell from
 // an attached file whether the song changed since. Of the sequence only the spelling of the group names counts:
