@@ -787,6 +787,9 @@
       }
     }
   },
+  "translationCopiedLine": {
+    "message": "Zelfde als eerder"
+  },
   "translationDownload": {
     "message": "EN-NL.txt downloaden"
   },

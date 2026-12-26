@@ -76,6 +76,7 @@ Line endings and encoding are not checked. A lyric change that keeps the number 
 
 - A "Translation" button left of the checker in the lyrics & chords editor of an English song opens it. The findings about the translation have the same button; outside the editor it opens the editor in a new tab with the screen on top.
 - It shows every line of the lyrics with a field for its Dutch, so the number of lines is always right. Pasting several lines fills the fields below too, without labels and empty lines. Enter goes to the next field.
+- When a line of the lyrics comes back, its Dutch is copied to the fields of that line that are still empty, once someone leaves the field they changed. Capitals and punctuation don't count. A copy has a tint and "Same as earlier", since the official translation can differ there. It follows the line it was copied from until someone changes it. Nothing is copied when the screen opens, so an existing translation never changes by itself.
 - The lyrics have to be saved first. When what is typed in the editor isn't saved yet, the screen says so.
 - "Save" writes `NL.txt`, also when it isn't finished. It makes no slides: the checker then shows that they are out of date.
 - When the lyrics changed since the translation was made, the Dutch goes back in order under its label. Lines without a place are shown under their section until the next save.

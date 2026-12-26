@@ -9,9 +9,12 @@ import {
   bilingualText,
   lyricsSections,
   pastedLines,
+  repeatsOf,
   rowsOf,
+  songName,
   translationName,
   translationText,
+  type Field,
   type Row,
 } from "./rules/translation.ts";
 import {
@@ -134,7 +137,7 @@ export function openTranslation(options: OpenTranslation): void {
 
   function show(loaded: Loaded) {
     const { source, canEdit } = loaded;
-    song.textContent = `${source.title} (${source.arrangementName})`;
+    song.textContent = songName(source.title, source.arrangementName);
     if (!isSaved(loaded)) {
       return showNote(
         msg("translationLyricsNotSaved"),
@@ -255,13 +258,20 @@ export function openTranslation(options: OpenTranslation): void {
       }
     }
 
+    const fields: LineField[] = [];
     body.replaceChildren(
-      ...rows.map((row) => sectionOf(row, canEdit, showProgress, setStatus)),
+      ...rows.map((row) =>
+        sectionOf(row, (english, block, at) =>
+          canEdit
+            ? fieldRow({ english, block, at, fields, showProgress, setStatus })
+            : textRow(english, block[at]!),
+        ),
+      ),
     );
     footer.replaceChildren(...usual);
     showProgress();
-    const fields = [...body.querySelectorAll("input")];
-    (fields.find((f) => !f.value) ?? fields[0] ?? cancel).focus();
+    const inputs = fields.map((f) => f.input);
+    (inputs.find((input) => !input.value) ?? inputs[0] ?? cancel).focus();
   }
 
   document.documentElement.append(host);
@@ -314,82 +324,132 @@ function leftoverOf(lines: string[]) {
 }
 
 let labels = 0;
-
-// A line of the lyrics with the field for its Dutch, or the Dutch itself for people who can't edit songs.
-function rowOf(
-  english: string,
-  block: string[],
-  at: number,
-  canEdit: boolean,
-  onChange: () => void,
-  onExtra: (count: number) => void,
-) {
+function labelOf(english: string) {
   const label = el("span", { textContent: english, lang: "en" });
   label.id = `line-${labels++}`;
-  if (!canEdit) {
-    const dutch = el("span", { textContent: block[at]!, lang: "nl" });
-    return el("div", { className: "row" }, label, dutch);
-  }
-  const field = el("input", {
+  return label;
+}
+
+// For people who can't edit songs.
+const textRow = (english: string, dutch: string) =>
+  el(
+    "div",
+    { className: "row" },
+    labelOf(english),
+    el("span", { textContent: dutch, lang: "nl" }),
+  );
+
+interface LineField extends Field<LineField> {
+  input: HTMLInputElement;
+  set: (dutch: string, copyOf: LineField | null) => void;
+}
+
+// A line of the lyrics with the field for its Dutch.
+function fieldRow(line: {
+  english: string;
+  // The Dutch block the line is in, and where: what is typed goes in there.
+  block: string[];
+  at: number;
+  // Every field of the screen, in order; this one is added.
+  fields: LineField[];
+  showProgress: () => void;
+  setStatus: (text: string, look?: string) => void;
+}) {
+  const { english, block, at, fields, showProgress, setStatus } = line;
+  const label = labelOf(english);
+  const input = el("input", {
     type: "text",
     value: block[at]!,
     lang: "nl",
     spellcheck: true,
     autocomplete: "off",
   });
-  field.setAttribute("aria-labelledby", label.id);
-  field.addEventListener("input", () => {
-    block[at] = field.value;
-    onChange();
+  input.setAttribute("aria-labelledby", label.id);
+  const hint = el("span", {
+    className: "copied",
+    textContent: msg("translationCopiedLine"),
+    hidden: true,
   });
-  const fieldsFromHere = () => {
-    const all = [
-      ...field.closest(".body")!.querySelectorAll<HTMLInputElement>("input"),
-    ];
-    return all.slice(all.indexOf(field));
+  hint.id = `${label.id}-copied`;
+  const field: LineField = {
+    english,
+    dutch: block[at]!,
+    copyOf: null,
+    input,
+    set: (dutch, copyOf) => {
+      if (input.value !== dutch) {
+        input.value = dutch;
+      }
+      field.dutch = dutch;
+      block[at] = dutch;
+      // Emptied along with the line it was copied from, it is an ordinary empty field again.
+      field.copyOf = dutch.trim() ? copyOf : null;
+      hint.hidden = !field.copyOf;
+      if (field.copyOf) {
+        input.setAttribute("aria-describedby", hint.id);
+      } else {
+        input.removeAttribute("aria-describedby");
+      }
+    },
   };
-  field.addEventListener("keydown", (e) => {
+  fields.push(field);
+  const copyToRepeats = (from: LineField) => {
+    for (const repeat of repeatsOf(fields, from)) {
+      repeat.set(from.dutch, from);
+    }
+  };
+  const fieldsFromHere = () => fields.slice(fields.indexOf(field));
+
+  input.addEventListener("input", () => {
+    field.set(input.value, null);
+    showProgress();
+  });
+  // Fires when someone leaves a field they changed, so half a word is never copied.
+  input.addEventListener("change", () => {
+    copyToRepeats(field);
+    showProgress();
+  });
+  input.addEventListener("keydown", (e) => {
     // Not the Enter that picks a suggestion of an input method.
     if (e.key === "Enter" && !e.isComposing) {
       e.preventDefault();
-      fieldsFromHere()[1]?.focus();
+      fieldsFromHere()[1]?.input.focus();
     }
   });
   // Several lines fill the fields below too, so a whole verse can be pasted at once.
-  field.addEventListener("paste", (e) => {
+  input.addEventListener("paste", (e) => {
     const lines = pastedLines(e.clipboardData?.getData("text") ?? "");
-    if (lines.length < 2 || field.readOnly) {
+    if (lines.length < 2 || input.readOnly) {
       return;
     }
     e.preventDefault();
-    const fields = fieldsFromHere().slice(0, lines.length);
-    fields.forEach((f, i) => {
-      f.value = lines[i]!;
-      f.dispatchEvent(new Event("input"));
-    });
-    fields.at(-1)!.focus();
-    if (lines.length > fields.length) {
-      onExtra(lines.length - fields.length);
+    const filled = fieldsFromHere().slice(0, lines.length);
+    filled.forEach((f, i) => f.set(lines[i]!, null));
+    filled.forEach(copyToRepeats);
+    filled.at(-1)!.input.focus();
+    showProgress();
+    const extra = lines.length - filled.length;
+    if (extra > 0) {
+      setStatus(msg("translationPasteExtra", [String(extra)]), "error");
     }
   });
-  return el("div", { className: "row" }, label, field);
+  return el(
+    "div",
+    { className: "row" },
+    label,
+    el("div", { className: "field" }, input, hint),
+  );
 }
 
 function sectionOf(
   row: Row,
-  canEdit: boolean,
-  onChange: () => void,
-  setStatus: (text: string, look?: string) => void,
+  rowFor: (english: string, block: string[], at: number) => HTMLElement,
 ) {
-  const onExtra = (count: number) =>
-    setStatus(msg("translationPasteExtra", [String(count)]), "error");
   const blocks = row.lyrics.map((lines, i) =>
     el(
       "div",
       { className: "block" },
-      ...lines.map((line, k) =>
-        rowOf(line, row.dutch[i]!, k, canEdit, onChange, onExtra),
-      ),
+      ...lines.map((line, k) => rowFor(line, row.dutch[i]!, k)),
     ),
   );
   const nothing = el("p", {

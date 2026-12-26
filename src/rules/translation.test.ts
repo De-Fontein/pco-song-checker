@@ -5,8 +5,11 @@ import {
   lyricsSections,
   pairsOf,
   pastedLines,
+  repeatsOf,
   rowsOf,
+  songName,
   translationText,
+  type Field,
 } from "./translation.ts";
 
 const chart = [
@@ -167,4 +170,55 @@ test("text without a label is shown as left over, so saving never drops it unsee
     gone: true,
   });
   assert.equal(translationText(rows), dutch);
+});
+
+interface Line extends Field<Line> {
+  name: string;
+}
+const line = (name: string, english: string, dutch = ""): Line => ({
+  name,
+  english,
+  dutch,
+  copyOf: null,
+});
+
+test("a repeated line gets the same Dutch where nothing was typed", () => {
+  const first = line("first", "O night divine", "O heil'ge nacht");
+  const empty = line("empty", "O night divine,");
+  const typed = line("typed", "o night divine", "Die nacht, zo groot");
+  const other = line("other", "O night, O night divine");
+  const all = [first, empty, typed, other];
+  assert.deepEqual(
+    repeatsOf(all, first).map((f) => f.name),
+    ["empty"],
+  );
+});
+
+test("copies follow the line they came from, and no other", () => {
+  const first = line("first", "O night divine", "Nieuw");
+  const copy = { ...line("copy", "O night divine", "Oud"), copyOf: first };
+  const typed = line("typed", "O night divine", "Anders");
+  const all = [first, copy, typed];
+  assert.deepEqual(repeatsOf(all, first), [copy]);
+  assert.deepEqual(repeatsOf(all, typed), []);
+  first.dutch = "";
+  assert.deepEqual(repeatsOf(all, first), [copy], "also when it is emptied");
+});
+
+test("an emptied line isn't copied, and a line without words has no repeats", () => {
+  const empty = [line("a", "O night divine"), line("b", "O night divine")];
+  assert.deepEqual(repeatsOf(empty, empty[0]!), []);
+  const dots = [line("a", "...", "Ja"), line("b", "…")];
+  assert.deepEqual(repeatsOf(dots, dots[0]!), []);
+});
+
+test("the arrangement is named only when the title doesn't name it", () => {
+  assert.equal(
+    songName("O Holy Night (Keith & Kristyn Getty)", "Keith & Kristyn Getty"),
+    "O Holy Night (Keith & Kristyn Getty)",
+  );
+  assert.equal(
+    songName("Amazing Grace", "Alan Jackson"),
+    "Amazing Grace (Alan Jackson)",
+  );
 });

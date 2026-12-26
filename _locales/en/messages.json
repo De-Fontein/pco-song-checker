@@ -1257,6 +1257,9 @@
       }
     }
   },
+  "translationCopiedLine": {
+    "message": "Same as earlier"
+  },
   "translationDownload": {
     "message": "Download EN-NL.txt"
   },

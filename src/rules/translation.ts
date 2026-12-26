@@ -212,3 +212,25 @@ export function untranslatedLines(
     ? same.map(([, line]) => line)
     : [];
 }
+
+// A field on the translation screen. copyOf: the field its Dutch was copied from, until someone changes it.
+export type Field<F> = { english: string; dutch: string; copyOf: F | null };
+
+// The fields that get the same Dutch as this one: the same line of lyrics, still empty or copied from this one.
+// A repeated line can have other Dutch in the official translation, so what someone typed always stays.
+export function repeatsOf<F extends Field<F>>(fields: F[], from: F): F[] {
+  const line = letters(from.english);
+  return fields.filter(
+    (f) =>
+      f !== from &&
+      line !== "" &&
+      letters(f.english) === line &&
+      (f.copyOf === from || (!f.dutch.trim() && !!from.dutch.trim())),
+  );
+}
+
+// Many arrangements are named after the artist, whom some titles name too.
+export const songName = (title: string, arrangement: string): string =>
+  title.toLowerCase().includes(arrangement.trim().toLowerCase())
+    ? title
+    : `${title} (${arrangement})`;
