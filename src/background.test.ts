@@ -270,8 +270,8 @@ beforeEach(() => {
   docs = fakeApi();
   writes = [];
   rateLimited = 0;
-  // Amazing Grace's EN-NL file: its arrangement's third attachment, which fake-pco gives id 2.
-  files = { "2": amazingGrace.arrangements[0]!.bilingual!.text! };
+  // Amazing Grace's translation: its arrangement's third attachment, which fake-pco gives id 2.
+  files = { "2": amazingGrace.arrangements[0]!.translation!.text! };
   uploads = {};
   attachFails = false;
 });
@@ -618,32 +618,108 @@ test("a song says whether the user can edit it, so the panel offers fixes only t
   }
 });
 
-// Amazing Grace's EN-NL file is its arrangement's third attachment, so fake-pco gives it id 2.
-test("a song comes with the text of its EN-NL file", async () => {
-  files["2"] = "VERSE 1\r\nAmazing grace how sweet the sound";
+// Amazing Grace's translation is its arrangement's third attachment, so fake-pco gives it id 2.
+test("a song comes with the text of its translation", async () => {
+  files["2"] = "VERSE 1\r\nGenade, wat een mooi geluid";
   const reply = await send({ type: "loadSong", songId: amazingGrace.id });
   assert.equal(reply.kind, "loaded");
   assert.deepEqual(
-    reply.kind === "loaded" && reply.song.arrangements[0]!.bilingual,
+    reply.kind === "loaded" && reply.song.arrangements[0]!.translation,
     {
-      filename: "Amazing Grace EN-NL.txt",
-      text: "VERSE 1\r\nAmazing grace how sweet the sound",
+      text: "VERSE 1\r\nGenade, wat een mooi geluid",
     },
   );
   assert.deepEqual(writes, [], "opening a file is no write");
 });
 
-test("an EN-NL file that can't be read leaves its text out, and the song still loads", async () => {
+test("a translation that can't be read leaves its text out, and the song still loads", async () => {
   delete files["2"];
   const reply = await send({ type: "loadSong", songId: amazingGrace.id });
   assert.equal(reply.kind, "loaded");
   assert.deepEqual(
-    reply.kind === "loaded" && reply.song.arrangements[0]!.bilingual,
+    reply.kind === "loaded" && reply.song.arrangements[0]!.translation,
     {
-      filename: "Amazing Grace EN-NL.txt",
       text: null,
     },
   );
+});
+
+const oldTranslation = amazingGrace.arrangements[0]!.translation!.text;
+const saveTranslation = (before: string | null, text = "VERSE 1\nNieuw\n") =>
+  send({
+    type: "saveTranslation",
+    songId: amazingGrace.id,
+    arrangementId,
+    text,
+    before,
+  });
+const removeTranslation = () => {
+  const path = `${arrangementPath}/attachments?per_page=100`;
+  const list = docs[path]!.data as Entry[];
+  docs[path] = { data: list.filter((a) => a.id !== "2") };
+};
+
+test("a first translation is attached as NL.txt and comes back with the song", async () => {
+  permission("Editor");
+  removeTranslation();
+  const reply = await saveTranslation(null);
+  assert.deepEqual(
+    reply.kind === "loaded" && reply.song.arrangements[0]!.translation,
+    { text: "VERSE 1\nNieuw\n" },
+    "also while PCO can't serve the new file yet",
+  );
+  const posted = writes.find((w) => w.path.endsWith("/attachments"))!;
+  assert.deepEqual(posted.body, {
+    data: {
+      type: "Attachment",
+      attributes: {
+        file_upload_identifier: "upload-1",
+        filename: "NL.txt",
+      },
+    },
+  });
+  assert.equal(
+    new TextDecoder().decode(uploads["upload-1"]),
+    "VERSE 1\nNieuw\n",
+  );
+});
+
+test("a translation someone else changed or added meanwhile isn't overwritten", async () => {
+  permission("Editor");
+  for (const before of ["VERSE 1\nOud\n", null]) {
+    assert.deepEqual(await saveTranslation(before), { kind: "changed" });
+  }
+  assert.deepEqual(writes, []);
+});
+
+test("a translation that can't be read isn't overwritten", async () => {
+  permission("Editor");
+  delete files["2"];
+  const reply = await saveTranslation(oldTranslation);
+  assert.deepEqual(reply, {
+    kind: "failed",
+    error: "translationUnread NL.txt",
+  });
+  assert.deepEqual(writes, []);
+});
+
+test("people who can't edit songs can't save a translation", async () => {
+  permission("Viewer");
+  assert.deepEqual(await saveTranslation(oldTranslation), {
+    kind: "notEditor",
+  });
+  assert.deepEqual(writes, []);
+});
+
+test("a translation for an id that isn't a number is refused", async () => {
+  const reply = await send({
+    type: "saveTranslation",
+    songId: "../people/1",
+    arrangementId,
+    text: "",
+    before: null,
+  });
+  assert.equal(reply.kind, "failed");
 });
 
 // Slides: the checker's panel and the buttons both write them through the same path.
@@ -1244,4 +1320,12 @@ test("signed out, a plan check says so", async () => {
   store = {};
   assert.equal((await planSongs()).kind, "signedOut");
   assert.equal((await planSong(second)).kind, "signedOut");
+});
+
+// Last in this file: the saved text is remembered under the attachment's id for a minute.
+test("saving again overwrites the file it was opened with", async () => {
+  permission("Editor");
+  const reply = await saveTranslation(oldTranslation);
+  assert.equal(reply.kind, "loaded");
+  assert.ok(!writes.some((w) => w.method === "DELETE"));
 });

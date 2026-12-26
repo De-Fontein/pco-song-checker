@@ -1,7 +1,7 @@
 import { fingerprintIn, madeByUs } from "./propresenter/slides.ts";
-import { bilingualFileOf } from "./rules/bilingual.ts";
 import { sungText } from "./rules/chart.ts";
 import { defaults } from "./rules/settings.ts";
+import { translationName } from "./rules/translation.ts";
 import type {
   Arrangement,
   Attachment,
@@ -54,7 +54,7 @@ type NameAttributes = { name: string };
 export type Get = (path: string) => Promise<Doc>;
 // Guesses the language of the sung lyrics; null when it can't.
 export type Detect = (text: string) => Promise<Language | null>;
-// A downloaded attachment: the EN-NL file is read as text, a .pro file as bytes. Each platform decodes the text
+// A downloaded attachment: the translation is read as text, a .pro file as bytes. Each platform decodes the text
 // with its own tools, since Apps Script has no TextDecoder.
 export type Content = { text(): string; bytes(): Uint8Array };
 // The content of an attachment; null when it can't be read.
@@ -103,45 +103,50 @@ const attachment = (a: Resource<AttachmentAttributes>): Attachment => ({
   contentType: a.attributes.content_type,
 });
 
-async function loadBilingual(
+// Files the extension just attached: PCO only lets a file be downloaded a few seconds later, and the song is loaded
+// again right away. Not kept for longer, since PCO gives a new file with the same name the same id.
+const JUST_ATTACHED_MS = 60_000;
+type Recent = { value: string; until: number };
+const recentFingerprints = new Map<string, Recent>();
+const recentTranslations = new Map<string, Recent>();
+const rememberIn =
+  (recent: Map<string, Recent>) => (attachmentId: string, value: string) =>
+    recent.set(attachmentId, { value, until: Date.now() + JUST_ATTACHED_MS });
+export const rememberFingerprint = rememberIn(recentFingerprints);
+export const rememberTranslation = rememberIn(recentTranslations);
+
+function recentValue(recent: Map<string, Recent>, id: string) {
+  const known = recent.get(id);
+  return known && Date.now() < known.until ? known.value : undefined;
+}
+
+async function loadTranslation(
   read: Read,
   files: Resource<AttachmentAttributes>[],
-): Promise<Arrangement["bilingual"]> {
-  const filename = bilingualFileOf(files.map((f) => f.attributes.filename));
-  const file =
-    filename && files.find((f) => f.attributes.filename === filename);
+): Promise<Arrangement["translation"]> {
+  const file = files.find((f) => f.attributes.filename === translationName);
   if (!file) {
     return null;
   }
+  const recent = recentValue(recentTranslations, file.id);
+  if (recent !== undefined) {
+    return { text: recent };
+  }
   const content = await read(file.id);
-  return { filename, text: content && content.text() };
+  return { text: content && content.text() };
 }
 
 const isSlidesFile = (f: Resource<AttachmentAttributes>) =>
   /\.pro$/i.test(f.attributes.filename);
-
-// Files the extension just attached: PCO only lets a file be downloaded a few seconds later, and the song is loaded
-// again right away. Not kept for longer, since PCO gives a new file with the same name the same id.
-const JUST_ATTACHED_MS = 60_000;
-const justAttached = new Map<string, { fingerprint: string; until: number }>();
-
-export const rememberFingerprint = (
-  attachmentId: string,
-  fingerprint: string,
-) =>
-  justAttached.set(attachmentId, {
-    fingerprint,
-    until: Date.now() + JUST_ATTACHED_MS,
-  });
 
 // The fingerprint in an attached .pro file; undefined when it couldn't be downloaded.
 async function fingerprintOfFile(
   read: Read,
   id: string,
 ): Promise<string | null | undefined> {
-  const recent = justAttached.get(id);
-  if (recent && Date.now() < recent.until) {
-    return recent.fingerprint;
+  const recent = recentValue(recentFingerprints, id);
+  if (recent !== undefined) {
+    return recent;
   }
   const content = await read(id);
   return content ? fingerprintIn(content.bytes()) : undefined;
@@ -234,7 +239,7 @@ async function loadArrangement(
     keys: loadedKeys,
     attachments: files.map(attachment),
     language,
-    bilingual: await loadBilingual(read, files),
+    translation: await loadTranslation(read, files),
     slides: await loadSlides(read, files),
   };
 }
@@ -268,7 +273,7 @@ export function tagsWithControle(
 }
 
 // One song with its tags, arrangements, keys and attachments; about 4 + 4 per arrangement API calls, plus a read
-// of each EN-NL file and of the newest .pro file.
+// of each translation and of the newest .pro file.
 // arrangementId limits the arrangements to that one (null: none), to save calls.
 export async function loadSong(
   get: Get,

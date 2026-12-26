@@ -26,7 +26,6 @@ const only = (severities: Severities) => ({
     ruleCopyrightSplit: "none",
     ruleOrigineelKey: "none",
     ruleControleChecked: "none",
-    ruleBilingualName: "none",
     ruleSlidesMissing: "none",
     ...severities,
   } as Severities,
@@ -123,7 +122,7 @@ test("a song with a file that couldn't be read isn't good but not fully checked"
     arrangements: [
       {
         ...sung!,
-        bilingual: { ...sung!.bilingual!, text: null },
+        translation: { text: null },
         slides: "unread" as const,
       },
     ],

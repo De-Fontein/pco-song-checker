@@ -14,6 +14,13 @@ export function pageFromUrl(url: string): Page | null {
     : null;
 }
 
+// Opens the translation screen in the lyrics & chords editor, for a link from another page.
+const translationHash = "#pcsc-translation";
+export const translationUrl = (songId: string, arrangementId: string) =>
+  `/songs/${songId}/arrangements/${arrangementId}/chord_chart/edit${translationHash}`;
+export const asksForTranslation = (url: string) =>
+  !!pageFromUrl(url)?.editor && new URL(url).hash === translationHash;
+
 // The service plan page, where the ProPresenter export button goes.
 export function planIdFromUrl(url: string): string | null {
   return new URL(url).pathname.match(/^\/plans\/(\d+)\/?$/)?.[1] ?? null;

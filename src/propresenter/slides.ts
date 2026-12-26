@@ -8,6 +8,7 @@ import {
 } from "../rules/chart.ts";
 import { defaults } from "../rules/settings.ts";
 import { taalOf } from "../rules/song.ts";
+import { pairsOf } from "../rules/translation.ts";
 import type { Arrangement, Song } from "../rules/types.ts";
 import { encode, fieldIn, type Message } from "./proto.ts";
 import {
@@ -30,7 +31,7 @@ export type SlidesSong = Pick<
 >;
 export type SlidesArrangement = Pick<
   Arrangement,
-  "name" | "sequence" | "lyrics" | "bilingual"
+  "name" | "sequence" | "lyrics" | "translation"
 >;
 export type Slides = { filename: string; bytes: Uint8Array; id: string };
 
@@ -62,22 +63,9 @@ const uuidOf = (text: string) => {
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
 };
 
-// What an arrangement's slides are made from: the lyrics, one text box a slide, or an English song's EN-NL file,
-// whose English block and the Dutch block after it share a slide. null when that file couldn't be read: no slides
-// then, rather than English-only ones that would replace the bilingual slides.
-function sourceOf(
-  song: SlidesSong,
-  arrangement: SlidesArrangement,
-): { text: string; boxes: 1 | 2 } | null {
-  const file = taalOf(song) === "en" ? arrangement.bilingual : null;
-  if (!file) {
-    return { text: arrangement.lyrics, boxes: 1 };
-  }
-  if (file.text === null) {
-    return null;
-  }
-  return { text: file.text.replace(/^\uFEFF/, ""), boxes: 2 };
-}
+// Only an English song's slides show the translation.
+const translationOf = (song: SlidesSong, arrangement: SlidesArrangement) =>
+  taalOf(song) === "en" ? arrangement.translation : null;
 
 // The presentation's UUID is a fingerprint of everything the slides are made from, so the checker can tell from
 // an attached file whether the song changed since. Of the sequence only the spelling of the group names counts:
@@ -86,7 +74,7 @@ export function fingerprintOf(
   song: SlidesSong,
   arrangement: SlidesArrangement,
 ): string {
-  const source = sourceOf(song, arrangement);
+  const translation = translationOf(song, arrangement);
   const madeFrom = [
     generation,
     styleHash,
@@ -97,7 +85,7 @@ export function fingerprintOf(
     arrangement.name,
     groupsOf(song, arrangement)?.map((group) => group.name),
     arrangement.lyrics,
-    ...(source?.boxes === 2 ? [source.text] : []),
+    ...(translation ? [translation.text] : []),
   ];
   return OURS + uuidOf(JSON.stringify(madeFrom)).slice(OURS.length);
 }
@@ -118,8 +106,10 @@ export function fingerprintIn(bytes: Uint8Array): string | null {
 }
 
 // ProPresenter names the presentation after the file. Only what Windows or a Mac can't store in a file name changes.
-export const slidesFilename = (title: string) =>
-  `${title.trim().replace(/[\\/:*?"<>|]/g, "-")}.pro`;
+const safeName = (title: string) => title.trim().replace(/[\\/:*?"<>|]/g, "-");
+export const slidesFilename = (title: string) => `${safeName(title)}.pro`;
+export const bilingualFilename = (title: string) =>
+  `${safeName(title)} (EN-NL).txt`;
 
 // Cocoa RTF, as ProPresenter writes it: backslash and braces escaped, every non-ASCII character as \uN.
 // RTF counts in UTF-16 units, as signed 16-bit numbers.
@@ -169,38 +159,34 @@ type Section = { name: string; blocks: string[][] };
 // ProPresenter shows nothing for an empty box, so an empty slide holds an invisible character.
 const emptyBox = ["\u200E"];
 
-// Consecutive blocks share a slide, one block a box. A section without lyrics gets one empty slide.
-function slidesIn(blocks: string[][], boxes: 1 | 2): Slide[] {
-  const filled = blocks.length
-    ? blocks
-    : Array.from({ length: boxes }, () => emptyBox);
-  const slides: Slide[] = [];
-  for (let i = 0; i < filled.length; i += boxes) {
-    // groupsOf only passes a number of blocks that the boxes divide.
-    slides.push(filled.slice(i, i + boxes) as Slide);
-  }
-  return slides;
-}
-
-// The slides of each section: a block is the lines between blank lines.
+// The slides of each section: a block is the lines between blank lines, and a section without lyrics gets one empty
+// slide. The Dutch block shares the slide of its English one. null when a translation can't be read, doesn't match
+// the lyrics or isn't finished: no slides then, rather than English-only ones that would replace good bilingual ones.
 export function groupsOf(
   song: SlidesSong,
   arrangement: SlidesArrangement,
 ): Group[] | null {
-  const source = sourceOf(song, arrangement);
-  // The lyrics must give slides too, so the header rules on them always explain why there are none.
-  if (!source || !sectionsIn(arrangement.lyrics, arrangement.sequence)) {
+  const sections = sectionsIn(arrangement.lyrics, arrangement.sequence);
+  if (!sections) {
     return null;
   }
-  const sections = sectionsIn(source.text, arrangement.sequence);
-  // An English block without its Dutch one: ruleBilingualPairs reports it.
-  if (!sections || sections.some((s) => s.blocks.length % source.boxes)) {
-    return null;
+  const translation = translationOf(song, arrangement);
+  if (!translation) {
+    return sections.map(({ name, blocks }) => ({
+      name,
+      slides: blocks.length ? blocks.map((b): Slide => [b]) : [[emptyBox]],
+    }));
   }
-  return sections.map((s) => ({
-    name: s.name,
-    slides: slidesIn(s.blocks, source.boxes),
-  }));
+  const pairs =
+    translation.text === null ? null : pairsOf(sections, translation.text);
+  return (
+    pairs?.map(([{ name, blocks }, dutch]) => ({
+      name,
+      slides: blocks.length
+        ? blocks.map((b, i): Slide => [b, dutch.blocks[i]!])
+        : [[emptyBox, emptyBox]],
+    })) ?? null
+  );
 }
 
 function sectionsIn(lyrics: string, sequence: string[]): Section[] | null {

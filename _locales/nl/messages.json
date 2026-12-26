@@ -350,46 +350,46 @@
     "message": "Volgorde en labels komen niet overeen"
   },
   "ruleBilingualFile": {
-    "message": "Voeg een EN-NL.txt-bestand toe aan het arrangement, met de Engelse en Nederlandse liedtekst. De Nederlandse vertaling op de slides komt uit dit bestand."
+    "message": "Voeg de Nederlandse vertaling toe met de knop Vertaling in de editor voor de liedtekst en akkoorden. De slides tonen die onder het Engels. Zonder vertaling staat er alleen Engels op."
   },
   "ruleBilingualFileTitle": {
-    "message": "EN-NL.txt-bestand ontbreekt"
-  },
-  "ruleBilingualName": {
-    "message": "Geef het bestand met de Engelse en Nederlandse liedtekst precies de naam EN-NL.txt."
-  },
-  "ruleBilingualNameTitle": {
-    "message": "EN-NL.txt-bestand heeft een verkeerde naam"
-  },
-  "ruleBilingualPairs": {
-    "message": "Zet na elk Engels blok een lege regel en de Nederlandse vertaling. Beide blokken moeten evenveel regels hebben."
-  },
-  "ruleBilingualPairsTitle": {
-    "message": "Engels en Nederlands lopen niet gelijk in EN-NL.txt"
-  },
-  "ruleBilingualEnglish": {
-    "message": "Maak de Engelse regels in EN-NL.txt gelijk aan de liedtekst van dit arrangement, met dezelfde regeleindes."
-  },
-  "ruleBilingualEnglishTitle": {
-    "message": "Engels in EN-NL.txt is anders dan de liedtekst"
+    "message": "NL.txt-bestand ontbreekt"
   },
   "ruleBilingualHeaders": {
-    "message": "Gebruik in EN-NL.txt dezelfde labels als in de liedtekst, in dezelfde volgorde."
+    "message": "Gebruik in de vertaling (NL.txt) dezelfde labels als in de liedtekst, in dezelfde volgorde. Tot die tijd kunnen er geen slides worden gemaakt."
   },
   "ruleBilingualHeadersTitle": {
-    "message": "Labels in EN-NL.txt zijn anders dan in de liedtekst"
+    "message": "Labels in de vertaling zijn anders dan in de liedtekst"
+  },
+  "ruleBilingualPairs": {
+    "message": "Geef de vertaling (NL.txt) dezelfde blokken als de liedtekst, elk met evenveel regels. Tot die tijd kunnen er geen slides worden gemaakt."
+  },
+  "ruleBilingualPairsTitle": {
+    "message": "Vertaling loopt niet gelijk met de liedtekst"
+  },
+  "ruleBilingualUnfinished": {
+    "message": "Vertaal de lege regels in deze gedeeltes. Tot die tijd kunnen er geen slides worden gemaakt."
+  },
+  "ruleBilingualUnfinishedTitle": {
+    "message": "Vertaling is niet af"
+  },
+  "ruleBilingualUntranslated": {
+    "message": "Vertaal deze regels: ze zijn hetzelfde als in de liedtekst. Hoogstens een kwart van de regels mag hetzelfde zijn."
+  },
+  "ruleBilingualUntranslatedTitle": {
+    "message": "Te veel Engels in de vertaling"
   },
   "ruleBilingualBlankLines": {
-    "message": "Verwijder de spaties en tabs uit de lege regels. Anders maakt ProPresenter van twee slides één slide."
+    "message": "Verwijder de spaties en tabs uit de lege regels in NL.txt."
   },
   "ruleBilingualBlankLinesTitle": {
-    "message": "Spaties of tabs op een lege regel in EN-NL.txt"
+    "message": "Spaties of tabs op een lege regel in NL.txt"
   },
   "ruleBilingualUnread": {
     "message": "Het bestand kon niet worden gelezen. Open het lied later opnieuw."
   },
   "ruleBilingualUnreadTitle": {
-    "message": "EN-NL.txt niet gecontroleerd"
+    "message": "NL.txt niet gecontroleerd"
   },
   "ruleSlides": {
     "message": "De ProPresenter-slides zijn up-to-date."
@@ -643,7 +643,7 @@
     "message": "Al up-to-date"
   },
   "slidesNoSlides": {
-    "message": "Geen labels, of liedtekst boven het eerste label"
+    "message": "Geen labels, liedtekst boven het eerste label, of een vertaling die niet af is of niet bij de liedtekst past"
   },
   "slidesNoArrangement": {
     "message": "Geen arrangement gekozen in het plan"
@@ -689,5 +689,111 @@
         "content": "$1"
       }
     }
+  },
+  "translation": {
+    "message": "Vertaling"
+  },
+  "translationTitle": {
+    "message": "Nederlandse vertaling"
+  },
+  "translationCount": {
+    "message": "$DONE$ van $TOTAL$ regels vertaald",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "translationNothing": {
+    "message": "Geen liedtekst, dus er is niets te vertalen."
+  },
+  "translationLeftover": {
+    "message": "Deze regels passen niet meer bij de liedtekst. Kopieer wat je nog nodig hebt: na het opslaan zijn ze weg."
+  },
+  "translationLyricsNotSaved": {
+    "message": "De liedtekst is nog niet opgeslagen. Planning Center slaat die op kort nadat je stopt met typen."
+  },
+  "translationNoLabels": {
+    "message": "Voeg eerst de liedtekst toe, met een label boven elk gedeelte, zoals VERSE 1 of CHORUS."
+  },
+  "translationNoArrangement": {
+    "message": "Dit arrangement is niet gevonden. Ververs de pagina."
+  },
+  "translationNone": {
+    "message": "Dit arrangement heeft nog geen vertaling."
+  },
+  "translationUnread": {
+    "message": "$FILE$ kon niet worden gelezen. Probeer het zo opnieuw.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationSave": {
+    "message": "Opslaan"
+  },
+  "translationSaving": {
+    "message": "Opslaan…"
+  },
+  "translationCancel": {
+    "message": "Annuleren"
+  },
+  "translationClose": {
+    "message": "Sluiten"
+  },
+  "translationDiscardQuestion": {
+    "message": "Je wijzigingen weggooien?"
+  },
+  "translationDiscard": {
+    "message": "Weggooien"
+  },
+  "translationKeep": {
+    "message": "Verder bewerken"
+  },
+  "translationChanged": {
+    "message": "Niet opgeslagen: iemand anders heeft $FILE$ gewijzigd nadat je dit opende. Kopieer je tekst, sluit dit en open het opnieuw.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationCopy": {
+    "message": "Mijn tekst kopiëren"
+  },
+  "translationCopied": {
+    "message": "Gekopieerd"
+  },
+  "translationFailed": {
+    "message": "Er ging iets mis: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationNotEditor": {
+    "message": "Alleen Editors en Administrators van liederen kunnen een vertaling opslaan."
+  },
+  "translationSignIn": {
+    "message": "Je bent uitgelogd. Sluit dit, log in met de knop bovenaan en open het opnieuw."
+  },
+  "translationPasteExtra": {
+    "message": "De laatste $COUNT$ geplakte regels pasten niet",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationDownload": {
+    "message": "EN-NL.txt downloaden"
+  },
+  "translationStillFits": {
+    "message": "Controleer ook of de vertaling nog past."
   }
 }

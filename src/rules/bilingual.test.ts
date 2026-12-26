@@ -1,14 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bilingualFileOf, bilingualRules as checks } from "./bilingual.ts";
-import { withSeverities } from "./severity.ts";
+import { bilingualRules as checks } from "./bilingual.ts";
 import { amazingGrace } from "./fixtures/amazing-grace.ts";
 import { defaults } from "./settings.ts";
+import { withSeverities } from "./severity.ts";
 import type { Arrangement, Finding, Song } from "./types.ts";
-
-// With the default severities, as the checker shows them.
-const bilingualRules = (...args: Parameters<typeof checks>) =>
-  withSeverities(checks(...args), {});
 
 const chart = [
   "INTRO",
@@ -16,217 +12,163 @@ const chart = [
   "VERSE 1",
   "Amazing grace how sweet the sound",
   "That saved a wretch like me",
+  "",
   "I once was lost but now am found",
   "Was blind but now I see",
   "",
   "VERSE 2",
   "'Twas grace that taught my heart to fear",
   "And grace my fears relieved",
-  "",
-  "OUTRO",
-  "",
 ].join("\r\n");
-
-// The format of the EN-NL files in PCS: CRLF, an English block then its Dutch block, invisible characters for empty slides.
-const fileLines = [
+const lines = [
   "INTRO",
-  "\u200E ",
-  "",
-  "\u200E ",
   "",
   "VERSE 1",
-  "Amazing grace how sweet the sound",
-  "That saved a wretch like me",
+  "Genade, wat een mooi geluid",
+  "dat mij het leven gaf",
   "",
-  "Genade, zo oneindig groot,",
-  "dat ik, verloren mens,",
-  "",
-  "I once was lost but now am found",
-  "Was blind but now I see",
-  "",
-  "nu vrij ben van de dood,",
-  "en weer Gods liefde ken.",
+  "Ik was verdwaald, nu thuisgebracht",
+  "was blind, maar zie weer licht",
   "",
   "VERSE 2",
-  "\u2019Twas grace that taught my heart to fear\t",
-  "And grace my fears relieved",
-  "",
-  "Genade leerde mij ontzag",
-  "en nam mijn angst weer weg",
-  "",
-  "OUTRO",
-  "\u3164",
-  "",
-  "\u3164",
+  "Genade gaf mij diep ontzag",
+  "en nam mijn angsten weg",
 ];
-const file = (lines: string[] = fileLines) => lines.join("\r\n");
-const replaced = (from: string, to: string[]) =>
-  fileLines.flatMap((l) => (l === from ? to : [l]));
+const file = lines.join("\r\n");
 
-const base: Arrangement = {
-  ...amazingGrace.arrangements[0]!,
-  chordChart: chart,
-  bilingual: { filename: "EN-NL.txt", text: file() },
-};
 const findings = (
-  a: Partial<Arrangement> = {},
+  text: string | null | undefined,
   song: Partial<Song> = {},
-): Finding[] =>
-  bilingualRules({ ...base, ...a }, { ...amazingGrace, ...song }, defaults);
-const finding = (rule: string, a: Partial<Arrangement> = {}) =>
-  findings(a).find((f) => f.rule === rule);
-const withText = (text: string) => ({
-  bilingual: { filename: "EN-NL.txt", text },
+): Finding[] => {
+  const a: Arrangement = {
+    ...amazingGrace.arrangements[0]!,
+    chordChart: chart,
+    translation: text === undefined ? null : { text },
+  };
+  return withSeverities(
+    checks(a, { ...amazingGrace, ...song }, defaults),
+    defaults.severities,
+  );
+};
+const failed = (text: string) =>
+  findings(text).filter((f) => f.status !== "pass");
+
+test("only English songs need a translation", () => {
+  assert.deepEqual(findings(undefined, { taal: "Nederlands" }), []);
+  assert.deepEqual(findings(undefined, { taal: "Overig" }), []);
 });
 
-test("only English songs need the file", () => {
-  assert.deepEqual(findings({ bilingual: null }, { taal: "Nederlands" }), []);
-  assert.deepEqual(findings({ bilingual: null }, { taal: "Overig" }), []);
-});
-
-test("an English arrangement without the file is an error, and nothing else is checked", () => {
-  assert.deepEqual(findings({ bilingual: null }), [
-    { rule: "ruleBilingualFile", status: "error" },
+test("a song without a translation gets a warning, since not every song has one", () => {
+  assert.deepEqual(findings(undefined), [
+    { rule: "ruleBilingualFile", status: "warning" },
   ]);
 });
 
-test("a file in the right format passes every rule", () => {
-  const failed = findings().filter((f) => f.status !== "pass");
-  assert.deepEqual(failed, []);
+test("a translation that matches passes every rule", () => {
   assert.deepEqual(
-    findings().map((f) => f.rule),
+    findings(file).map((f) => [f.rule, f.status]),
     [
-      "ruleBilingualFile",
-      "ruleBilingualName",
-      "ruleBilingualPairs",
-      "ruleBilingualEnglish",
-      "ruleBilingualHeaders",
-      "ruleBilingualBlankLines",
+      ["ruleBilingualFile", "pass"],
+      ["ruleBilingualHeaders", "pass"],
+      ["ruleBilingualPairs", "pass"],
+      ["ruleBilingualUnfinished", "pass"],
+      ["ruleBilingualUntranslated", "pass"],
+      ["ruleBilingualBlankLines", "pass"],
     ],
   );
-});
-
-test("another name is a warning naming the file, and its content is still checked", () => {
-  const old = "Amazing Grace (ENG-NL).txt";
-  const all = findings({ bilingual: { filename: old, text: file() } });
-  assert.deepEqual(
-    all.find((f) => f.rule === "ruleBilingualName"),
-    { rule: "ruleBilingualName", status: "warning", details: [old] },
-  );
-  assert.equal(
-    all.find((f) => f.rule === "ruleBilingualPairs")?.status,
-    "pass",
-  );
+  assert.deepEqual(failed("\uFEFF" + lines.join("\n")), []);
 });
 
 test("a file that couldn't be read says so and skips the content rules", () => {
-  assert.deepEqual(
-    findings({ bilingual: { filename: "EN-NL.txt", text: null } }),
-    [
-      { rule: "ruleBilingualFile", status: "pass" },
-      { rule: "ruleBilingualName", status: "pass" },
-      { rule: "ruleBilingualUnread", status: "info" },
-    ],
-  );
+  assert.deepEqual(findings(null), [
+    { rule: "ruleBilingualFile", status: "pass" },
+    { rule: "ruleBilingualUnread", status: "info" },
+  ]);
 });
 
-test("a Dutch block with a line too few is an error naming the section", () => {
-  const text = file(fileLines.filter((l) => l !== "dat ik, verloren mens,"));
-  assert.deepEqual(finding("ruleBilingualPairs", withText(text)), {
+test("another number of lines or blocks is an error naming the section", () => {
+  const error = {
     rule: "ruleBilingualPairs",
     status: "error",
     details: ["VERSE 1"],
-  });
-});
-
-test("an English block without its Dutch block is an error", () => {
-  const dutch = ["Genade leerde mij ontzag", "en nam mijn angst weer weg"];
-  const text = file(fileLines.filter((l) => !dutch.includes(l)));
-  assert.deepEqual(finding("ruleBilingualPairs", withText(text))?.details, [
-    "VERSE 2",
+  };
+  const lineShort = file.replace("dat mij het leven gaf\r\n", "");
+  const oneBlock = file.replace("gaf\r\n\r\n", "gaf\r\n");
+  const lyricsUnderIntro = file.replace("INTRO", "INTRO\r\nGenade");
+  assert.deepEqual(failed(lineShort), [error]);
+  assert.deepEqual(failed(oneBlock), [error]);
+  assert.deepEqual(failed(lyricsUnderIntro), [
+    { ...error, details: ["INTRO"] },
   ]);
 });
 
-test("English lines that differ from the lyrics are an error naming the section", () => {
-  const changed = file(
-    replaced("Was blind but now I see", ["Was blind but now I sing"]),
-  );
-  assert.deepEqual(finding("ruleBilingualEnglish", withText(changed)), {
-    rule: "ruleBilingualEnglish",
-    status: "error",
-    details: ["VERSE 1"],
-  });
-});
-
-test("a lyrics line split in two in the file counts as different", () => {
-  const split = file(
-    replaced("And grace my fears relieved", ["And grace", "my fears relieved"]),
-  );
-  assert.deepEqual(finding("ruleBilingualEnglish", withText(split))?.details, [
-    "VERSE 2",
+test("a line that isn't translated yet is an error naming the section", () => {
+  assert.deepEqual(failed(file.replace("en nam mijn angsten weg", "\u200E")), [
+    {
+      rule: "ruleBilingualUnfinished",
+      status: "error",
+      details: ["VERSE 2"],
+    },
   ]);
 });
 
-test("headers missing from the file or in another order are an error", () => {
-  const noOutro = file(fileLines.slice(0, fileLines.indexOf("OUTRO") - 1));
-  assert.deepEqual(finding("ruleBilingualHeaders", withText(noOutro)), {
-    rule: "ruleBilingualHeaders",
-    status: "error",
-    details: ["OUTRO"],
-  });
-  const verse1 = fileLines.slice(5, 18);
-  const verse2 = fileLines.slice(18, 25);
+test("other labels, another order or text above them are an error", () => {
+  const rule = "ruleBilingualHeaders";
+  assert.deepEqual(failed(file.replace("INTRO\r\n\r\n", "")), [
+    { rule, status: "error", details: ["INTRO"] },
+  ]);
   const swapped = [
-    ...fileLines.slice(0, 5),
-    ...verse2,
-    ...verse1,
-    ...fileLines.slice(25),
+    ...lines.slice(2, 9),
+    ...lines.slice(0, 2),
+    ...lines.slice(9),
   ];
-  assert.equal(
-    finding("ruleBilingualHeaders", withText(file(swapped)))?.status,
-    "error",
-  );
+  assert.deepEqual(failed(swapped.join("\n")), [{ rule, status: "error" }]);
+  assert.deepEqual(failed("Genade\r\n" + file), [{ rule, status: "error" }]);
 });
 
-test("a line of only tabs or spaces where a blank line belongs is an error", () => {
-  const lines = [...fileLines];
-  lines[8] = "\t\t";
-  assert.deepEqual(finding("ruleBilingualBlankLines", withText(file(lines))), {
-    rule: "ruleBilingualBlankLines",
-    status: "error",
-    details: ["VERSE 1"],
-  });
-  assert.equal(
-    finding("ruleBilingualPairs", withText(file(lines)))?.status,
-    "pass",
-    "the blocks are still read as a person sees them",
-  );
+test("a line of only tabs or spaces is an error, but still separates blocks", () => {
+  assert.deepEqual(failed(file.replace("gaf\r\n\r\n", "gaf\r\n\t \r\n")), [
+    {
+      rule: "ruleBilingualBlankLines",
+      status: "error",
+      details: ["VERSE 1"],
+    },
+  ]);
 });
 
-test("a byte order mark and LF line endings change nothing", () => {
-  const text = "\uFEFF" + fileLines.join("\n");
-  assert.deepEqual(
-    findings(withText(text)).filter((f) => f.status !== "pass"),
-    [],
+test("up to a quarter of the different lines may be the same as the lyrics", () => {
+  // Six lines: one is 17%, two are 33%.
+  const one = file.replace(
+    "dat mij het leven gaf",
+    "that saved a wretch, like me!",
   );
+  assert.deepEqual(failed(one), []);
+  const two = one.replace(
+    "was blind, maar zie weer licht",
+    "Was blind but now I see",
+  );
+  assert.deepEqual(failed(two), [
+    {
+      rule: "ruleBilingualUntranslated",
+      status: "error",
+      details: ["that saved a wretch, like me!", "Was blind but now I see"],
+    },
+  ]);
 });
 
-test("the file is EN-NL.txt, or else an older name with both languages in it", () => {
-  assert.equal(
-    bilingualFileOf(["Song (EN-NL).txt", "EN-NL.txt", "lead.pdf"]),
-    "EN-NL.txt",
-  );
-  assert.equal(
-    bilingualFileOf([
-      "Rejoice (Nederlandse vertaling).txt",
-      "Rejoice ENG-NL.txt",
-    ]),
-    "Rejoice ENG-NL.txt",
-  );
-  assert.equal(
-    bilingualFileOf(["Above all NED-ENG.txt"]),
-    "Above all NED-ENG.txt",
-  );
-  assert.equal(bilingualFileOf(["Vader en zoon.txt", "EN-NL.pdf"]), undefined);
-  assert.equal(bilingualFileOf([]), undefined);
+test("exactly a quarter passes, and a repeated line counts once", () => {
+  const songOf = (chordChart: string, text: string) =>
+    checks(
+      {
+        ...amazingGrace.arrangements[0]!,
+        chordChart,
+        translation: { text },
+      },
+      amazingGrace,
+      defaults,
+    ).find((c) => c.rule === "ruleBilingualUntranslated")!.passed;
+  const english = "CHORUS\nHallelujah\nHallelujah\n\nOne\nTwo\n\nThree";
+  const dutch = "CHORUS\nHallelujah\nHallelujah\n\nEen\nTwee\n\nDrie";
+  assert.equal(songOf(english, dutch), true);
+  assert.equal(songOf(english, dutch.replace("Drie", "Twee")), false);
 });

@@ -3,15 +3,17 @@ import type { Reply } from "./background.ts";
 import { accountButtons } from "./account.ts";
 import { ask } from "./ask.ts";
 import { clearMarks, replaceText, selectMark, showMarks } from "./marks.ts";
-import { pageFromUrl } from "./page.ts";
+import { asksForTranslation, pageFromUrl, translationUrl } from "./page.ts";
 import { fixableFindings, type Fixable } from "./rules/changes.ts";
 import { checkSong, statusOf, summarize } from "./rules/check.ts";
 import { fixes, fixHeaders } from "./rules/fixes.ts";
 import { defaults } from "./rules/settings.ts";
 import type { RuleId } from "./rules/severity.ts";
+import { taalOf } from "./rules/song.ts";
 import type { Finding, Song, Status } from "./rules/types.ts";
 import { watchPlanPage } from "./plan-page.ts";
 import { signInFrom } from "./sign-in.ts";
+import { openTranslation } from "./translation-screen.ts";
 import {
   loadSettings,
   onSettingsChange,
@@ -32,7 +34,7 @@ import {
 // The button uses PCS's own button classes, so it lives in the page (slotted); the menu lives in the shadow root.
 // After an update Firefox runs the new script in open tabs next to the old, dead copy, whose elements would stay.
 for (const old of document.querySelectorAll(
-  "pco-song-checker, pco-song-checker-marks, pco-song-checker-card",
+  "pco-song-checker, pco-song-checker-marks, pco-song-checker-card, pco-song-checker-translation",
 )) {
   old.remove();
 }
@@ -47,6 +49,18 @@ button.style.whiteSpace = "nowrap";
 button.setAttribute("aria-haspopup", "true");
 button.setAttribute("aria-expanded", "false");
 host.append(button);
+// Only in the editor of an English song. Named after what it opens, like PCS's own buttons there.
+const translationButton = el("button", {
+  type: "button",
+  className: "tds-btn tds-btn--secondary-page-header",
+  textContent: msg("translation"),
+  onclick: () => {
+    if (page?.arrangementId) {
+      showTranslation(page.arrangementId);
+    }
+  },
+});
+translationButton.style.marginInlineEnd = "12px";
 const menu = el("div", { className: "menu pcsc-popover", hidden: true });
 root.append(el("slot"), menu);
 
@@ -65,6 +79,71 @@ const editor = () =>
         "textarea#arrangement_chord_chart",
       )
     : null;
+
+function showTranslation(arrangementId: string) {
+  const songId = page?.songId;
+  if (!songId) {
+    return;
+  }
+  toggle(false);
+  openTranslation({
+    songId,
+    arrangementId,
+    typedLyrics: () => editor()?.value ?? null,
+    onSaved: (reply) => {
+      if (songId === page?.songId) {
+        state = reply;
+        render();
+      }
+    },
+  });
+}
+
+// What the translation screen solves. The editor opens it here; other pages open the editor in a new tab.
+const translationRules = new Set<RuleId>([
+  "ruleBilingualFile",
+  "ruleBilingualHeaders",
+  "ruleBilingualPairs",
+  "ruleBilingualUnfinished",
+  "ruleBilingualUntranslated",
+  "ruleBilingualBlankLines",
+]);
+function translationLink(f: Finding, arrangementId: string | null) {
+  const songId = page?.songId;
+  if (
+    !songId ||
+    !arrangementId ||
+    !translationRules.has(f.rule) ||
+    state.kind !== "loaded" ||
+    !state.canEdit
+  ) {
+    return [];
+  }
+  if (editor()) {
+    const open = el("button", {
+      type: "button",
+      className: "pcsc-btn pcsc-btn-soft",
+      textContent: msg("translation"),
+      onclick: (e) => {
+        e.preventDefault(); // not the summary's own click, which opens the row
+        showTranslation(arrangementId);
+      },
+    });
+    return [open];
+  }
+  const link = el(
+    "a",
+    {
+      className: "pcsc-btn pcsc-btn-soft",
+      href: translationUrl(songId, arrangementId),
+      target: "_blank",
+      rel: "noopener",
+    },
+    msg("translation"),
+    actionIcon("externalLink"),
+  );
+  return [link];
+}
 
 function setButton(status: Status | null, label: string) {
   // PCS's own caret from the Actions button, so both buttons match.
@@ -99,6 +178,36 @@ let sequenceError: string | null = null;
 // Which mark of each rule a click in the menu selected last, so the next click moves on to the next one.
 const picked = new Map<string, number>();
 
+// New lyrics can need another translation too, which only a person can tell.
+function explanationOf(f: Finding, arrangementId: string | null): string {
+  const translated =
+    state.kind === "loaded" &&
+    taalOf(state.song) === "en" &&
+    state.song.arrangements.some(
+      (a) => a.id === arrangementId && a.translation,
+    );
+  return f.rule === "ruleSlidesOutdated" && translated
+    ? `${msg(f.rule)} ${msg("translationStillFits")}`
+    : msg(f.rule);
+}
+
+// People who can't edit songs don't get PCS's editor, so they view the translation from the panel.
+function viewTranslation(song: Song, arrangementId: string | null) {
+  const translated = song.arrangements.some(
+    (a) => a.id === arrangementId && a.translation,
+  );
+  if (!arrangementId || !translated || taalOf(song) !== "en") {
+    return [];
+  }
+  const view = el("button", {
+    type: "button",
+    className: "pcsc-btn pcsc-btn-text view-translation",
+    textContent: msg("translation"),
+    onclick: () => showTranslation(arrangementId),
+  });
+  return [view];
+}
+
 // arrangementId: the arrangement the finding belongs to, or null for a finding on the song.
 function findingRow(
   f: Finding,
@@ -107,7 +216,11 @@ function findingRow(
 ) {
   const count =
     f.details && f.details.length > 1 ? ` (${f.details.length})` : "";
-  const more = el("div", { className: "more" }, msg(f.rule));
+  const more = el(
+    "div",
+    { className: "more" },
+    explanationOf(f, arrangementId),
+  );
   if (f.details?.length) {
     more.append(
       el("ul", {}, ...f.details.map((d) => el("li", { textContent: d }))),
@@ -144,6 +257,7 @@ function findingRow(
     });
     summary.append(fixButton);
   }
+  summary.append(...translationLink(f, arrangementId));
   const marks = editor() ? (f.marks ?? []) : [];
   if (marks.length) {
     summary.addEventListener("click", () => {
@@ -268,7 +382,18 @@ function apiFixOf(
   };
 }
 
+function placeTranslationButton() {
+  const shown =
+    !!page?.editor && state.kind === "loaded" && taalOf(state.song) === "en";
+  if (shown) {
+    button.before(translationButton);
+  } else {
+    translationButton.remove();
+  }
+}
+
 function render() {
+  placeTranslationButton();
   if (!chrome.runtime?.id) {
     return showOnly(reloadText);
   }
@@ -436,6 +561,7 @@ function showReport(saved: Song, canEdit: boolean) {
         }),
         ...notPassed(g.findings).map((f) => findingRow(f, g.id, fixable)),
         ...passedLine(g.findings),
+        ...(canEdit || text ? [] : viewTranslation(saved, g.id)),
       ),
     ),
     footer(saved.ccliNumber),
@@ -484,6 +610,19 @@ async function load() {
   }
   state = res;
   render();
+  openFromLink();
+}
+
+// Once per link: the address loses its hash, so a refresh doesn't open the screen again.
+function openFromLink() {
+  if (state.kind !== "loaded" || !asksForTranslation(location.href)) {
+    return;
+  }
+  history.replaceState(history.state, "", location.pathname + location.search);
+  lastUrl = location.href;
+  if (taalOf(state.song) === "en" && page?.arrangementId) {
+    showTranslation(page.arrangementId);
+  }
 }
 
 function toggle(open = menu.hidden) {

@@ -1,0 +1,155 @@
+/* A modal dialog, so the browser keeps it above PCS and keeps the keyboard inside. */
+dialog {
+  box-sizing: border-box;
+  width: min(960px, calc(100vw - 2 * var(--pcsc-space-lg)));
+  max-width: none;
+  max-height: calc(100vh - 2 * var(--pcsc-space-xl));
+  padding: 0;
+  border: 1px solid var(--pcsc-border);
+  border-radius: var(--pcsc-radius-lg);
+  background: var(--pcsc-surface);
+  box-shadow: var(--pcsc-shadow-popover);
+  color: var(--pcsc-ink);
+  font: 14px/20px var(--pcsc-font-sans);
+  text-align: left;
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog::backdrop {
+  background: var(--pcsc-backdrop);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--pcsc-space-xs) var(--pcsc-space-md);
+  padding: var(--pcsc-space-lg) var(--pcsc-space-xl);
+  border-bottom: 1px solid var(--pcsc-border);
+}
+
+h2 {
+  margin: 0;
+  color: var(--pcsc-ink-strong);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.song {
+  color: var(--pcsc-ink-muted);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--pcsc-space-lg) var(--pcsc-space-xl);
+}
+
+.body > section + section {
+  margin-top: var(--pcsc-space-xl);
+}
+
+.pcsc-section-title {
+  margin: 0 0 var(--pcsc-space-sm);
+}
+
+/* One line of lyrics and its Dutch. The empty line between two blocks is room above the next one. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--pcsc-space-xs) var(--pcsc-space-xl);
+  min-height: var(--pcsc-size-button);
+  margin-top: var(--pcsc-space-xs);
+  overflow-wrap: anywhere;
+}
+
+.block + .block {
+  margin-top: var(--pcsc-space-xl);
+}
+
+input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--pcsc-size-button);
+  padding: 0 var(--pcsc-space-sm);
+  border: 1px solid var(--pcsc-border-strong);
+  border-radius: var(--pcsc-radius-md);
+  background: var(--pcsc-surface);
+  color: var(--pcsc-ink-strong);
+  font: inherit;
+}
+
+input:focus-visible {
+  outline: 2px solid var(--pcsc-focus);
+  outline-offset: 1px;
+}
+
+p {
+  margin: 0;
+}
+
+.quiet {
+  color: var(--pcsc-ink-muted);
+}
+
+.leftover {
+  margin-top: var(--pcsc-space-sm);
+  padding: var(--pcsc-space-sm) var(--pcsc-space-md);
+  border-radius: var(--pcsc-radius-md);
+  background: var(--pcsc-tint-warning);
+  color: var(--pcsc-ink-strong);
+}
+
+.leftover p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pcsc-space-sm);
+}
+
+.leftover ul {
+  margin: var(--pcsc-space-xs) 0 0;
+  padding-left: var(--pcsc-space-xl);
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pcsc-space-sm) var(--pcsc-space-md);
+  padding: var(--pcsc-space-md) var(--pcsc-space-xl);
+  border-top: 1px solid var(--pcsc-border);
+}
+
+.status {
+  flex: 1 1 200px;
+}
+
+.status.error {
+  color: var(--pcsc-text-error);
+}
+
+.status.done {
+  color: var(--pcsc-text-passed);
+}
+
+.pcsc-btn-primary:disabled {
+  cursor: not-allowed;
+}
+
+.pcsc-btn-primary.busy:disabled {
+  cursor: progress;
+}
+
+@media (max-width: 600px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: var(--pcsc-space-sm);
+  }
+}
