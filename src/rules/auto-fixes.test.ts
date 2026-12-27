@@ -66,6 +66,7 @@ test("labels are fixed freely when there is no sequence yet", () => {
   const fixed = fixedArrangement({
     chordChart: "VERSE\nAmazing grace\n\nVERSE\nHow sweet",
     sequence: [],
+    translation: null,
   });
   assert.equal(
     fixed.chordChart,
@@ -89,4 +90,33 @@ test("a label stays when its sequence item would lose its section", () => {
   for (const over of [split, translated, renumbered]) {
     assert.deepEqual(fixedArrangement(over), { rules: [], ...over });
   }
+});
+
+const inEnglish = (translation: Arrangement["translation"]) => ({
+  chordChart: "VERSE 1\nAmazing grace",
+  sequence: ["Verse 1"],
+  translation,
+});
+
+test("a label stays when the translation has that label too", () => {
+  const over = inEnglish({ text: "VERSE 1\nGenade zo groot" });
+  assert.deepEqual(fixedArrangement(over).rules, []);
+});
+
+test("a label stays when the translation couldn't be read", () => {
+  assert.deepEqual(fixedArrangement(inEnglish({ text: null })).rules, []);
+});
+
+test("a label is fixed when the translation already has the right one", () => {
+  const over = inEnglish({ text: "VERSE\nGenade zo groot" });
+  assert.equal(fixedArrangement(over).chordChart, "VERSE\nAmazing grace");
+});
+
+test("a fix inside a line doesn't wait for the translation", () => {
+  const over = {
+    ...inEnglish({ text: null }),
+    chordChart: "VERSE\nAmazing grace  ",
+    sequence: ["Verse"],
+  };
+  assert.equal(fixedArrangement(over).chordChart, "VERSE\nAmazing grace");
 });

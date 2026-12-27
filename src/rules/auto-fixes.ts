@@ -1,3 +1,4 @@
+import { bilingualRules } from "./bilingual.ts";
 import { changeFor, headersIn, type Change } from "./changes.ts";
 import { keyOf, linesOf } from "./chart.ts";
 import { defaults, type Settings } from "./settings.ts";
@@ -42,6 +43,29 @@ function keepsSequence(
   });
 }
 
+const labelsOf = (a: Arrangement, settings: Settings) =>
+  headersIn(a.chordChart, settings)
+    .map((h) => h.text)
+    .join("\n");
+
+// Whether the translation (NL.txt) fits the lyrics as well as before. An unread one may have the old labels.
+function keepsTranslation(
+  song: Song,
+  before: Arrangement,
+  after: Arrangement,
+  settings: Settings,
+): boolean {
+  const failing = (a: Arrangement) =>
+    bilingualRules(a, song, settings)
+      .filter((c) => !c.passed)
+      .map((c) => c.rule);
+  const alreadyFailing = failing(before);
+  if (alreadyFailing.includes("ruleBilingualUnread")) {
+    return labelsOf(before, settings) === labelsOf(after, settings);
+  }
+  return failing(after).every((rule) => alreadyFailing.includes(rule));
+}
+
 const sameLyrics = (a: string, b: string) =>
   linesOf(a)
     .map((l) => l.text)
@@ -52,6 +76,7 @@ const sameLyrics = (a: string, b: string) =>
 
 // The arrangement with the change in it, or null when the change isn't one to make without a person.
 function changedArrangement(
+  song: Song,
   arrangement: Arrangement,
   change: Change | null,
   settings: Settings,
@@ -66,7 +91,11 @@ function changedArrangement(
     sequence: sequence ?? arrangement.sequence,
   };
   const changed = !sameLyrics(arrangement.chordChart, after.chordChart);
-  return changed && keepsSequence(arrangement, after, settings) ? after : null;
+  return changed &&
+    keepsSequence(arrangement, after, settings) &&
+    keepsTranslation(song, arrangement, after, settings)
+    ? after
+    : null;
 }
 
 // The song after every automatic fix, and the rules that changed it. Nothing is saved here.
@@ -85,7 +114,7 @@ export function autoFix(
     for (const rule of lyricsRules) {
       const current = after.arrangements.find((a) => a.id === id)!;
       const change = changeFor(after, rule, id, settings);
-      const next = changedArrangement(current, change, settings);
+      const next = changedArrangement(after, current, change, settings);
       if (next) {
         const arrangements = after.arrangements.map((a) =>
           a.id === id ? next : a,
