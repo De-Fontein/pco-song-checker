@@ -62,7 +62,7 @@ const isOpen = (s: SongCheck) => s.must.length + s.should.length > 0;
 const dateTile = (date: string, tone: "dark" | "red" | "light") => {
   const d = utc(date);
   const bg = {
-    dark: C.ink,
+    dark: C.tile,
     red: C.must,
     light: C.quiet,
   }[tone];

@@ -1017,7 +1017,7 @@
     "message": "No services in the next 2 weeks."
   },
   "mailOverviewFooter": {
-    "message": "Red = must fix, yellow = should fix. Tap a song to open it in Planning Center. You get this every Monday."
+    "message": "Red = must fix, orange = should fix. Tap a song to open it in Planning Center. You get this every Monday."
   },
   "mailTextSong": {
     "message": "$SONG$: $MUST$ must, $SHOULD$ should",
