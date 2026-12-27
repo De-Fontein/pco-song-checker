@@ -81,7 +81,27 @@ const valuesOf = (theme: Theme) =>
   ) as Record<Token, string>;
 
 // For inline styles, where CSS variables don't reach: the emails, which Gmail and Outlook strip of stylesheets.
-export const light = valuesOf("light");
+const light = valuesOf("light");
+
+// The emails' own values where Planning Center's don't survive dark mode. Proton Mail for iOS ignores an email's dark
+// colours and converts the light ones: pure greys all become one near-black, and other fills go down to 30% lightness.
+// So greys have some blue in them, and red, amber and green have hues that stay clear when dark.
+export const email = {
+  ...light,
+  hairline: "#dde3ed",
+  "border-strong": "#8593ad",
+  "tint-info": "#e6ebf3",
+  tile: "#2b3f63",
+  "status-error": "#bd2841",
+  "status-warning": "#f0a13c",
+  "status-passed": "#2e8b57",
+  "text-error": "#a82339",
+  "text-warning": "#8f5200",
+  "text-passed": "#23704a",
+  "tint-error": "#f8e3e7",
+  "tint-warning": "#fdeedb",
+  "tint-passed": "#dff3e7",
+};
 
 export const tokenNames = [...Object.keys(themed), ...Object.keys(fixed)];
 

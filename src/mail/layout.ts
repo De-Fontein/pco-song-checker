@@ -1,4 +1,4 @@
-import { light } from "../tokens.ts";
+import { email as colors } from "../tokens.ts";
 import { t } from "./text.ts";
 
 // The look every email shares.
@@ -14,36 +14,37 @@ export const esc = (s: string) =>
     .replaceAll('"', "&quot;");
 
 // Inline styles and tables only: Gmail and Outlook drop most of the rest, CSS variables included. Colours are
-// the extension's light tokens, named here for their role in the emails. Not its ui-sans-serif font: email
+// the email set in tokens.ts, named here for their role. Not the extension's ui-sans-serif font: email
 // clients only know named fonts.
 export const C = {
   // A grey ground, because Planning Center's white canvas would hide the white cards.
-  ground: light["surface-hover"],
-  card: light.surface,
-  ink: light["ink-strong"],
-  body: light.ink,
-  muted: light["ink-muted"],
-  line: light.hairline,
-  quiet: light["tint-info"],
-  accent: light.accent,
-  link: light["accent-text"],
-  outline: light["border-strong"],
+  ground: colors["surface-hover"],
+  card: colors.surface,
+  tile: colors.tile,
+  ink: colors["ink-strong"],
+  body: colors.ink,
+  muted: colors["ink-muted"],
+  line: colors.hairline,
+  quiet: colors["tint-info"],
+  accent: colors.accent,
+  link: colors["accent-text"],
+  outline: colors["border-strong"],
   // White text on every solid fill: the accent, the must red and the dark date tile.
-  onSolid: light["on-accent"],
-  must: light["status-error"],
-  mustText: light["text-error"],
-  mustTint: light["tint-error"],
-  should: light["status-warning"],
-  shouldText: light["text-warning"],
-  shouldTint: light["tint-warning"],
-  ready: light["status-passed"],
-  readyText: light["text-passed"],
-  readyTint: light["tint-passed"],
+  onSolid: colors["on-accent"],
+  must: colors["status-error"],
+  mustText: colors["text-error"],
+  mustTint: colors["tint-error"],
+  should: colors["status-warning"],
+  shouldText: colors["text-warning"],
+  shouldTint: colors["tint-warning"],
+  ready: colors["status-passed"],
+  readyText: colors["text-passed"],
+  readyTint: colors["tint-passed"],
 };
 const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 export const card = (inner: string, padding = "18px") =>
-  `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.card};border-radius:16px"><tr><td style="padding:${padding}">${inner}</td></tr></table></td></tr>`;
+  `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.card};border:1px solid ${C.line};border-radius:16px"><tr><td style="padding:${padding}">${inner}</td></tr></table></td></tr>`;
 
 export const page = (preheader: string, rows: string) =>
   `<!doctype html><html lang="${esc(t("mailLanguage"))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>` +
