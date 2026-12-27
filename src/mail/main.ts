@@ -1,5 +1,6 @@
 // Apps Script entry: build.mjs bundles this into dist/mail/Code.js.
-import type { Content, Doc } from "../pco.ts";
+import { mayEditSongs, type Content, type Doc } from "../pco.ts";
+import { autoFixEmail } from "./auto-fix.ts";
 import { checkPlannedSong, loadPlans, type SongRef } from "./load.ts";
 import { header, spacingMs } from "./pace.ts";
 import {
@@ -191,6 +192,14 @@ async function runOnce(dryRun: boolean) {
   }
   if (!dryRun) {
     forgetOldPlans(plans.map((p) => p.id));
+  }
+  // Last, so a failed permission lookup never holds back the other emails.
+  if (isMonday || dryRun) {
+    const mayEdit = mayEditSongs(await get("/me"));
+    send(
+      setting("REPLY_TO"),
+      autoFixEmail(plans, { mayEdit, now: Date.now() }),
+    );
   }
 }
 

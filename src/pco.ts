@@ -272,6 +272,14 @@ export function tagsWithControle(
   return [...others, target.id];
 }
 
+const editors = ["Editor", "Administrator"];
+// me is PCO's /me document: the person whose sign-in or token makes the calls.
+export const mayEditSongs = (me: Doc): boolean =>
+  editors.includes(
+    list<{ song_permissions?: string }>(me)[0]!.attributes.song_permissions ??
+      "",
+  );
+
 // One song with its tags, arrangements, keys and attachments; about 4 + 4 per arrangement API calls, plus a read
 // of each translation and of the newest .pro file.
 // arrangementId limits the arrangements to that one (null: none), to save calls.

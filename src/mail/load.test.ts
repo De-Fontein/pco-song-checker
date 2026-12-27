@@ -233,3 +233,24 @@ test("the window runs from today up to and including two weeks ahead", async () 
     ],
   );
 });
+
+test("a planned song's automatic fixes come with the time it was last edited", async () => {
+  const api = fakeApi({ ...amazingGrace, copyright: "© 2010 Thankyou" });
+  const { id } = amazingGrace.arrangements[0]!;
+  const path = `/songs/${amazingGrace.id}/arrangements?per_page=100`;
+  const [arrangement] = api[path]!.data as {
+    attributes: Record<string, unknown>;
+  }[];
+  arrangement!.attributes.updated_at = "2026-12-05T10:00:00Z";
+  const check = (arrangementId: string | null) =>
+    checkPlannedSong(
+      async (p) => api[p]!,
+      async () => null,
+      { songId: amazingGrace.id, arrangementId },
+      (rule) => rule,
+    );
+  const planned = await check(id);
+  assert.deepEqual(planned.autoFix?.rules, ["ruleCopyrightClean"]);
+  assert.equal(planned.autoFix?.editedAt, Date.parse("2026-12-05T10:00:00Z"));
+  assert.equal((await check(null)).autoFix?.editedAt, null);
+});

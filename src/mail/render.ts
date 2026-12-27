@@ -1,3 +1,4 @@
+import type { AutoFix } from "./auto-fix.ts";
 import type { Email, State } from "./schedule.ts";
 import { light } from "../tokens.ts";
 import { t, tn } from "./text.ts";
@@ -11,6 +12,8 @@ export type SongCheck = {
   should: string[];
   // The slides are missing or out of date: not in the lists above, only counted per plan.
   slidesToFix: boolean;
+  // What the automatic fixes would change; only the dry-run email shows it.
+  autoFix: AutoFix | null;
 };
 
 export type PlanCheck = {
@@ -43,13 +46,13 @@ const shortDate = (date: string) =>
   t("mailDate", weekday(date), utc(date).getUTCDate(), month(date));
 const minusDays = (date: string, days: number) =>
   new Date(utc(date).getTime() - days * DAY).toISOString().slice(0, 10);
-const days = (n: number) => tn("mailDays", n);
+export const days = (n: number) => tn("mailDays", n);
 
 const firstName = (name: string) => name.split(" ")[0] ?? name;
 const isOpen = (s: SongCheck) => s.must.length + s.should.length > 0;
 
 // Everything from PCO goes through this: titles and names are typed by church volunteers.
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -59,7 +62,7 @@ const esc = (s: string) =>
 // Inline styles and tables only: Gmail and Outlook drop most of the rest, CSS variables included. Colours are
 // the extension's light tokens, named here for their role in the emails. Not its ui-sans-serif font: email
 // clients only know named fonts.
-const C = {
+export const C = {
   // A grey ground, because Planning Center's white canvas would hide the white cards.
   ground: light["surface-hover"],
   card: light.surface,
@@ -85,10 +88,10 @@ const C = {
 };
 const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
-const card = (inner: string, padding = "18px") =>
+export const card = (inner: string, padding = "18px") =>
   `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.card};border-radius:16px"><tr><td style="padding:${padding}">${inner}</td></tr></table></td></tr>`;
 
-const page = (preheader: string, rows: string) =>
+export const page = (preheader: string, rows: string) =>
   `<!doctype html><html lang="${esc(t("mailLanguage"))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>` +
   `<body style="margin:0;background:${C.ground};font-family:${FONT};color:${C.ink}">` +
   `<span style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</span>` +
@@ -135,7 +138,7 @@ const label = (kind: "must" | "should") =>
     ? `<span style="font-size:11px;font-weight:700;background:${C.must};color:${C.onSolid};padding:3px 7px;border-radius:6px">${esc(t("mailMustLabel"))}</span>`
     : `<span style="font-size:11px;font-weight:700;background:${C.shouldTint};color:${C.shouldText};padding:3px 7px;border-radius:6px">${esc(t("mailShouldLabel"))}</span>`;
 
-const button = (href: string, text: string, primary = false) =>
+export const button = (href: string, text: string, primary = false) =>
   `<a href="${esc(href)}" style="display:block;text-align:center;padding:12px;border-radius:10px;font-size:15px;font-weight:600;text-decoration:none;` +
   (primary
     ? `background:${C.accent};color:${C.onSolid}`
@@ -160,7 +163,7 @@ const songCard = (s: SongCheck, primary = false) => {
   );
 };
 
-const footnote = (text: string) =>
+export const footnote = (text: string) =>
   `<tr><td style="padding:4px 6px 0;font-size:12px;line-height:1.5;color:${C.muted}">${text}</td></tr>`;
 
 const songText = (s: SongCheck) =>
@@ -171,9 +174,9 @@ const songText = (s: SongCheck) =>
     s.url,
   ].join("\n");
 
-const heading = (text: string) =>
+export const heading = (text: string) =>
   `<div style="font-size:17px;font-weight:700">${esc(text)}</div>`;
-const lead = (text: string) =>
+export const lead = (text: string) =>
   `<div style="font-size:14px;line-height:1.4">${esc(text)}</div>`;
 
 export function leaderEmail(plan: PlanCheck, email: Email): Mail {

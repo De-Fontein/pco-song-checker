@@ -177,6 +177,15 @@ Capitals are the hardest thing to get right automatically, so most of this only 
 - An intro, instrumental or outro has chords. It may have lyrics too.
 - In canons, `(1) -` becomes `(1) .`. _(fix)_
 
+## Automatic fixes (dry run)
+
+The song check emails' script works out which fixes it could make without a person, for the songs planned in the next two weeks. For now it only emails the developer what would change, every Monday; it changes nothing in PCS.
+
+- Only these fixes: the copyright text, special characters, trailing spaces, several empty lines in a row, the canon dash, the names of God, and labels.
+- Labels only when every sequence item still points to the same section afterwards.
+- Never: repeats and instructions (the sequence may need them), chord brackets, an empty line under a label, the arrangement name, Controle and slides.
+- A song waits when its arrangement was edited in the last 24 hours, because the editor may still be open. From 3 days before the service nothing changes, because the slides would have to be made again.
+
 ## Settings
 
 Not every church has De Fontein's rules, so everyone can choose how serious each rule is.

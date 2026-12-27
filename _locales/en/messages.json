@@ -1053,6 +1053,57 @@
   "mailNoArrangement": {
     "message": "No arrangement chosen"
   },
+  "mailAutoSubjectOne": {
+    "message": "Dry run: $COUNT$ song would be fixed automatically",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "mailAutoSubjectMany": {
+    "message": "Dry run: $COUNT$ songs would be fixed automatically",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "mailAutoSubjectNone": {
+    "message": "Dry run: nothing to fix automatically"
+  },
+  "mailAutoIntro": {
+    "message": "This is a dry run: nothing in Planning Center was changed. It shows what the automatic fixes would do to the songs planned in the next 2 weeks."
+  },
+  "mailAutoWaitService": {
+    "message": "Would be left alone: the service is in $DAYS$, too close to make new slides",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      }
+    }
+  },
+  "mailAutoWaitEdited": {
+    "message": "Would wait: edited in the last 24 hours"
+  },
+  "mailAutoCopyright": {
+    "message": "Copyright"
+  },
+  "mailAutoLyrics": {
+    "message": "Lyrics"
+  },
+  "mailAutoSequence": {
+    "message": "Sequence"
+  },
+  "mailAutoEmptyLine": {
+    "message": "(empty line)"
+  },
+  "mailAutoMayEdit": {
+    "message": "The script's Planning Center account may edit songs."
+  },
+  "mailAutoMayNotEdit": {
+    "message": "The script's Planning Center account may not edit songs. Real fixes need the song permission Editor."
+  },
   "planCheck": {
     "message": "Song check"
   },

@@ -1,6 +1,7 @@
-import { loadSong, type Doc, type Get, type Read } from "../pco.ts";
+import { getAll, loadSong, type Doc, type Get, type Read } from "../pco.ts";
 import { checkSong, summarize, type Summary } from "../rules/check.ts";
 import type { Finding } from "../rules/types.ts";
+import { autoFixOf } from "./auto-fix.ts";
 import type { SongCheck } from "./render.ts";
 import { daysUntil } from "./schedule.ts";
 import { t } from "./text.ts";
@@ -143,6 +144,15 @@ export const hasSlidesWarning = (summary: Summary) =>
 
 const SONG_URL = "https://services.planningcenteronline.com/songs";
 
+// loadSong reads the same path, so the mailer's cache answers this without another call.
+async function lastEdited(get: Get, { songId, arrangementId }: SongRef) {
+  const arrangements = list<{ updated_at?: string }>(
+    await getAll(get, `/songs/${songId}/arrangements?per_page=100`),
+  );
+  const planned = arrangements.find((a) => a.id === arrangementId);
+  return planned ? Date.parse(planned.attributes.updated_at ?? "") : null;
+}
+
 // Checks one planned song the way the extension does on its arrangement page.
 // No language detection outside the browser, so ruleArrangementLanguage stays silent here.
 export async function checkPlannedSong(
@@ -173,5 +183,6 @@ export async function checkPlannedSong(
     url,
     ...findingTitles(summary, title),
     slidesToFix: hasSlidesWarning(summary),
+    autoFix: autoFixOf(song, await lastEdited(get, ref), title),
   };
 }
