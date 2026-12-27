@@ -41,6 +41,8 @@ A few things to keep in mind:
 
 `src/mail/` is a Google Apps Script that checks the songs of every plan in the next two weeks with the same rules. It emails the worship leader 14 days ahead (7 when no songs were planned yet), reminds them 2 days ahead, and sends an overview every Monday. The ProPresenter slides are not in the leader's emails or the per-song lists; the overview has one line per plan with the number of songs whose slides are missing or out of date. `npm run build` puts it in `dist/mail/`. Its text is in `_locales/en/messages.json`, under the `mail…` keys.
 
+Every Monday, `REPLY_TO` also gets a dry run of the automatic fixes (`src/rules/auto-fixes.ts`): what they would change in the planned songs. The script never writes to Planning Center.
+
 Set it up once:
 
 1. As beheer@kerkdefontein.nl, create an Apps Script project and share it with the developer as editor. Its script ID goes in the GitHub variable `APPS_SCRIPT_ID`.

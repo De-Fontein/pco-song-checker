@@ -1,6 +1,7 @@
 import { loadSong, type Doc, type Get, type Read } from "../pco.ts";
 import { checkSong, summarize, type Summary } from "../rules/check.ts";
 import type { Finding } from "../rules/types.ts";
+import { autoFixOf } from "./auto-fix.ts";
 import type { SongCheck } from "./render.ts";
 import { daysUntil } from "./schedule.ts";
 import { t } from "./text.ts";
@@ -173,5 +174,6 @@ export async function checkPlannedSong(
     url,
     ...findingTitles(summary, title),
     slidesToFix: hasSlidesWarning(summary),
+    autoFix: autoFixOf(song, title),
   };
 }

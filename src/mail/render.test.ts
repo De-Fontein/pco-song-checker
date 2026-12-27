@@ -18,6 +18,7 @@ const plan = (over: Partial<PlanCheck> = {}): PlanCheck => ({
       must: ["No sequence"],
       should: ["No YouTube link or mp3"],
       slidesToFix: true,
+      autoFix: null,
     },
     {
       title: "Goede Vader",
@@ -26,6 +27,7 @@ const plan = (over: Partial<PlanCheck> = {}): PlanCheck => ({
       must: [],
       should: [],
       slidesToFix: false,
+      autoFix: null,
     },
   ],
   slidesToFix: 1,

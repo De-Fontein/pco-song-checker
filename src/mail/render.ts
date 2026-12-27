@@ -1,5 +1,16 @@
 import type { Email, State } from "./schedule.ts";
-import { light } from "../tokens.ts";
+import type { AutoFix } from "./auto-fix.ts";
+import {
+  button,
+  C,
+  card,
+  esc,
+  footnote,
+  heading,
+  lead,
+  page,
+  type Mail,
+} from "./layout.ts";
 import { t, tn } from "./text.ts";
 
 export type SongCheck = {
@@ -11,6 +22,8 @@ export type SongCheck = {
   should: string[];
   // The slides are missing or out of date: not in the lists above, only counted per plan.
   slidesToFix: boolean;
+  // What the automatic fixes would change; only the dry-run email shows it.
+  autoFix: AutoFix | null;
 };
 
 export type PlanCheck = {
@@ -26,8 +39,6 @@ export type PlanCheck = {
   slidesToFix: number;
   state: State;
 };
-
-export type Mail = { subject: string; html: string; text: string };
 
 const DAY = 24 * 60 * 60 * 1000;
 const names = (name: string) => t(name).split(",");
@@ -48,55 +59,6 @@ const days = (n: number) => tn("mailDays", n);
 const firstName = (name: string) => name.split(" ")[0] ?? name;
 const isOpen = (s: SongCheck) => s.must.length + s.should.length > 0;
 
-// Everything from PCO goes through this: titles and names are typed by church volunteers.
-const esc = (s: string) =>
-  s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-
-// Inline styles and tables only: Gmail and Outlook drop most of the rest, CSS variables included. Colours are
-// the extension's light tokens, named here for their role in the emails. Not its ui-sans-serif font: email
-// clients only know named fonts.
-const C = {
-  // A grey ground, because Planning Center's white canvas would hide the white cards.
-  ground: light["surface-hover"],
-  card: light.surface,
-  ink: light["ink-strong"],
-  body: light.ink,
-  muted: light["ink-muted"],
-  line: light.hairline,
-  quiet: light["tint-info"],
-  accent: light.accent,
-  link: light["accent-text"],
-  outline: light["border-strong"],
-  // White text on every solid fill: the accent, the must red and the dark date tile.
-  onSolid: light["on-accent"],
-  must: light["status-error"],
-  mustText: light["text-error"],
-  mustTint: light["tint-error"],
-  should: light["status-warning"],
-  shouldText: light["text-warning"],
-  shouldTint: light["tint-warning"],
-  ready: light["status-passed"],
-  readyText: light["text-passed"],
-  readyTint: light["tint-passed"],
-};
-const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-
-const card = (inner: string, padding = "18px") =>
-  `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.card};border-radius:16px"><tr><td style="padding:${padding}">${inner}</td></tr></table></td></tr>`;
-
-const page = (preheader: string, rows: string) =>
-  `<!doctype html><html lang="${esc(t("mailLanguage"))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>` +
-  `<body style="margin:0;background:${C.ground};font-family:${FONT};color:${C.ink}">` +
-  `<span style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</span>` +
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.ground}"><tr><td align="center" style="padding:24px 12px 32px">` +
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px">` +
-  `<tr><td style="padding:0 4px 16px;font-size:15px;font-weight:700">${esc(t("mailBrand"))}</td></tr>` +
-  rows +
-  `</table></td></tr></table></body></html>`;
 const dateTile = (date: string, tone: "dark" | "red" | "light") => {
   const d = utc(date);
   const bg = {
@@ -135,13 +97,6 @@ const label = (kind: "must" | "should") =>
     ? `<span style="font-size:11px;font-weight:700;background:${C.must};color:${C.onSolid};padding:3px 7px;border-radius:6px">${esc(t("mailMustLabel"))}</span>`
     : `<span style="font-size:11px;font-weight:700;background:${C.shouldTint};color:${C.shouldText};padding:3px 7px;border-radius:6px">${esc(t("mailShouldLabel"))}</span>`;
 
-const button = (href: string, text: string, primary = false) =>
-  `<a href="${esc(href)}" style="display:block;text-align:center;padding:12px;border-radius:10px;font-size:15px;font-weight:600;text-decoration:none;` +
-  (primary
-    ? `background:${C.accent};color:${C.onSolid}`
-    : `border:1.5px solid ${C.outline};color:${C.link}`) +
-  `">${esc(text)} &rsaquo;</a>`;
-
 const songCard = (s: SongCheck, primary = false) => {
   const findings = [
     ...s.must.map((t) => [label("must"), t] as const),
@@ -160,9 +115,6 @@ const songCard = (s: SongCheck, primary = false) => {
   );
 };
 
-const footnote = (text: string) =>
-  `<tr><td style="padding:4px 6px 0;font-size:12px;line-height:1.5;color:${C.muted}">${text}</td></tr>`;
-
 const songText = (s: SongCheck) =>
   [
     s.title,
@@ -170,11 +122,6 @@ const songText = (s: SongCheck) =>
     ...s.should.map((rule) => t("mailTextShould", rule)),
     s.url,
   ].join("\n");
-
-const heading = (text: string) =>
-  `<div style="font-size:17px;font-weight:700">${esc(text)}</div>`;
-const lead = (text: string) =>
-  `<div style="font-size:14px;line-height:1.4">${esc(text)}</div>`;
 
 export function leaderEmail(plan: PlanCheck, email: Email): Mail {
   const open = plan.songs.filter(isOpen);

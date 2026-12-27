@@ -46,6 +46,7 @@ const arrangement = (a: Song["arrangements"][number]) => ({
     chord_chart: a.chordChart,
     chord_chart_key: a.chordChartKey,
     lyrics: a.lyrics,
+    updated_at: a.updatedAt,
   },
 });
 

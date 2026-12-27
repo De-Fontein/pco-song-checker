@@ -37,6 +37,7 @@ type ArrangementAttributes = {
   chord_chart: string | null;
   chord_chart_key: string | null;
   lyrics: string | null;
+  updated_at: string;
 };
 type KeyAttributes = {
   name: string | null;
@@ -236,6 +237,7 @@ async function loadArrangement(
     chordChartKey: at.chord_chart_key,
     lyrics: at.lyrics ?? "",
     controle: tagsByGroup(tags, groups).get("Controle") ?? null,
+    updatedAt: at.updated_at,
     keys: loadedKeys,
     attachments: files.map(attachment),
     language,
