@@ -42,7 +42,7 @@ export function cleanCopyright(text: string): string {
   return withoutMarks.replace(/\s+/g, " ").trim();
 }
 
-export const headersIn = (chart: string, settings: Settings) =>
+const headersIn = (chart: string, settings: Settings) =>
   linesOf(chart)
     .map((l) => headerOf(l.text, settings))
     .filter((h) => h !== null);

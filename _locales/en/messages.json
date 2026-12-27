@@ -1092,17 +1092,8 @@
   "mailAutoLyrics": {
     "message": "Lyrics"
   },
-  "mailAutoSequence": {
-    "message": "Sequence"
-  },
   "mailAutoEmptyLine": {
     "message": "(empty line)"
-  },
-  "mailAutoMayEdit": {
-    "message": "The script's Planning Center account may edit songs."
-  },
-  "mailAutoMayNotEdit": {
-    "message": "The script's Planning Center account may not edit songs. Real fixes need the song permission Editor."
   },
   "planCheck": {
     "message": "Song check"

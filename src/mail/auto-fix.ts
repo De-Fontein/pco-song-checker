@@ -5,29 +5,26 @@ import {
   button,
   C,
   card,
-  days,
   esc,
-  footnote,
   heading,
   lead,
   page,
   type Mail,
-  type PlanCheck,
-  type SongCheck,
-} from "./render.ts";
+} from "./layout.ts";
+import type { PlanCheck, SongCheck } from "./render.ts";
 import { t, tn } from "./text.ts";
 
 // A dry run of the automatic fixes: it shows what they would change. Nothing here writes to PCO.
 
 // was is a line that goes, now a line that comes in its place; the other one is null.
 type DiffLine = { was: string; now: null } | { was: null; now: string };
-type Diff = { part: "copyright" | "lyrics" | "sequence"; lines: DiffLine[] };
+type Diff = { part: "copyright" | "lyrics"; lines: DiffLine[] };
 export type AutoFix = {
   // Short rule titles, as the extension shows them.
   rules: string[];
   diffs: Diff[];
-  // When the arrangement was last edited: NaN when PCO doesn't say, null without an arrangement.
-  editedAt: number | null;
+  // When the arrangement was last edited; null without an arrangement.
+  editedAt: string | null;
 };
 
 // Making new slides after a fix takes a person, so close to the service nothing changes any more.
@@ -74,7 +71,6 @@ export function changedLines(before: string[], after: string[]): DiffLine[] {
 // What the automatic fixes would change in a planned song; null when nothing.
 export function autoFixOf(
   song: Song,
-  editedAt: number | null,
   title: (rule: string) => string,
 ): AutoFix | null {
   const { rules, after } = autoFix(song);
@@ -83,36 +79,40 @@ export function autoFixOf(
   }
   const lyrics = (s: Song) =>
     s.arrangements.flatMap((a) => linesOf(a.chordChart).map((l) => l.text));
-  const sequence = (s: Song) => s.arrangements.flatMap((a) => a.sequence);
   const diffs: Diff[] = [
     {
       part: "copyright",
       lines: changedLines([song.copyright ?? ""], [after.copyright ?? ""]),
     },
     { part: "lyrics", lines: changedLines(lyrics(song), lyrics(after)) },
-    { part: "sequence", lines: changedLines(sequence(song), sequence(after)) },
   ];
   return {
     rules: rules.map((rule) => title(rule)),
     diffs: diffs.filter((d) => d.lines.length),
-    editedAt,
+    editedAt: song.arrangements[0]?.updatedAt ?? null,
   };
 }
 
-// Why the song would be left alone for now, or "" when it would be fixed.
-function waitReason(daysLeft: number, fix: AutoFix, now: number): string {
+// What a song has to wait for before it may be fixed; null when it may be fixed now.
+type Wait = "service" | "edited" | null;
+export function waitFor(daysLeft: number, fix: AutoFix, now: number): Wait {
   if (daysLeft < MIN_DAYS) {
-    return t("mailAutoWaitService", days(daysLeft));
+    return "service";
   }
-  const quiet = fix.editedAt === null || now - fix.editedAt >= QUIET_MS;
-  return quiet ? "" : t("mailAutoWaitEdited");
+  const { editedAt } = fix;
+  return editedAt && now - Date.parse(editedAt) < QUIET_MS ? "edited" : null;
 }
+
+const waitText = (wait: Wait, daysLeft: number) =>
+  wait &&
+  (wait === "service"
+    ? t("mailAutoWaitService", tn("mailDays", daysLeft))
+    : t("mailAutoWaitEdited"));
 
 const partName = (part: Diff["part"]) =>
   ({
     copyright: t("mailAutoCopyright"),
     lyrics: t("mailAutoLyrics"),
-    sequence: t("mailAutoSequence"),
   })[part];
 
 // Most of these fixes change characters nobody can see.
@@ -133,7 +133,7 @@ const diffHtml = (l: DiffLine) => {
   return `<div style="background:${background};color:${color};font-family:monospace;font-size:13px;line-height:1.5;padding:1px 6px;white-space:pre-wrap">${esc(diffText(l))}</div>`;
 };
 
-type Planned = { song: SongCheck; fix: AutoFix; wait: string };
+type Planned = { song: SongCheck; fix: AutoFix; wait: string | null };
 
 const songText = ({ song, fix, wait }: Planned) =>
   [
@@ -167,16 +167,13 @@ const songCard = ({ song, fix, wait }: Planned) =>
   );
 
 // plans are sorted by date, so a song planned twice is judged by its first service.
-export function autoFixEmail(
-  plans: PlanCheck[],
-  { mayEdit, now }: { mayEdit: boolean; now: number },
-): Mail {
+export function autoFixEmail(plans: PlanCheck[], now: number): Mail {
   const planned = new Map<string, Planned>();
   for (const plan of plans) {
     for (const song of plan.songs) {
       const fix = song.autoFix;
       if (fix && !planned.has(song.url)) {
-        const wait = waitReason(plan.days, fix, now);
+        const wait = waitText(waitFor(plan.days, fix, now), plan.days);
         planned.set(song.url, { song, fix, wait });
       }
     }
@@ -187,15 +184,13 @@ export function autoFixEmail(
     ? tn("mailAutoSubject", ready)
     : t("mailAutoSubjectNone");
   const intro = t("mailAutoIntro");
-  const account = t(mayEdit ? "mailAutoMayEdit" : "mailAutoMayNotEdit");
   return {
     subject,
     html: page(
       intro,
       card(heading(subject) + lead(intro), "20px") +
-        songs.map(songCard).join("") +
-        footnote(esc(account)),
+        songs.map(songCard).join(""),
     ),
-    text: [intro, ...songs.map(songText), account].join("\n\n"),
+    text: [intro, ...songs.map(songText)].join("\n\n"),
   };
 }

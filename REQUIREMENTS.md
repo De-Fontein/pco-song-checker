@@ -181,10 +181,8 @@ Capitals are the hardest thing to get right automatically, so most of this only 
 
 The song check emails' script works out which fixes it could make without a person, for the songs planned in the next two weeks. For now it only emails the developer what would change, every Monday; it changes nothing in PCS.
 
-- Only these fixes: the copyright text, special characters, trailing spaces, several empty lines in a row, the canon dash, the names of God, and labels.
-- Labels only when every sequence item still points to the same section afterwards.
-- No fix that would make the lyrics and `NL.txt` stop matching. When `NL.txt` can't be read, the labels stay.
-- Never: repeats and instructions (the sequence may need them), chord brackets, an empty line under a label, the arrangement name, Controle and slides.
+- Only these fixes: the copyright text, special characters, trailing spaces, several empty lines in a row, the canon dash and the names of God.
+- Never: labels (the sequence and `NL.txt` use them too), repeats and instructions (the sequence may need them), chord brackets, an empty line under a label, the arrangement name, Controle and slides.
 - A song waits when its arrangement was edited in the last 24 hours, because the editor may still be open. Less than 3 days before the service nothing changes, because the slides would have to be made again.
 
 ## Settings

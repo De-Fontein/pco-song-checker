@@ -1,17 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { amazingGrace } from "../rules/fixtures/amazing-grace.ts";
-import type { Arrangement, Song } from "../rules/types.ts";
+import type { Song } from "../rules/types.ts";
 import {
   autoFixEmail,
   autoFixOf,
   changedLines,
+  waitFor,
   type AutoFix,
 } from "./auto-fix.ts";
 import type { PlanCheck, SongCheck } from "./render.ts";
 
 const now = Date.parse("2026-12-14T07:00:00Z");
-const longAgo = Date.parse("2026-12-01T07:00:00Z");
+const longAgo = "2026-12-01T07:00:00Z";
 const fix: AutoFix = {
   rules: ["Trailing spaces"],
   diffs: [
@@ -41,8 +42,7 @@ const plan = (days: number, songs: SongCheck[]): PlanCheck => ({
   slidesToFix: 0,
   state: {},
 });
-const email = (plans: PlanCheck[], mayEdit = true) =>
-  autoFixEmail(plans, { mayEdit, now });
+const email = (plans: PlanCheck[]) => autoFixEmail(plans, now);
 
 test("only the changed lines are listed, those that go first", () => {
   assert.deepEqual(
@@ -59,23 +59,23 @@ test("only the changed lines are listed, those that go first", () => {
 test("a song without automatic fixes has none to show", () => {
   const clean: Song = { ...amazingGrace, copyright: "Public Domain" };
   assert.equal(
-    autoFixOf(clean, longAgo, (rule) => rule),
+    autoFixOf(clean, (rule) => rule),
     null,
   );
 });
 
-test("copyright, lyrics and sequence are shown apart", () => {
-  const arrangement: Arrangement = {
-    ...amazingGrace.arrangements[0]!,
-    chordChart: "VERSE 1\r\nAmazing grace",
-    sequence: ["Verse 1"],
-  };
+test("copyright and lyrics are shown apart", () => {
   const changed: Song = {
     ...amazingGrace,
     copyright: "© 2010 Thankyou",
-    arrangements: [arrangement],
+    arrangements: [
+      {
+        ...amazingGrace.arrangements[0]!,
+        chordChart: "VERSE\r\nIt’s grace",
+      },
+    ],
   };
-  const found = autoFixOf(changed, longAgo, (rule) => rule)!;
+  const found = autoFixOf(changed, (rule) => rule)!;
   assert.deepEqual(found.diffs, [
     {
       part: "copyright",
@@ -87,15 +87,8 @@ test("copyright, lyrics and sequence are shown apart", () => {
     {
       part: "lyrics",
       lines: [
-        { was: "VERSE 1", now: null },
-        { was: null, now: "VERSE" },
-      ],
-    },
-    {
-      part: "sequence",
-      lines: [
-        { was: "Verse 1", now: null },
-        { was: null, now: "Verse" },
+        { was: "It’s grace", now: null },
+        { was: null, now: "It's grace" },
       ],
     },
   ]);
@@ -118,22 +111,20 @@ test("a song of a service in less than 3 days waits", () => {
   assert.doesNotMatch(email([plan(3, [song()])]).text, /the service is in/);
 });
 
-test("a song edited in the last 24 hours, or at an unknown time, waits", () => {
-  const hour = 60 * 60 * 1000;
-  const editedAt = (time: number) =>
-    email([plan(6, [song({ autoFix: { ...fix, editedAt: time } })])]).text;
-  assert.match(editedAt(now - 23 * hour), /last 24 hours/);
-  assert.match(editedAt(NaN), /last 24 hours/);
-  assert.doesNotMatch(editedAt(now - 24 * hour), /last 24 hours/);
+test("a song edited in the last 24 hours waits", () => {
+  const wait = (editedAt: string | null) =>
+    waitFor(6, { ...fix, editedAt }, now);
+  assert.equal(wait("2026-12-13T07:00:01Z"), "edited");
+  assert.equal(wait("2026-12-13T07:00:00Z"), null);
+  assert.equal(wait(null), null, "without an arrangement there is no editor");
+  const mail = email([
+    plan(6, [song({ autoFix: { ...fix, editedAt: "2026-12-14T06:00:00Z" } })]),
+  ]);
+  assert.match(mail.text, /last 24 hours/);
 });
 
 test("a song in two plans is listed once, for the first service", () => {
   const mail = email([plan(2, [song()]), plan(9, [song()])]);
   assert.equal(mail.text.match(/Amazing Grace/g)?.length, 1);
   assert.match(mail.text, /the service is in 2 days/);
-});
-
-test("the email says whether the account may edit songs", () => {
-  assert.match(email([], true).text, /account may edit songs/);
-  assert.match(email([], false).text, /account may not edit songs/);
 });

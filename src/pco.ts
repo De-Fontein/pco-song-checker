@@ -37,6 +37,7 @@ type ArrangementAttributes = {
   chord_chart: string | null;
   chord_chart_key: string | null;
   lyrics: string | null;
+  updated_at: string;
 };
 type KeyAttributes = {
   name: string | null;
@@ -236,6 +237,7 @@ async function loadArrangement(
     chordChartKey: at.chord_chart_key,
     lyrics: at.lyrics ?? "",
     controle: tagsByGroup(tags, groups).get("Controle") ?? null,
+    updatedAt: at.updated_at,
     keys: loadedKeys,
     attachments: files.map(attachment),
     language,
@@ -271,14 +273,6 @@ export function tagsWithControle(
     .map((t) => t.id);
   return [...others, target.id];
 }
-
-const editors = ["Editor", "Administrator"];
-// me is PCO's /me document: the person whose sign-in or token makes the calls.
-export const mayEditSongs = (me: Doc): boolean =>
-  editors.includes(
-    list<{ song_permissions?: string }>(me)[0]!.attributes.song_permissions ??
-      "",
-  );
 
 // One song with its tags, arrangements, keys and attachments; about 4 + 4 per arrangement API calls, plus a read
 // of each translation and of the newest .pro file.

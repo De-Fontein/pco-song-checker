@@ -29,6 +29,8 @@ export type Arrangement = {
   // The chord chart without chords, as PCO makes it; what ProPresenter imports.
   lyrics: string;
   controle: string | null;
+  // When PCO last saved it, as an ISO time.
+  updatedAt: string;
   keys: Key[];
   attachments: Attachment[];
   // The browser's guess for the sung text (i18n.detectLanguage); null when it had nothing to go on.

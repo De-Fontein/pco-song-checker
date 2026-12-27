@@ -3,7 +3,6 @@ import {
   groupIdOf,
   loadSong,
   loadTranslationSource,
-  mayEditSongs,
   plannedSongs,
   type PlannedSong,
   rememberFile,
@@ -330,10 +329,15 @@ async function call(
 const get = async (path: string): Promise<Doc> =>
   (await call("GET", path)).json();
 
+const editors = ["Editor", "Administrator"];
+
 // Asked on every load, so a changed permission counts at once; a failed lookup only hides the fix buttons.
 async function canEdit(): Promise<boolean> {
   try {
-    return mayEditSongs(await get("/me"));
+    const me = (await get("/me")).data as {
+      attributes: { song_permissions?: string };
+    };
+    return editors.includes(me.attributes.song_permissions ?? "");
   } catch (e) {
     if (e instanceof SignedOut) {
       throw e;

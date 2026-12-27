@@ -53,70 +53,10 @@ test("Controle, the arrangement name and the slides stay", () => {
   assert.deepEqual(autoFix(song).rules, []);
 });
 
-test("a label that gets another number takes its sequence item along", () => {
-  const fixed = fixedArrangement({
-    chordChart: "VERSE 1\nAmazing grace",
-    sequence: ["Verse 1", "Verse 1"],
-  });
-  assert.equal(fixed.chordChart, "VERSE\nAmazing grace");
-  assert.deepEqual(fixed.sequence, ["Verse", "Verse"]);
-});
-
-test("labels are fixed freely when there is no sequence yet", () => {
-  const fixed = fixedArrangement({
-    chordChart: "VERSE\nAmazing grace\n\nVERSE\nHow sweet",
-    sequence: [],
-    translation: null,
-  });
-  assert.equal(
-    fixed.chordChart,
-    "VERSE 1\nAmazing grace\n\nVERSE 2\nHow sweet",
-  );
-});
-
-test("a label stays when its sequence item would lose its section", () => {
-  const split = {
-    chordChart: "VERSE\nAmazing grace\n\nVERSE\nHow sweet",
-    sequence: ["Verse"],
-  };
-  const translated = {
-    chordChart: "REFREIN\nAmazing grace",
-    sequence: ["Refrein"],
-  };
-  const renumbered = {
-    chordChart: "VERSE 1\nOne\n\nVERSE 1\nTwo\n\nVERSE 2\nThree",
-    sequence: ["Verse 1", "Verse 2"],
-  };
-  for (const over of [split, translated, renumbered]) {
-    assert.deepEqual(fixedArrangement(over), { rules: [], ...over });
-  }
-});
-
-const inEnglish = (translation: Arrangement["translation"]) => ({
-  chordChart: "VERSE 1\nAmazing grace",
-  sequence: ["Verse 1"],
-  translation,
-});
-
-test("a label stays when the translation has that label too", () => {
-  const over = inEnglish({ text: "VERSE 1\nGenade zo groot" });
-  assert.deepEqual(fixedArrangement(over).rules, []);
-});
-
-test("a label stays when the translation couldn't be read", () => {
-  assert.deepEqual(fixedArrangement(inEnglish({ text: null })).rules, []);
-});
-
-test("a label is fixed when the translation already has the right one", () => {
-  const over = inEnglish({ text: "VERSE\nGenade zo groot" });
-  assert.equal(fixedArrangement(over).chordChart, "VERSE\nAmazing grace");
-});
-
-test("a fix inside a line doesn't wait for the translation", () => {
+test("a label stays: the sequence and the translation use it too", () => {
   const over = {
-    ...inEnglish({ text: null }),
-    chordChart: "VERSE\nAmazing grace  ",
-    sequence: ["Verse"],
+    chordChart: "VERSE 1\nAmazing grace",
+    sequence: ["Verse 1"],
   };
-  assert.equal(fixedArrangement(over).chordChart, "VERSE\nAmazing grace");
+  assert.deepEqual(fixedArrangement(over), { rules: [], ...over });
 });
