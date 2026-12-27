@@ -14,7 +14,9 @@ const now = Date.parse("2026-12-14T07:00:00Z");
 const longAgo = Date.parse("2026-12-01T07:00:00Z");
 const fix: AutoFix = {
   rules: ["Trailing spaces"],
-  diffs: [{ part: "lyrics", lines: [{ was: "Amazing <grace>  ", now: null }] }],
+  diffs: [
+    { part: "lyrics", lines: [{ was: " Amazing <grace>  ", now: null }] },
+  ],
   editedAt: longAgo,
 };
 const song = (over: Partial<SongCheck> = {}): SongCheck => ({
@@ -103,8 +105,8 @@ test("the email says it changed nothing, and shows invisible characters", () => 
   const mail = email([plan(6, [song()])]);
   assert.equal(mail.subject, "Dry run: 1 song would be fixed automatically");
   assert.match(mail.text, /nothing in Planning Center was changed/);
-  assert.match(mail.text, /- Amazing <grace>··/);
-  assert.match(mail.html, /Amazing &lt;grace&gt;··/);
+  assert.match(mail.text, /- ·Amazing <grace>··/);
+  assert.match(mail.html, /·Amazing &lt;grace&gt;··/);
 });
 
 test("a song of a service in less than 3 days waits", () => {

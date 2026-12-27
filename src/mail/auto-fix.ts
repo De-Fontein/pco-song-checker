@@ -122,7 +122,7 @@ const visible = (line: string) =>
     : line
         .replaceAll("\t", "⇥")
         .replaceAll("\xa0", "⍽")
-        .replace(/ +$/, (spaces) => "·".repeat(spaces.length));
+        .replace(/^ +| +$/g, (spaces) => "·".repeat(spaces.length));
 
 const diffText = (l: DiffLine) =>
   l.was === null ? `+ ${visible(l.now)}` : `- ${visible(l.was)}`;
