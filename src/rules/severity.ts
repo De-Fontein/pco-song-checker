@@ -9,6 +9,7 @@ export type Severity = (typeof severityOptions)[number];
 export const groups = {
   settingsSong: {
     ruleTitleBundel: "warning",
+    ruleTitleOpwekkingNumber: "warning",
     ruleTitleAuthor: "warning",
     ruleCcliNumber: "error",
     ruleAuthorWithoutCcli: "error",

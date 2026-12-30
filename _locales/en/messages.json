@@ -235,6 +235,12 @@
   "ruleTitleBundelTitle": {
     "message": "Bundel in the title"
   },
+  "ruleTitleOpwekkingNumber": {
+    "message": "End the title with the song's Opwekking number in brackets, like \"Vrede van God (602)\"."
+  },
+  "ruleTitleOpwekkingNumberTitle": {
+    "message": "No Opwekking number in the title"
+  },
   "ruleTitleAuthor": {
     "message": "Take the author or artist out of the song's title. The arrangement can have that name."
   },
