@@ -1,5 +1,6 @@
 import { loadSong, type Doc, type Get, type Read } from "../pco.ts";
 import { checkSong, summarize, type Summary } from "../rules/check.ts";
+import { keyOf } from "../rules/chart.ts";
 import type { Finding } from "../rules/types.ts";
 import { autoFixOf } from "./auto-fix.ts";
 import type { SongCheck } from "./render.ts";
@@ -18,6 +19,26 @@ const rel = (r: Resource<unknown>, name: string) =>
 
 export type SongRef = { songId: string; arrangementId: string | null };
 
+export type PlannedItem = SongRef & {
+  hasKey: boolean;
+  // The plan's own sequence; empty when it follows the arrangement.
+  sequence: string[];
+};
+
+// What to fix in the plan itself: PCS lets a leader leave out the key, or change the sequence for one service.
+export function planFindings(
+  { hasKey, sequence }: PlannedItem,
+  arrangementSequence: string[],
+): string[] {
+  const spelled = (labels: string[]) => labels.map(keyOf).join("\n");
+  const differs =
+    sequence.length > 0 && spelled(sequence) !== spelled(arrangementSequence);
+  return [
+    ...(hasKey ? [] : [t("mailNoKey")]),
+    ...(differs ? [t("mailOtherSequence")] : []),
+  ];
+}
+
 export type UpcomingPlan = {
   id: string;
   title: string;
@@ -27,7 +48,7 @@ export type UpcomingPlan = {
   leaders: { name: string; email: string }[];
   // Every position on the plan, so a log can show why no worship leader matched.
   positions: string[];
-  songs: SongRef[];
+  songs: PlannedItem[];
 };
 
 export type Options = {
@@ -103,13 +124,18 @@ export async function loadPlans(
             positions: [
               ...new Set(people.map((m) => m.attributes.team_position_name)),
             ],
-            songs: list<{ item_type: string }>(items)
+            songs: list<{
+              item_type: string;
+              custom_arrangement_sequence: string[] | null;
+            }>(items)
               .filter(
                 (i) => i.attributes.item_type === "song" && rel(i, "song"),
               )
               .map((i) => ({
                 songId: rel(i, "song")!,
                 arrangementId: rel(i, "arrangement"),
+                hasKey: rel(i, "key") !== null,
+                sequence: i.attributes.custom_arrangement_sequence ?? [],
               })),
           };
         }),
@@ -142,6 +168,9 @@ export function findingTitles(
 export const hasSlidesWarning = (summary: Summary) =>
   summary.arrangements.some((a) => a.findings.some(isSlidesFinding));
 
+// A song's check without the plan's part, with the sequence to compare the plan's with.
+export type SharedCheck = Omit<SongCheck, "inPlan"> & { sequence: string[] };
+
 const SONG_URL = "https://services.planningcenteronline.com/songs";
 
 // Checks one planned song the way the extension does on its arrangement page.
@@ -151,7 +180,7 @@ export async function checkPlannedSong(
   read: Read,
   ref: SongRef,
   title: (rule: string) => string,
-): Promise<SongCheck> {
+): Promise<SharedCheck> {
   const song = await loadSong(
     get,
     async () => null,
@@ -173,6 +202,7 @@ export async function checkPlannedSong(
     arrangement: arrangement?.name ?? t("mailNoArrangement"),
     url,
     ...findingTitles(summary, title),
+    sequence: arrangement?.sequence ?? [],
     slidesToFix: hasSlidesWarning(summary),
     autoFix: autoFixOf(song, title),
   };

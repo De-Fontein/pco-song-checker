@@ -1059,6 +1059,12 @@
   "mailNoArrangement": {
     "message": "No arrangement chosen"
   },
+  "mailNoKey": {
+    "message": "No key chosen in the plan"
+  },
+  "mailOtherSequence": {
+    "message": "Sequence in the plan differs from the arrangement"
+  },
   "mailAutoSubjectOne": {
     "message": "Dry run: $COUNT$ song would be fixed automatically",
     "placeholders": {

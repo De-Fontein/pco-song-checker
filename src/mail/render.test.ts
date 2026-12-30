@@ -17,6 +17,7 @@ const plan = (over: Partial<PlanCheck> = {}): PlanCheck => ({
       url: "https://services.planningcenteronline.com/songs/2",
       must: ["No sequence"],
       should: ["No YouTube link or mp3"],
+      inPlan: [],
       slidesToFix: true,
       autoFix: null,
     },
@@ -26,6 +27,7 @@ const plan = (over: Partial<PlanCheck> = {}): PlanCheck => ({
       url: "https://services.planningcenteronline.com/songs/3",
       must: [],
       should: [],
+      inPlan: [],
       slidesToFix: false,
       autoFix: null,
     },
@@ -146,4 +148,46 @@ test("the overview says what was or will be mailed for each service", () => {
   );
   assert.equal(noteOf({ days: 7, songs: [] }), undefined);
   assert.equal(noteOf({ days: 10 }), undefined);
+});
+
+test("a finding in the plan opens the plan, and counts as should fix", () => {
+  const p = plan();
+  p.songs[1]!.inPlan = ["No key chosen in the plan"];
+  const planLink = `href="${p.url}"`;
+  const linksIn = (html: string) => html.split(planLink).length - 1;
+
+  const mail = leaderEmail(p, "first");
+  assert.equal(mail.subject, "Sun 20 Dec: 2 songs need work");
+  assert.match(mail.html, /Goede Vader[^]*No key chosen in the plan/);
+  assert.equal(linksIn(mail.html), 1);
+  assert.doesNotMatch(mail.html, /songs\/3/, "nothing to fix in the song");
+  assert.ok(
+    mail.text.includes(
+      `Goede Vader\n- Should: No key chosen in the plan\n${p.url}`,
+    ),
+  );
+
+  const overview = overviewEmail([p]);
+  assert.equal(overview.subject, "2 songs to fix in the next 2 weeks");
+  assert.match(overview.text, /Goede Vader: 0 must, 1 should/);
+  assert.equal(linksIn(overview.html), 2, "the plan's title and the song");
+});
+
+test("a song with findings of its own and in the plan links to both", () => {
+  const p = plan();
+  p.songs[0]!.inPlan = ["No key chosen in the plan"];
+  const { html, text } = leaderEmail(p, "first");
+  for (const url of [p.songs[0]!.url, p.url]) {
+    assert.ok(html.includes(`href="${url}"`), url);
+    assert.ok(text.includes(url), url);
+  }
+});
+
+test("the overview names what to fix in the plan, under its song", () => {
+  const p = plan();
+  p.songs[1]!.inPlan = ["No key chosen in the plan", "<b>"];
+  const { html, text } = overviewEmail([p]);
+  assert.match(html, /Goede Vader[^]*No key chosen in the plan · &lt;b&gt;/);
+  assert.match(text, /Goede Vader: 0 must, 2 should\n {4}No key chosen/);
+  assert.doesNotMatch(html, /No sequence/, "the song's own are only counted");
 });

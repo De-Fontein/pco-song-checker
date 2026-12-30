@@ -26,6 +26,7 @@ const song = (over: Partial<SongCheck> = {}): SongCheck => ({
   url: "https://services.planningcenteronline.com/songs/1",
   must: [],
   should: [],
+  inPlan: [],
   slidesToFix: false,
   autoFix: fix,
   ...over,

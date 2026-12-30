@@ -20,6 +20,8 @@ export type SongCheck = {
   // Short rule titles, as the extension shows them.
   must: string[];
   should: string[];
+  // Also "should", but fixed in the plan instead of the song.
+  inPlan: string[];
   // The slides are missing or out of date: not in the lists above, only counted per plan.
   slidesToFix: boolean;
   // What the automatic fixes would change; only the dry-run email shows it.
@@ -57,7 +59,10 @@ const minusDays = (date: string, days: number) =>
 const days = (n: number) => tn("mailDays", n);
 
 const firstName = (name: string) => name.split(" ")[0] ?? name;
-const isOpen = (s: SongCheck) => s.must.length + s.should.length > 0;
+const shouldOf = (s: SongCheck) => [...s.should, ...s.inPlan];
+const hasSongFindings = (s: SongCheck) => s.must.length + s.should.length > 0;
+export const isOpen = (s: SongCheck) =>
+  hasSongFindings(s) || s.inPlan.length > 0;
 
 const dateTile = (date: string, tone: "dark" | "red" | "light") => {
   const d = utc(date);
@@ -84,7 +89,7 @@ const bar = (songs: SongCheck[]) =>
     .map((s) => {
       const color = s.must.length
         ? C.must
-        : s.should.length
+        : shouldOf(s).length
           ? C.should
           : C.ready;
       return `<td style="padding-right:4px"><div style="height:8px;border-radius:4px;background:${color}"></div></td>`;
@@ -97,30 +102,41 @@ const label = (kind: "must" | "should") =>
     ? `<span style="font-size:11px;font-weight:700;background:${C.must};color:${C.onSolid};padding:3px 7px;border-radius:6px">${esc(t("mailMustLabel"))}</span>`
     : `<span style="font-size:11px;font-weight:700;background:${C.shouldTint};color:${C.shouldText};padding:3px 7px;border-radius:6px">${esc(t("mailShouldLabel"))}</span>`;
 
-const songCard = (s: SongCheck, primary = false) => {
+const songCard = (s: SongCheck, planUrl: string, primary = false) => {
   const findings = [
     ...s.must.map((t) => [label("must"), t] as const),
-    ...s.should.map((t) => [label("should"), t] as const),
+    ...shouldOf(s).map((t) => [label("should"), t] as const),
   ]
     .map(
       ([l, t]) =>
         `<tr><td style="padding:5px 10px 5px 0;white-space:nowrap;vertical-align:top">${l}</td><td style="padding:5px 0;font-size:14px">${esc(t)}</td></tr>`,
     )
     .join("");
+  const inSong = hasSongFindings(s);
+  const buttons = [
+    ...(inSong
+      ? [button(s.url, t(primary ? "mailFixNow" : "mailOpenSong"), primary)]
+      : []),
+    // One main button: the song's, when both have something to fix.
+    ...(s.inPlan.length
+      ? [button(planUrl, t("mailOpenPlan"), primary && !inSong)]
+      : []),
+  ];
   return card(
     `<div style="font-size:17px;font-weight:700">${esc(s.title)}</div>` +
       `<div style="font-size:13px;color:${C.muted}">${esc(s.arrangement)}</div>` +
       `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:10px 0 14px">${findings}</table>` +
-      button(s.url, t(primary ? "mailFixNow" : "mailOpenSong"), primary),
+      buttons.join(`<div style="height:8px"></div>`),
   );
 };
 
-const songText = (s: SongCheck) =>
+const songText = (s: SongCheck, planUrl: string) =>
   [
     s.title,
     ...s.must.map((rule) => t("mailTextMust", rule)),
-    ...s.should.map((rule) => t("mailTextShould", rule)),
-    s.url,
+    ...shouldOf(s).map((rule) => t("mailTextShould", rule)),
+    ...(hasSongFindings(s) ? [s.url] : []),
+    ...(s.inPlan.length ? [planUrl] : []),
   ].join("\n");
 
 export function leaderEmail(plan: PlanCheck, email: Email): Mail {
@@ -186,14 +202,14 @@ export function leaderEmail(plan: PlanCheck, email: Email): Mail {
           `<div style="font-size:13px;color:${C.muted};padding-top:8px">${esc(tn("mailReadyOf", plan.songs.length, ready))}</div>`,
         "20px",
       ) +
-        open.map((s) => songCard(s, reminder)).join("") +
+        open.map((s) => songCard(s, plan.url, reminder)).join("") +
         thanks +
         footnote(later),
     ),
     text: [
       hi,
       tn("mailTextIntro", open.length, plan.title, date),
-      ...open.map(songText),
+      ...open.map((s) => songText(s, plan.url)),
       ...(reminder ? fixed.map((title) => t("mailFixed", title)) : []),
       t("mailAsk"),
     ].join("\n\n"),
@@ -231,6 +247,12 @@ const slidesLine = (plan: PlanCheck) =>
     ? t("mailSlides", tn("mailSongs", plan.slidesToFix), t("slidesButton"))
     : "";
 
+// The song's own findings are on its page, so they are only counted; the plan doesn't show what is wrong in it.
+const inPlanLine = (s: SongCheck) =>
+  s.inPlan.length
+    ? `<div style="font-size:13px;color:${C.shouldText}">${esc(s.inPlan.join(" · "))}</div>`
+    : "";
+
 function serviceCard(plan: PlanCheck): string {
   const open = plan.songs.filter(isOpen);
   const clean = plan.songs.filter((s) => !isOpen(s));
@@ -243,9 +265,9 @@ function serviceCard(plan: PlanCheck): string {
   const rows = open
     .map(
       (s) =>
-        `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px"><a href="${esc(s.url)}" style="text-decoration:none;color:${C.ink};display:block">` +
-        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:15px;font-weight:600">${esc(s.title)}</div><div style="font-size:13px;color:${C.muted}">${esc(s.arrangement)}</div></td>` +
-        `<td align="right" style="white-space:nowrap">${count(s.must.length, C.must, C.onSolid)}${count(s.should.length, C.shouldTint, C.shouldText)}</td></tr></table></a></td></tr>`,
+        `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px"><a href="${esc(hasSongFindings(s) ? s.url : plan.url)}" style="text-decoration:none;color:${C.ink};display:block">` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:15px;font-weight:600">${esc(s.title)}</div><div style="font-size:13px;color:${C.muted}">${esc(s.arrangement)}</div>${inPlanLine(s)}</td>` +
+        `<td align="right" style="white-space:nowrap">${count(s.must.length, C.must, C.onSolid)}${count(shouldOf(s).length, C.shouldTint, C.shouldText)}</td></tr></table></a></td></tr>`,
     )
     .join("");
   const ready = clean.length
@@ -278,7 +300,7 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
   const songs = plans.flatMap((p) => p.songs);
   const open = songs.filter(isOpen);
   const must = songs.reduce((n, s) => n + s.must.length, 0);
-  const should = songs.reduce((n, s) => n + s.should.length, 0);
+  const should = songs.reduce((n, s) => n + shouldOf(s).length, 0);
   const slidesToFix = plans.reduce((n, p) => n + p.slidesToFix, 0);
   // "All songs ready" would hide the slides line below it.
   const subject = open.length
@@ -311,10 +333,10 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
       [
         `${shortDate(p.date)} · ${p.title} · ${p.leaders.map((l) => l.name).join(", ") || t("mailNoLeader")}`,
         ...(p.songs.length
-          ? p.songs.map(
-              (s) =>
-                `  ${t("mailTextSong", s.title, s.must.length, s.should.length)}`,
-            )
+          ? p.songs.flatMap((s) => [
+              `  ${t("mailTextSong", s.title, s.must.length, shouldOf(s).length)}`,
+              ...s.inPlan.map((finding) => `    ${finding}`),
+            ])
           : [`  ${t("mailTextNoSongs")}`]),
         ...(slidesLine(p) ? [`  ${slidesLine(p)}`] : []),
       ].join("\n"),
