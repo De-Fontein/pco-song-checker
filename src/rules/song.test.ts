@@ -217,3 +217,25 @@ test("a title with a number or the word itself is fine", () => {
     assert.equal(bundelInTitle(title)?.status, "pass", title);
   }
 });
+
+test("an Opwekking song's title ends with its number in brackets", () => {
+  const rule = "ruleTitleOpwekkingNumber";
+  for (const bundel of ["Opwekking", "Opwekking Kids", "opwekking tieners"]) {
+    for (const title of ["Vrede van God (602)", "Vrede (Live) (602) "]) {
+      assert.equal(status({ title, bundel }, rule), "pass", title);
+    }
+    for (const title of [
+      "Vrede van God",
+      "Vrede van God 602",
+      "Vrede van God (Opwekking 602)",
+      "Vrede van God ()",
+      "(602) Vrede van God",
+      "(602)",
+    ]) {
+      assert.equal(status({ title, bundel }, rule), "warning", title);
+    }
+  }
+  for (const bundel of ["Sela", null]) {
+    assert.equal(status({ title: "Vrede van God", bundel }, rule), undefined);
+  }
+});

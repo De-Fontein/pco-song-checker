@@ -235,6 +235,12 @@
   "ruleTitleBundelTitle": {
     "message": "Bundel in de titel"
   },
+  "ruleTitleOpwekkingNumber": {
+    "message": "Zet het Opwekkingsnummer tussen haakjes achter de titel, zoals \"Vrede van God (602)\"."
+  },
+  "ruleTitleOpwekkingNumberTitle": {
+    "message": "Geen Opwekkingsnummer in de titel"
+  },
   "ruleTitleAuthor": {
     "message": "Haal de auteur of artiest uit de titel van het lied. Het arrangement mag wel zo heten."
   },

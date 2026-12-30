@@ -101,6 +101,9 @@ function bundelInTitle(song: Song, bundels: string[]): string[] {
     : additionsIn(song.title).filter((addition) => inList(addition, bundels));
 }
 
+// The number alone: "(Opwekking 602)" puts the Bundel in the title.
+const endsWithNumber = /\S\s*\(\d+\)\s*$/;
+
 export function songRules(song: Song, settings: Settings = defaults): Check[] {
   const bundels = settings.arrangementNameBundels;
   const findings: Check[] = [
@@ -141,7 +144,10 @@ export function songRules(song: Song, settings: Settings = defaults): Check[] {
     );
   }
   if (inList(song.bundel, opwekkingBundels)) {
-    findings.push(check("ruleOpwekkingSource", false));
+    findings.push(
+      check("ruleTitleOpwekkingNumber", endsWithNumber.test(song.title)),
+      check("ruleOpwekkingSource", false),
+    );
   }
   return findings;
 }
