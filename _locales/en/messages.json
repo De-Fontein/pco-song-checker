@@ -518,7 +518,7 @@
     "message": "Loose dashes in the lyrics"
   },
   "ruleDivineNames": {
-    "message": "Write God, Heer, Jezus, Christus and Heilige Geest exactly like this, not in all capitals."
+    "message": "Write God, Heer, Heere, Jezus, Christus and Heilige Geest exactly like this, not in all capitals."
   },
   "ruleDivineNamesTitle": {
     "message": "Names of God written wrong"

@@ -88,6 +88,10 @@ test("names of God get their capitals, also with a chord inside", () => {
     fix("VERSE\nde HEER is goed, jezus\nheilige [G]geest", "ruleDivineNames"),
     "VERSE\nde Heer is goed, Jezus\nHeilige [G]Geest",
   );
+  assert.equal(
+    fix("VERSE\nde HEERE is goed\nde [G]heere", "ruleDivineNames"),
+    "VERSE\nde Heere is goed\nde [G]Heere",
+  );
 });
 
 test("a line with only chords gets brackets", () => {

@@ -14,13 +14,26 @@ import { found, type Arrangement, type Check, type Song } from "./types.ts";
 export const divineNames = [
   "God",
   "Heer",
+  "Heere",
   "Jezus",
   "Christus",
   "Heilige Geest",
 ];
-const deityPronounsDutch = ["hij", "zijn", "u", "uw", "jij", "jou"];
+// No "jij" or "jou": De Fontein's songs address God as "U", so those always mean a person.
+const deityPronounsDutch = [
+  "hij",
+  "hem",
+  "zijn",
+  "zijns",
+  "u",
+  "uw",
+  "uws",
+  "gij",
+];
 const deityPronounsEnglish = ["he", "his", "you", "your", "lord"];
 const divineTitles = ["Rots", "Vader", "Koning", "Lam"];
+// Only highlighted, in Dutch songs: "here" is also an English word, and "heren" can mean gentlemen.
+const divineTitlesDutch = ["Here", "Heren", "Heeren"];
 
 // Whole words only, so "Heer" doesn't match "heerlijk"; \p{L} also counts letters like é.
 // Any run of spaces between the words of a name, since a chord between them is blanked out with spaces.
@@ -66,6 +79,10 @@ export function capitalRules(
       : taal === "mixed"
         ? [...deityPronounsDutch, ...deityPronounsEnglish]
         : deityPronounsDutch;
+  const titles =
+    taal === "en" || taal === "mixed"
+      ? divineTitles
+      : [...divineTitles, ...divineTitlesDutch];
 
   // A capital is fine at the start of a sentence, for "I", and for names that always have one.
   const alwaysCapital = new Set([
@@ -99,8 +116,8 @@ export function capitalRules(
     ),
     found(
       "ruleDivineTitles",
-      distinctMatches(lines, divineTitles),
-      marksOf(inChart, wordsRegex(divineTitles)),
+      distinctMatches(lines, titles),
+      marksOf(inChart, wordsRegex(titles)),
     ),
     found(
       "ruleMidSentenceCapital",
