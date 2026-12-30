@@ -2,13 +2,19 @@
 import type { Content, Doc } from "../pco.ts";
 import { autoFixEmail } from "./auto-fix.ts";
 import type { Mail } from "./layout.ts";
-import { checkPlannedSong, loadPlans, type SongRef } from "./load.ts";
+import {
+  checkPlannedSong,
+  loadPlans,
+  planFindings,
+  type SharedCheck,
+  type SongRef,
+} from "./load.ts";
 import { header, spacingMs } from "./pace.ts";
 import {
+  isOpen,
   leaderEmail,
   overviewEmail,
   type PlanCheck,
-  type SongCheck,
 } from "./render.ts";
 import { next, type State } from "./schedule.ts";
 import { t } from "./text.ts";
@@ -119,7 +125,7 @@ async function checkAll(): Promise<PlanCheck[]> {
     leaderPosition: setting("LEADER_POSITION", "Worship Leader"),
   });
   // The same song often sits in two plans; check it once.
-  const checked = new Map<string, Promise<SongCheck>>();
+  const checked = new Map<string, Promise<SharedCheck>>();
   const check = (ref: SongRef) => {
     const key = `${ref.songId}/${ref.arrangementId}`;
     if (!checked.has(key)) {
@@ -129,7 +135,12 @@ async function checkAll(): Promise<PlanCheck[]> {
   };
   const result: PlanCheck[] = [];
   for (const p of plans) {
-    const songs = await Promise.all(p.songs.map(check));
+    const songs = await Promise.all(
+      p.songs.map(async (item) => {
+        const { sequence, ...song } = await check(item);
+        return { ...song, inPlan: planFindings(item, sequence) };
+      }),
+    );
     // A song planned twice is generated once, so it counts once; the url names song and arrangement.
     const slidesToFix = new Set(
       songs.filter((s) => s.slidesToFix).map((s) => s.url),
@@ -159,7 +170,7 @@ async function runOnce(dryRun: boolean) {
   const today = Utilities.formatDate(new Date(), zone, "yyyy-MM-dd");
   const plans = await checkAll();
   for (const plan of plans) {
-    const open = plan.songs.filter((s) => s.must.length + s.should.length);
+    const open = plan.songs.filter(isOpen);
     const { email, state } = next(plan.state, {
       days: plan.days,
       songs: plan.songs.length,

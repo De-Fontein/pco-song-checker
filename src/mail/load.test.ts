@@ -5,7 +5,12 @@ import type { Summary } from "../rules/check.ts";
 import { contentOf, fakeApi } from "../fake-pco.ts";
 import { slidesOf } from "../propresenter/slides.ts";
 import { amazingGrace } from "../rules/fixtures/amazing-grace.ts";
-import { checkPlannedSong, findingTitles, loadPlans } from "./load.ts";
+import {
+  checkPlannedSong,
+  findingTitles,
+  loadPlans,
+  planFindings,
+} from "./load.ts";
 
 const docs: Record<string, Doc> = {
   "/service_types?per_page=100": {
@@ -20,7 +25,7 @@ const docs: Record<string, Doc> = {
   },
   "/service_types/10/plans/1/items?per_page=100": {
     data: [
-      item("song", "5", "50"),
+      item("song", "5", "50", "500", ["Verse 1", "Chorus"]),
       item("header", null, null),
       item("song", "6", null),
     ],
@@ -51,14 +56,21 @@ function plan(id: string, sortDate: string, title: string) {
     },
   };
 }
-function item(type: string, song: string | null, arrangement: string | null) {
+function item(
+  type: string,
+  song: string | null,
+  arrangement: string | null,
+  key: string | null = null,
+  sequence: string[] | null = null,
+) {
   return {
     id: `${type}-${song}`,
     type: "Item",
-    attributes: { item_type: type },
+    attributes: { item_type: type, custom_arrangement_sequence: sequence },
     relationships: {
       song: { data: song ? { id: song } : null },
       arrangement: { data: arrangement ? { id: arrangement } : null },
+      key: { data: key ? { id: key } : null },
     },
   };
 }
@@ -98,8 +110,13 @@ test("upcoming plans within two weeks, with songs and worship leaders", async ()
       leaders: [{ name: "Sanne de Vries", email: "sanne@example.org" }],
       positions: ["Worship Leader", "Song Leader"],
       songs: [
-        { songId: "5", arrangementId: "50" },
-        { songId: "6", arrangementId: null },
+        {
+          songId: "5",
+          arrangementId: "50",
+          hasKey: true,
+          sequence: ["Verse 1", "Chorus"],
+        },
+        { songId: "6", arrangementId: null, hasKey: false, sequence: [] },
       ],
     },
     {
@@ -248,4 +265,19 @@ test("a planned song's automatic fixes come with the time it was last edited", a
   assert.deepEqual(planned.autoFix?.rules, ["ruleCopyrightClean"]);
   assert.equal(planned.autoFix?.editedAt, arrangement.updatedAt);
   assert.equal((await check(null)).autoFix?.editedAt, null);
+});
+
+test("a plan without a chosen key or with its own sequence has findings", () => {
+  const own = ["Verse 1", "Pre-Chorus", "Chorus"];
+  const findings = (hasKey: boolean, sequence: string[]) =>
+    planFindings({ songId: "5", arrangementId: "50", hasKey, sequence }, own);
+  const noKey = "No key chosen in the plan";
+  const other = "Sequence in the plan differs from the arrangement";
+  assert.deepEqual(findings(true, []), []);
+  assert.deepEqual(findings(false, []), [noKey]);
+  assert.deepEqual(findings(true, own), [], "its own, but the same");
+  assert.deepEqual(findings(true, ["VERSE 1", "Prechorus", "Chorus"]), []);
+  assert.deepEqual(findings(true, ["Verse 1", "Chorus"]), [other]);
+  assert.deepEqual(findings(true, [...own, "Chorus"]), [other], "a repeat");
+  assert.deepEqual(findings(false, own.toReversed()), [noKey, other]);
 });
