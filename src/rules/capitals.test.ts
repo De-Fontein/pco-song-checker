@@ -53,7 +53,7 @@ test("Amazing Grace", () => {
   );
 });
 
-test("God, Heer, Jezus, Christus and Heilige Geest are written exactly like that", () => {
+test("God, Heer, Heere, Jezus, Christus and Heilige Geest are written exactly like that", () => {
   assert.deepEqual(
     find(
       check(
@@ -96,6 +96,43 @@ test("pronouns that may refer to God depend on the language", () => {
     )!.details,
     ["You", "U"],
   );
+});
+
+test("old Dutch pronouns count too, but jij and jou mean a person", () => {
+  assert.deepEqual(
+    find(
+      check(
+        "VERSE\nom zijns naams wil\nik volg hem\nwant gij zijt bij mij\nhet huis uws vaders\njij en jou",
+      ),
+      "ruleDeityPronouns",
+    )!.details,
+    ["zijns", "hem", "gij", "uws"],
+  );
+});
+
+test("Heere is a name of God, also in all capitals", () => {
+  assert.deepEqual(
+    find(check("VERSE\nde heere, de HEERE, de Heere"), "ruleDivineNames"),
+    { rule: "ruleDivineNames", status: "error", details: ["heere", "HEERE"] },
+  );
+});
+
+test("Here and Heren are highlighted in Dutch songs only", () => {
+  const chart = "VERSE\nDe Here is mijn Herder\nhet huis des heren\ndes Heeren";
+  for (const taal of ["Nederlands", null]) {
+    assert.deepEqual(find(check(chart, taal), "ruleDivineTitles"), {
+      rule: "ruleDivineTitles",
+      status: "info",
+      details: ["Here", "heren", "Heeren"],
+    });
+  }
+  for (const taal of ["Engels", "Overig"]) {
+    assert.equal(
+      find(check("VERSE\nHere I am to worship", taal), "ruleDivineTitles")!
+        .status,
+      "pass",
+    );
+  }
 });
 
 test("other names for God", () => {

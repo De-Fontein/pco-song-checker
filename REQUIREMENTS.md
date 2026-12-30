@@ -166,9 +166,9 @@ A block is the lines between two empty lines, not counting the label. In ProPres
 
 Capitals are the hardest thing to get right automatically, so most of this only highlights.
 
-- God, Heer, Jezus, Christus and Heilige Geest are written exactly like that: with a capital, and never in all capitals like "HEER". _(must, fix)_
-- Pronouns that may refer to God are highlighted for a person to check: hij, zijn, u, uw, jij, jou, and He, His, You, Your, Lord in English songs.
-- Other names and titles for God (Rots, Vader, Koning, Lam, …) are highlighted the same way.
+- God, Heer, Heere, Jezus, Christus and Heilige Geest are written exactly like that: with a capital, and never in all capitals like "HEER". _(must, fix)_
+- Pronouns that may refer to God are highlighted for a person to check: hij, hem, zijn, zijns, u, uw, uws, gij, and He, His, You, Your, Lord in English songs. Not jij and jou: our songs address God as "U".
+- Other names and titles for God (Rots, Vader, Koning, Lam, …) are highlighted the same way. Here, Heren and Heeren only in Dutch songs, because "here" is also an English word.
 - A line that starts with a capital in the middle of a sentence is highlighted.
 
 **Chords** (only when a song has chords; most of ours don't)
