@@ -247,6 +247,12 @@ const slidesLine = (plan: PlanCheck) =>
     ? t("mailSlides", tn("mailSongs", plan.slidesToFix), t("slidesButton"))
     : "";
 
+// The song's own findings are on its page, so they are only counted; the plan doesn't show what is wrong in it.
+const inPlanLine = (s: SongCheck) =>
+  s.inPlan.length
+    ? `<div style="font-size:13px;color:${C.shouldText}">${esc(s.inPlan.join(" · "))}</div>`
+    : "";
+
 function serviceCard(plan: PlanCheck): string {
   const open = plan.songs.filter(isOpen);
   const clean = plan.songs.filter((s) => !isOpen(s));
@@ -260,7 +266,7 @@ function serviceCard(plan: PlanCheck): string {
     .map(
       (s) =>
         `<tr><td style="border-top:1px solid ${C.line};padding:12px 18px"><a href="${esc(hasSongFindings(s) ? s.url : plan.url)}" style="text-decoration:none;color:${C.ink};display:block">` +
-        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:15px;font-weight:600">${esc(s.title)}</div><div style="font-size:13px;color:${C.muted}">${esc(s.arrangement)}</div></td>` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><div style="font-size:15px;font-weight:600">${esc(s.title)}</div><div style="font-size:13px;color:${C.muted}">${esc(s.arrangement)}</div>${inPlanLine(s)}</td>` +
         `<td align="right" style="white-space:nowrap">${count(s.must.length, C.must, C.onSolid)}${count(shouldOf(s).length, C.shouldTint, C.shouldText)}</td></tr></table></a></td></tr>`,
     )
     .join("");
@@ -327,10 +333,10 @@ export function overviewEmail(plans: PlanCheck[]): Mail {
       [
         `${shortDate(p.date)} · ${p.title} · ${p.leaders.map((l) => l.name).join(", ") || t("mailNoLeader")}`,
         ...(p.songs.length
-          ? p.songs.map(
-              (s) =>
-                `  ${t("mailTextSong", s.title, s.must.length, shouldOf(s).length)}`,
-            )
+          ? p.songs.flatMap((s) => [
+              `  ${t("mailTextSong", s.title, s.must.length, shouldOf(s).length)}`,
+              ...s.inPlan.map((finding) => `    ${finding}`),
+            ])
           : [`  ${t("mailTextNoSongs")}`]),
         ...(slidesLine(p) ? [`  ${slidesLine(p)}`] : []),
       ].join("\n"),

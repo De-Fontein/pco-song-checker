@@ -138,6 +138,12 @@ async function checkAll(): Promise<PlanCheck[]> {
     const songs = await Promise.all(
       p.songs.map(async (item) => {
         const { sequence, ...song } = await check(item);
+        // What PCO returned, so a wrong or missing warning can be explained from the log.
+        const planned = item.sequence.join(", ") || "none";
+        const own = sequence.join(", ") || "none";
+        console.log(
+          `Plan ${p.id} ${p.date}, ${song.title}: key ${item.hasKey ? "chosen" : "none"}; sequence in plan: ${planned}; in arrangement: ${own}`,
+        );
         return { ...song, inPlan: planFindings(item, sequence) };
       }),
     );

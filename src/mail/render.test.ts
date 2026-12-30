@@ -182,3 +182,12 @@ test("a song with findings of its own and in the plan links to both", () => {
     assert.ok(text.includes(url), url);
   }
 });
+
+test("the overview names what to fix in the plan, under its song", () => {
+  const p = plan();
+  p.songs[1]!.inPlan = ["No key chosen in the plan", "<b>"];
+  const { html, text } = overviewEmail([p]);
+  assert.match(html, /Goede Vader[^]*No key chosen in the plan · &lt;b&gt;/);
+  assert.match(text, /Goede Vader: 0 must, 2 should\n {4}No key chosen/);
+  assert.doesNotMatch(html, /No sequence/, "the song's own are only counted");
+});
